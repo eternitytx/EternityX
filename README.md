@@ -28,7 +28,7 @@
 
 ## 先在本机跑起来
 
-已有实例请先[核对资料目录和升级步骤](docs/operations.md#upgrade)。
+从 0.99 升级请先备份旧实例，按[迁移步骤转换副本并重新接入客户端](docs/operations.md#upgrade)。
 
 [下载源码](https://github.com/eternitytx/EternityX/archive/refs/heads/main.zip)并解压，任选一种方式启动。首次运行会联网下载依赖和约 48 MB 的中文向量模型。**保存、检索和查看历史版本都不需要云端 API 密钥。**
 

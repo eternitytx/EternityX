@@ -28,7 +28,7 @@ You scheduled a review for Thursday in Codex, then moved it to Friday. Open a ne
 
 ## Run locally
 
-Upgrading an existing instance? Keep its data directory, credentials and client configuration. See [upgrade notes](docs/operations.md#upgrade).
+Upgrading from 0.99? Back up the old profile and convert a separate copy before connecting your clients. See [upgrade notes](docs/operations.md#upgrade).
 
 [Download the source](https://github.com/eternitytx/EternityX/archive/refs/heads/main.zip), unzip it and choose one option. The first run downloads dependencies and a Chinese embedding model of about 48 MB. **Saving, searching and viewing earlier versions work without a cloud API key.**
 
