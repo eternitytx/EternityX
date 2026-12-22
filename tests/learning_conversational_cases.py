@@ -68,7 +68,7 @@ CASES = (
         "不要让助手学习这些内容", "关闭自动记忆", "不要读取以往内容",
     )),
     ("16-en-veto", "veto", "", (
-        "Please don't use any old chats", "Do not put this in memory", "No eternityx on this turn",
+        "Please don't use any old chats", "Do not put this in memory", "No EternityX on this turn",
         "Please stop remembering these details", "Do not write these details to your long term memory",
         "Don't access earlier messages", "No logging please", "Do not save a copy",
         "Please keep it private", "This is off the record",

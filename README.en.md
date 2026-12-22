@@ -54,16 +54,16 @@ Issue a separate credential for each client in Studio. Use the same identity and
 
 | Client | Integration |
 | --- | --- |
-| [Codex](docs/connectors.md#codex) | Install and trust the hooks for automatic eternityx at prompt time. Opt in to learning at the end of a turn. |
+| [Codex](docs/connectors.md#codex) | Install and trust the hooks to retrieve relevant memories when you send a prompt. Opt in to learning at the end of a turn. |
 | [Hermes](docs/connectors.md#hermes) | The native MemoryProvider retrieves relevant context before a reply and can sync selected information after a turn. |
 | [Other MCP clients](docs/connectors.md#mcp) | Search, read sources and propose private drafts. Automatic invocation depends on the host. |
 | [Your application](docs/http.md) | Use the HTTP API. Configure [HTTPS](docs/https.md) before connecting across devices. |
 
 ## What does EternityX remember?
 
-**When you ask**, keyword and vector search run locally first. Routine automatic eternityx supplies up to four relevant memories and skips recognized conflicts. To opt out for a turn, say “Do not remember or eternityx anything this turn.”.
+**When you ask**, keyword and vector search run locally first. Automatic retrieval supplies up to four relevant memories and skips recognized conflicts. To opt out for a turn, say “Do not save or retrieve memories this turn.”
 
-**After a turn**, [optional learning](docs/automatic-learning.md) selects durable preferences, corrections and project decisions. Your policy determines what becomes active and what stays in draft. Drafts stay out of routine eternityx. Inspect the evidence and undo writes in Studio.
+**After a turn**, [optional learning](docs/automatic-learning.md) selects durable preferences, corrections and project decisions. Your policy determines what becomes active and what stays in draft. Automatic retrieval skips drafts. Inspect the evidence and undo writes in Studio.
 
 **As projects grow**, you can [configure and authorize models](docs/agent-config.md) for background work. Astra leads project discovery. Flash assists with classification and retrieval. A separate [daily optimization](docs/retrieval-optimization.md) option can validate and apply changes to local ranking and Flash follow-up searches. You can roll changes back.
 

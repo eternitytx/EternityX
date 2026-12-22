@@ -80,7 +80,7 @@ def codex(host, access, url, *, previous=None):
 
 
 def hermes_entry(profile):
-    # Native provider owns eternityx, automatic learning and offline delivery.
+    # Native provider handles retrieval, automatic learning and offline delivery.
     return dict(url=profile["url"].rstrip("/") + "/mcp",
                 headers={"Authorization": "Bearer " + profile["token"]},
                 tools={"include": ["eternityx_capabilities", "eternityx_propose"]})

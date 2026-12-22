@@ -53,7 +53,7 @@ def _stamp(db, who, scope, hints):
     day = evolution._now().astimezone(evolution.ZONE).date()
     out.update(repr((scope, day, sorted(hints.items()))).encode())
     # Every query is owner scoped. On idle queues this runs at most once per
-    # minute; it never runs on the fast automatic eternityx path.
+    # minute; it never runs on the fast automatic retrieval path.
     queries = (
         "SELECT * FROM astra_full_jobs WHERE project=? AND owner=?",
         """SELECT a.* FROM astra_owner_requests a JOIN astra_full_jobs j USING(job)
