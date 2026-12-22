@@ -138,7 +138,7 @@ CASES = (
         "Please disable automatic memory", "This session only",
     )),
     ("17-mixed-veto", "veto", "", (
-        "不要 sync 这一轮", "不许把这里写入 memory", "no 记忆", "don’t 自动保存", "先不做 eternityx",
+        "不要 sync 这一轮", "不许把这里写入 memory", "no 记忆", "don’t 自动保存", "先不做 retrieval",
         "请不要自动 store 这段话", "skip 召回", "关闭 learning 功能", "不要 log 这次谈话",
         "别把这段内容发给 EternityX", "本轮 memory off", "do not 记住我的偏好",
         "请勿 automatic retrieval", "这回请 no memory", "不要把这些话记到 EternityX 里",

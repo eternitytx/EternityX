@@ -68,7 +68,7 @@ def evaluate(cases):
     return {
         "counts": {key: counts[key] for key in ("total", "tp", "fp", "tn", "fn", "exact")},
         "precision": tp / (tp + fp) if tp + fp else None,
-        "eternityx": tp / (tp + fn),
+        "true_positive_rate": tp / (tp + fn),
         "groups": dict(groups),
         "failures": failures,
     }

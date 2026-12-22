@@ -1,4 +1,4 @@
-"""Explicit Codex review reads. No promotion, eternityx indexes, traces or model calls."""
+"""Explicit Codex review reads. No promotion, retrieval indexes, traces or model calls."""
 
 import hashlib
 import hmac

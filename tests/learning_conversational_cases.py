@@ -75,7 +75,7 @@ CASES = (
     )),
     ("17-mixed-veto", "veto", "", (
         "这句话不要 save 到长期库", "请 skip 自动记忆", "No 自动检索", "不用 EternityX 里的内容",
-        "请关闭 memory 功能", "不要 export 到 memory", "不要帮我记录到 eternityx",
+        "请关闭 memory 功能", "不要 export 到 memory", "不要帮我记录到 EternityX",
         "Don't 提取记忆", "disable 这轮学习", "本轮 no context",
     )),
     ("18-sensitive", "veto", "", (
