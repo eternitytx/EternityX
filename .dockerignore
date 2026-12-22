@@ -1,0 +1,16 @@
+# Only application sources and static files belong in the build context.
+**
+!/src/*.py
+!/requirements.lock
+!/src/adapters/*.py
+!/src/adapters/recall/*.py
+!/src/adapters/recall/plugin.yaml
+!/src/studio/*.html
+!/src/studio/*.css
+!/src/studio/*.js
+!/src/studio/day.png
+!/src/studio/night.png
+!/src/mac/codex_setup.py
+!/src/mac/remote_mcp.py
+!/scripts/prepare_model.py
+!/scripts/studio.py
