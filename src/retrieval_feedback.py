@@ -5,7 +5,7 @@ import sqlite3
 import time
 
 import automation_policy as policy
-from adapters.recall.activity import verify_turn
+from adapters.eternityx.activity import verify_turn
 
 RETENTION = 72 * 3600
 CAPACITY = 512
@@ -49,7 +49,7 @@ END;
 
 def record(db, actor, signed, query, branch, limit, call):
     """Only admit real, current paired callbacks. A malformed extra header never breaks local search."""
-    from adapters.recall.learning import permitted_turn
+    from adapters.eternityx.learning import permitted_turn
     import learn_store as records
 
     if not signed or len(signed) > 240 or not actor.get("id") or actor["access"] != "write":

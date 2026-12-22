@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
 
-from adapters import Recall
+from adapters import EternityX
 from adapters.codex_check import check
 from adapters.codex_hook import run
 from connect import provision
@@ -42,7 +42,7 @@ class StartupTests(unittest.TestCase):
         self.source.chmod(0o600)
         self.home = provision(self.base / "codex", self.source, "codex", self.workspace,
                               capture="off", startup=True)
-        self.config = self.home / "recall.json"
+        self.config = self.home / "eternityx.json"
         self.rules = json.loads((self.home / "hooks.json").read_text())["hooks"]
         self.argv = shlex.split(self.rules["SessionStart"][0]["hooks"][0]["command"])
         self.payload = dict(hook_event_name="SessionStart", cwd=str(self.workspace), source="startup",
@@ -54,9 +54,9 @@ class StartupTests(unittest.TestCase):
     def test_opt_in_only_single_read_only_project(self):
         plain = provision(self.base / "plain", self.config, "codex", self.workspace)
         self.assertEqual(set(json.loads((plain / "hooks.json").read_text())["hooks"]), {"UserPromptSubmit"})
-        self.assertFalse(Recall(plain / "recall.json").startup)
-        with patch.object(Recall, "request", side_effect=AssertionError):
-            self.assertFalse(run(self.payload, plain / "recall.json"))
+        self.assertFalse(EternityX(plain / "eternityx.json").startup)
+        with patch.object(EternityX, "request", side_effect=AssertionError):
+            self.assertFalse(run(self.payload, plain / "eternityx.json"))
         for kind, cwd, opts in (
             ("hermes", None, {}), ("mcp", None, {}), ("bridge", None, {}), ("codex", None, {}),
             ("codex", [""], {}), ("codex", [], {}),
@@ -76,7 +76,7 @@ class StartupTests(unittest.TestCase):
     def test_reject_nonstartup_child_unknown_sessions_and_escape_before_request(self):
         link = self.workspace / "outside"
         link.symlink_to(self.base)
-        with patch.object(Recall, "request", side_effect=AssertionError):
+        with patch.object(EternityX, "request", side_effect=AssertionError):
             for field, values in {
                 "source": ("resume", "compact", "clear", "fork", "", None, "startup\n"),
                 "session_id": (None, "", "../session", "a" * 512, "0" * 32, "session", self.payload["session_id"]+"\n"),
@@ -101,8 +101,8 @@ class StartupTests(unittest.TestCase):
 
     def test_deduplicate_only_startup_without_persistent_content(self):
         marker = self.config.with_suffix(".starts.sqlite")
-        with patch.object(Recall, "request", return_value=batch(ROW)) as send, \
-                patch.object(Recall, "submit", side_effect=AssertionError):
+        with patch.object(EternityX, "request", return_value=batch(ROW)) as send, \
+                patch.object(EternityX, "submit", side_effect=AssertionError):
             with concurrent.futures.ThreadPoolExecutor(max_workers=8) as executor:
                 results = list(executor.map(lambda _: run(self.payload, self.config), range(12)))
             self.assertEqual([r for r in results if r], [self.answer])
@@ -122,7 +122,7 @@ class StartupTests(unittest.TestCase):
 
     def test_empty_unavailable_or_mismatched_response_never_falls_back(self):
         good = batch(ROW)
-        with patch.object(Recall, "request") as send:
+        with patch.object(EternityX, "request") as send:
             for reply in (
                 None, [], {}, dict(text="", items=[]), dict(good, text="extra"), dict(good, extra=True),
                 dict(good, text=good["text"] + " extra"), dict(good, items=[dict(ROW, revision=3)]),
@@ -143,7 +143,7 @@ class StartupTests(unittest.TestCase):
         rows[0]["content"] += "青" * (1600 - len(batch(*rows)["text"]))
         good = batch(*rows)
         self.assertEqual(len(good["text"]), 1600)
-        with patch.object(Recall, "request", return_value=good) as send:
+        with patch.object(EternityX, "request", return_value=good) as send:
             self.assertEqual(run(self.payload, self.config)["hookSpecificOutput"]["additionalContext"], good["text"])
             rows[0]["content"] += "字"
             send.return_value = batch(*rows)
@@ -204,7 +204,7 @@ class StartupTests(unittest.TestCase):
         self.assertEqual(calls[4][0], "/v1/context")
         self.assertEqual(len(calls), 5)
 
-    @unittest.skipUnless(os.getenv("RECALL_TEST_PROJECT_HOSTS") == "1", "installed Codex")
+    @unittest.skipUnless(os.getenv("ETERNITYX_TEST_PROJECT_HOSTS") == "1", "installed Codex")
     def test_real_app_server_lists_both_without_trusting_or_executing(self):
         env = dict(HOME=str(self.base), CODEX_HOME=str(self.home), TMPDIR=str(self.base))
         original = (self.home / "config.toml").read_bytes()

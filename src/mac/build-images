@@ -4,11 +4,9 @@ set -eu
 umask 077
 src="${0:A:h}/Vision.swift"
 default="$HOME/Library/Application Support/EternityX"
-legacy="$HOME/Library/Application Support/Recall Beta"
-if [[ -e "$legacy" || -L "$legacy" ]]; then default="$legacy"; fi
-export RECALL_PROFILE="${RECALL_PROFILE-$default}"
-[[ "$RECALL_PROFILE" = /* && "$RECALL_PROFILE" != "/" ]] || exit 2
-root="$RECALL_PROFILE/Recall"
+export ETERNITYX_PROFILE="${ETERNITYX_PROFILE-$default}"
+[[ "$ETERNITYX_PROFILE" = /* && "$ETERNITYX_PROFILE" != "/" ]] || exit 2
+root="$ETERNITYX_PROFILE/EternityX"
 test -d "$root/bin" && test -s "$src" || exit 1
 key=$(/usr/bin/shasum -a 256 "$src" | /usr/bin/cut -c1-16)
 out="$root/bin/image-$key"
@@ -17,7 +15,7 @@ if [[ -f "$out" && -x "$out" && ! -L "$out" ]]; then
   exit 0
 fi
 [[ ! -e "$out" && ! -L "$out" ]] || exit 1
-cache="${RECALL_BUILD_CACHE:-$HOME/Library/Caches/Recall Beta}/image-build"
+cache="${ETERNITYX_BUILD_CACHE:-$HOME/Library/Caches/EternityX}/image-build"
 mkdir -p "$cache"
 export TMPDIR="$(/usr/bin/mktemp -d "$cache/$key.XXXXXXXX")"
 export CLANG_MODULE_CACHE_PATH="$cache/modules"

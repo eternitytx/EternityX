@@ -5,8 +5,8 @@ import Foundation
 import LocalAuthentication
 import Security
 
-private let origin = ProcessInfo.processInfo.environment["RECALL_STUDIO_ORIGIN"] ?? ""
-private let service = "Recall 0.9 Beta · 首次设置 · \(origin)"
+private let origin = ProcessInfo.processInfo.environment["ETERNITYX_STUDIO_ORIGIN"] ?? ""
+private let service = "EternityX 0.9 Beta · 首次设置 · \(origin)"
 
 private func validOrigin() -> Bool {
     guard origin.range(of: #"\Ahttps://[a-z0-9.-]{1,253}(:[1-9][0-9]{0,4})?\z"#,
@@ -17,7 +17,7 @@ private func validOrigin() -> Bool {
         !$0.isEmpty && $0.count <= 63 && !$0.hasPrefix("-") && !$0.hasSuffix("-")
     }
 }
-private let account = "Recall Studio Setup"
+private let account = "EternityX Studio Setup"
 private enum Failure: Error {
     case invalid, missing, conflict, network, rejected, complete, limited, keychain(OSStatus)
 }
@@ -81,7 +81,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
 private func signedBody(_ key: Curve25519.Signing.PrivateKey) throws -> Data {
     let stamp = Int(Date().timeIntervalSince1970)
     let nonce = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
-    let message = "Recall Studio setup v1\n\(origin)\n\(stamp)\n\(nonce)"
+    let message = "EternityX Studio setup v1\n\(origin)\n\(stamp)\n\(nonce)"
     let signature = try key.signature(for: Data(message.utf8))
     guard key.publicKey.isValidSignature(signature, for: Data(message.utf8)) else { throw Failure.invalid }
     let hex = signature.map { String(format: "%02x", $0) }.joined()
@@ -92,7 +92,7 @@ private func request(_ session: URLSession, _ path: String, _ body: Data? = nil)
     guard let url = URL(string: origin + "/studio/" + path) else { throw Failure.invalid }
     var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
     req.httpMethod = body == nil ? "GET" : "POST"
-    req.setValue("1", forHTTPHeaderField: "X-Recall-Studio")
+    req.setValue("1", forHTTPHeaderField: "X-EternityX-Studio")
     req.setValue(origin, forHTTPHeaderField: "Origin")
     req.setValue("application/json", forHTTPHeaderField: "Content-Type")
     req.httpBody = body
@@ -177,7 +177,7 @@ struct Setup {
     @MainActor
     static func main() async {
         guard validOrigin() else {
-            fputs("请设置 RECALL_STUDIO_ORIGIN 为 HTTPS 地址，不要附带路径。\n", stderr)
+            fputs("请设置 ETERNITYX_STUDIO_ORIGIN 为 HTTPS 地址，不要附带路径。\n", stderr)
             exit(2)
         }
         let args = Array(CommandLine.arguments.dropFirst())

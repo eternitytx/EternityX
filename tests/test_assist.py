@@ -57,7 +57,7 @@ class TestAssist(unittest.TestCase):
         with patch.dict(os.environ, {}, clear=True):
             self.assertIsNone(Assistant.config())
         with patch.dict(
-            os.environ, dict(RECALL_ASSIST_URL="http://example.com", RECALL_ASSIST_MODEL="test")
+            os.environ, dict(ETERNITYX_ASSIST_URL="http://example.com", ETERNITYX_ASSIST_MODEL="test")
         ):
             self.assertRaises(ValueError, Assistant.config)
 
@@ -92,7 +92,7 @@ class TestAssist(unittest.TestCase):
                 other = Assistant(url, "test-model2", path)
                 self.assertRaises(ValueError, bad.refine, "不能变更地址")
                 self.assertRaises(ValueError, other.refine, "不能变更模型")
-                self.assertRaises(ValueError, agent.refine, "请查recall-key://" + path.stem)
+                self.assertRaises(ValueError, agent.refine, "请查eternityx-key://" + path.stem)
                 self.assertEqual(len(calls), 0)
                 self.assertEqual(agent.refine("提交测试")["kind"], "decision")
                 self.assertNotIn(value, json.dumps(calls))

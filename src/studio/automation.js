@@ -2,7 +2,7 @@
 
 // All scopes come from the current Studio session. No preview, receipt or
 // evidence is kept in browser storage or reused after changing spaces.
-window.recallAutomation = (() => {
+window.eternityxAutomation = (() => {
   const modes = { legacy: "沿用旧设置", paused: "暂停", local: "仅本地", managed: "智能托管" };
   const models = { local: "本地规则", flash: "Flash", astra: "SOTA" };
   const briefStates = {
@@ -41,9 +41,9 @@ window.recallAutomation = (() => {
     return t && Number.isFinite(+d) ? fmt(d) : "时间未知";
   };
   const source = (c, grouped = false) => [
-    !grouped && (window.recallDevices.computer(c) || "设备未知"),
-    window.recallDevices.program(c) || text({ codex: "Codex", hermes: "Hermes", api: "API" }, c.channel, "程序未知"),
-    window.recallDevices.agent(c) || "Agent 未知",
+    !grouped && (window.eternityxDevices.computer(c) || "设备未知"),
+    window.eternityxDevices.program(c) || text({ codex: "Codex", hermes: "Hermes", api: "API" }, c.channel, "程序未知"),
+    window.eternityxDevices.agent(c) || "Agent 未知",
   ].filter(Boolean).map(esc).join(" · ");
   const clientName = c => esc(c.client) + " · 尾号 " + esc(c.id.slice(-6));
   const provider = key => text(models, key);
@@ -1355,7 +1355,7 @@ window.recallAutomation = (() => {
     const state = n ? `${count(n)} 个连接已开启` : l.granted ? "已暂停" : "未开启";
     const labels = connections(d).filter(c => l.eligible.includes(c.id));
     const details = labels.map(c => `<small>${source(c)} · ${l.active.includes(c.id) ? "已开启" : "仅本地召回"}</small>`).join("");
-    return window.recallSettings.row("settingsRetrieval","智能检索",lookupSummary(d),`<section id="au-deep-lookup">
+    return window.eternityxSettings.row("settingsRetrieval","智能检索",lookupSummary(d),`<section id="au-deep-lookup">
       <div class="au-setting-row"><div><h3>自动深查 · ${state}</h3>
         <small>优先在本地召回。证据不足时由 Flash 补查，跨期决策由 SOTA 规划检索。</small>
       </div><div class="au-actions">
@@ -1381,7 +1381,7 @@ window.recallAutomation = (() => {
         </div></div>
         ${d.daily?.full_read ? "<small>已授权每日全库读取，与普通托管独立。</small>" : ""}
       </section>
-      ${window.recallSettings.row("settingsGrants","模型与来源",`${count(sources)} 个已授权来源`,`
+      ${window.eternityxSettings.row("settingsGrants","模型与来源",`${count(sources)} 个已授权来源`,`
         ${modelRows(d)}
         <small>普通托管已授权 ${count(sources)} 个已配对来源${d.existing ? "和 " + count(d.existing.authorized) + " 条存量记忆" : ""}。调用前会再次核对授权和内容限制。</small>
         <small>每日${integer(d.daily?.hour) && d.daily.hour <= 23 ? dailyClock(d.daily,d.mode) : "整理范围待核对"}。${d.daily?.full_read ? "全库读取已单独授权，所选强模型可分批读取获准的历史正文，不限于普通托管范围。" : ""}</small>
@@ -1461,7 +1461,7 @@ window.recallAutomation = (() => {
       return '<section><h3>每日整理</h3><small>暂时无法读取计划，请刷新后核对。</small></section>';
     const available = write && daily.available === true && d.mode === "managed";
     const full = daily.full_read === true;
-    return window.recallSettings.row("settingsDaily","每日整理","",`<section class="au-daily-setting">
+    return window.eternityxSettings.row("settingsDaily","每日整理","",`<section class="au-daily-setting">
       <div class="au-setting-row"><div><h3>整理时间</h3>
         <small>${dailyClock(daily,d.mode)}</small></div>
         ${available ? `<form data-setting="astra_daily">
@@ -1495,7 +1495,7 @@ window.recallAutomation = (() => {
     const schedule = integer(daily?.hour) && daily.hour <= 23 ? dailyClock(daily,d.mode,false) : "计划待核对";
     const roles = `SOTA 规划（${modelState(d,"astra")}） · Flash 执行（${modelState(d,"flash")}） · 本地向量检索`;
     return `<div class="settings-index">
-      ${link("writing","采集与入库策略",window.recallLearning?.policySummary?.(d) || "入库策略待核对")}
+      ${link("writing","采集与入库策略",window.eternityxLearning?.policySummary?.(d) || "入库策略待核对")}
       ${link("daily","每日整理",schedule)}
       ${link("sota","模型与审核",roles)}
       ${link("retrieval","智能检索",lookupSummary(d))}
@@ -1511,7 +1511,7 @@ window.recallAutomation = (() => {
     const resume = resumeMode(d);
     const days = (name, title, value) => `<label>${title}（天）<input type="number" name="${name}"
       min="1" max="90" step="1" required value="${integer(value) ? value : ""}" ${editing ? "" : "disabled"}></label>`;
-    const row = window.recallSettings.row;
+    const row = window.eternityxSettings.row;
     const effective = d.connections.filter(c => c.effective).length;
     const scope = d.exceptions.capture === false ? "空间采集已关闭" :
       effective ? `${count(effective)} 个连接可采集` : "暂无可采集的连接";
@@ -1530,7 +1530,7 @@ window.recallAutomation = (() => {
         ${!d.suspended ? action("模式与授权","automation","SlidersHorizontal","action") : ""}
       </div></section>`;
     const body = extra.overview ? settingsIndex(d,extra.unlimited,advanced) : `
-      ${window.recallLearning?.settingsView?.(d,write) || "<section><h3>自动入库策略</h3><small>暂时无法读取，请刷新设置。</small></section>"}
+      ${window.eternityxLearning?.settingsView?.(d,write) || "<section><h3>自动入库策略</h3><small>暂时无法读取，请刷新设置。</small></section>"}
       ${strongReview(d,write)}
       ${dailySettings(d,write)}
       ${lookupSettings(d,write)}
@@ -1603,8 +1603,8 @@ window.recallAutomation = (() => {
       const clients = connections(d).filter(c => l.eligible.includes(c.id));
       if (body.enabled && (!clients.length || clients.length !== l.eligible.length || d.mode !== "managed")) return;
       const labels = clients.map(c => [
-        window.recallDevices.computer(c) || "设备未知", window.recallDevices.program(c) || c.channel,
-        window.recallDevices.agent(c) || "Agent 未知", "尾号 " + c.id.slice(-6),
+        window.eternityxDevices.computer(c) || "设备未知", window.eternityxDevices.program(c) || c.channel,
+        window.eternityxDevices.agent(c) || "Agent 未知", "尾号 " + c.id.slice(-6),
       ].join(" · ")).join("\n");
       prompt = body.enabled ? `为${scope}的以下连接开启自动深查？\n\n${labels}\n\n本地证据不足或需要核对复杂决策时，EternityX 可将本轮合规短问题发送至所选 Flash 或 SOTA 模型。实际检索在本地完成。开启每日整理后，SOTA 还可收到读写汇总数字。调用可能产生费用。新连接需另行授权。${d.optimization?.enabled ? "更改范围将关闭自动优化，需重新开启。" : ""}` :
         `关闭${scope}所有连接的自动深查和读写复盘？${d.optimization?.enabled ? "自动检索优化也将停止。" : ""}本地召回与原有每日整理保留，已发出的调用仍按实际用量计费。`;
@@ -1640,7 +1640,7 @@ window.recallAutomation = (() => {
       prompt = body.paused ? `暂停${scope}的 ${daily}？${d.optimization?.enabled ? "检索优化也将暂停。" : ""}保留北京时间 ${dailyHour(d.daily.hour)} 的计划和原授权，其他后台任务继续运行。` :
         `恢复${scope}的 ${daily}？每天北京时间 ${dailyHour(d.daily.hour)} 按有效授权处理，可能产生模型费用。当天已完成的任务不会重复执行。`;
     } else if (learning) {
-      change = window.recallLearning?.settingsChange(d,element);
+      change = window.eternityxLearning?.settingsChange(d,element);
       if (!change) return;
       prompt = change.prompt;
     } else if (op === "file_rule") {
@@ -1691,9 +1691,9 @@ window.recallAutomation = (() => {
       if (!live()) return;
       const data = await read(live);
       if (!live()) return;
-      if (Object.hasOwn(d,"learningSettings") && window.recallLearning?.settings) {
+      if (Object.hasOwn(d,"learningSettings") && window.eternityxLearning?.settings) {
         try {
-          data.learningSettings = await window.recallLearning.settings(live);
+          data.learningSettings = await window.eternityxLearning.settings(live);
         } catch (e) {
           if (!live()) return;
           if ([401,403].includes(e?.status)) return {data:null,message:failure(e)};
@@ -1761,7 +1761,7 @@ window.recallAutomation = (() => {
     return `${modeBar(d, false)}<section><div class="split"><h3>已接入的私人来源</h3>${action("管理连接", "route clients", "Cable", "action")}</div>
       <p>启动、跳过和接收为累计次数。服务端接收后仍会核对内容和权限，不能仅凭计数确定某次对话是否已入库。</p>
       ${focus && !d.connections.some(c => c.id === focus) ? '<p role="status">此来源已不在当前可见连接中。</p>' : ""}
-      ${window.recallDevices.sectioned(d.connections, (c,_,grouped) => {
+      ${window.eternityxDevices.sectioned(d.connections, (c,_,grouped) => {
         const recent = d.learning.items.find(i => i.client_id === c.id && id(i.id));
         return `<div class="au-connection" data-source-id="${c.id}" tabindex="-1">
           <div class="split"><b>${source(c,grouped)}</b><span>${captureStatus(d,c)}</span></div>
@@ -1846,7 +1846,7 @@ window.recallAutomation = (() => {
             <small>仅选择当前列表中的来源。自动深查、主动咨询和共享需单独授权。</small></span>
         </label>` : ""}
         <details id="au-source-list"><summary>按连接调整${revokeOnly || !paired.length ? ' <span class="au-total"></span>' : ''}</summary>
-          ${window.recallDevices.sectioned(paired,(c,_,grouped) => `<label><input type="checkbox" name="source" value="${c.id}" ${c.authorized ? "checked" : ""} ${revokeOnly && !c.authorized ? "disabled" : ""}>
+          ${window.eternityxDevices.sectioned(paired,(c,_,grouped) => `<label><input type="checkbox" name="source" value="${c.id}" ${c.authorized ? "checked" : ""} ${revokeOnly && !c.authorized ? "disabled" : ""}>
           <span>${source(c,grouped)}<small>${clientName(c)}</small></span></label>`) || "<p>尚无已授权并配对的来源。</p>"}
         </details></section>
       <div class="au-preview" role="status"></div></div>
@@ -1929,7 +1929,7 @@ window.recallAutomation = (() => {
           ${removeAstra && d.daily?.enabled ? `<p class="au-warning">撤回 SOTA 将停止每日整理${d.daily.full_read ? "并撤销全库读取授权。重新开启只会恢复普通整理" : ""}。</p>` : ""}
           ${affectsLookup ? `<p class="au-warning">受影响的连接将失去自动深查授权。${d.optimization?.enabled ? "检索优化也会随深查撤权而关闭。" : ""}</p>` : ""}
           ${!selected && authorized ? `<p class="au-warning">撤回 ${count(authorized)} 条存量记忆的全局模型授权。</p>` : ""}
-          ${p.connections.length ? `<details ${unchanged ? "" : "open"}><summary>各连接的生效范围</summary>${window.recallDevices.sectioned(p.connections.map(c=>({...c,host:d.connections.find(x=>x.id===c.id)?.host})),
+          ${p.connections.length ? `<details ${unchanged ? "" : "open"}><summary>各连接的生效范围</summary>${window.eternityxDevices.sectioned(p.connections.map(c=>({...c,host:d.connections.find(x=>x.id===c.id)?.host})),
             (c,_,grouped) => `<div class="au-source"><span>${source(c,grouped)} <small>${clientName(c)}</small></span>
             <b>${revokeOnly ? "暂停采集" : c.capture ? c.cloud ? "可采集、可发云" : "仅本地采集" : "停止采集"}</b></div>`)}</details>` : ""}
           ${!revokeOnly && mode === "managed" && briefs.length ? `<p class="au-warning">${briefs.length} 项独立摘要授权仍可外发。${briefs.map(b => esc(b.topic) + "（" + provider(b.provider) + "）").join("、")}</p>` : ""}

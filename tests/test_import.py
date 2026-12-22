@@ -6,7 +6,7 @@ import unittest
 
 import library
 from memory import Store, digest
-from adapters.recall.client import blocked, safe_turn
+from adapters.eternityx.client import blocked, safe_turn
 from ov_sync import MAC, MINI, apply, clean, combine, make_record, summary, verify
 from sealed_import import Batch
 from snapshots import backup, restore
@@ -118,7 +118,7 @@ class ImportTests(unittest.TestCase):
         row = self.record("events/url", "文档 " + url)
         self.batch.scrub([row])
         self.assertNotIn(self.private, str(row))
-        self.assertEqual(row["body"].count("recall-key://"), 2)
+        self.assertEqual(row["body"].count("eternityx-key://"), 2)
         self.assertIn("/index?token=〔已遮蔽", row["body"])
         self.assertTrue(row["body"].endswith("&page=2"))
         self.assertFalse(blocked(row["body"]))
@@ -168,7 +168,7 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(library.search(self.store, reader, "海边")["total"], 1)
         self.assertEqual(library.search(self.store, limited, "海边")["total"], 0)
         hit = library.search(self.store, reader, "应用服务")["items"][0]
-        self.assertIn("recall-key://", library.read(self.store, reader, hit["id"])["body"])
+        self.assertIn("eternityx-key://", library.read(self.store, reader, hit["id"])["body"])
         self.assertRaises(LookupError, library.read, self.store, limited, hit["id"])
         self.assertRaises(PermissionError, library.read, self.store, reader, hit["id"], True)
         self.assertRaises(
@@ -182,10 +182,10 @@ class ImportTests(unittest.TestCase):
         active = next(x for x in rows if x["lane"] == "memory")
         self.assertEqual(len(library.provenance(self.store, admin, active["note_id"])), 2)
         self.assertEqual(self.store.read(reader, active["note_id"])["revision"], 2)
-        self.assertNotIn("recall-key://", str(self.store.context(reader, "服务")))
+        self.assertNotIn("eternityx-key://", str(self.store.context(reader, "服务")))
         info = backup(self.store, self.root / "backup")
         self.assertEqual(info["counts"]["sources"], len(rows))
-        self.assertNotIn(self.private.encode(), (self.root / "backup/recall.sqlite").read_bytes())
+        self.assertNotIn(self.private.encode(), (self.root / "backup/eternityx.sqlite").read_bytes())
         restore(self.root / "backup", self.root / "restored", Stub())
         recovered = Store(self.root / "restored", Stub())
         self.assertEqual(verify(recovered, rows), len(rows))
@@ -235,7 +235,7 @@ class ImportTests(unittest.TestCase):
             detail = web.get("/v1/studio/library/" + uid, headers=admin).json()
             self.assertEqual(len(detail["references"]), 1)
             file = detail["references"][0]["file"]
-            self.assertTrue(file.endswith(".recallkey"))
+            self.assertTrue(file.endswith(".eternityxkey"))
             for prefix in ["/v1/library/", "/v1/studio/library/"]:
                 self.assertEqual(web.get(prefix + uid, headers=outsider).status_code, 404)
             for uri in ["/v1/library/" + uid, "/v1/studio/library/" + uid, "/v1/studio/state"]:

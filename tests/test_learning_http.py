@@ -53,8 +53,8 @@ class NetworkLearning(TestCase):
             self.assertNotIn(invite["invitation"], response.text)
         self.assertEqual(self.http.post(activate, json=invite, headers=self.api).json(), {"enabled": True})
         self.assertEqual(self.http.post(activate, json=invite, headers=self.api).status_code, 403)
-        proof = digest("recall-learning-v1:" + invite["invitation"])
-        hdr = "X-Recall-Learning-Proof"
+        proof = digest("eternityx-learning-v1:" + invite["invitation"])
+        hdr = "X-EternityX-Learning-Proof"
         for headers in (self.api, {**self.api, hdr: "0"*64}, {**other, hdr: proof}):
             self.assertFalse(self.http.get(status, headers=headers).json()["enabled"])
             self.assertEqual(self.http.post(path, json=payload, headers=headers).json()["status"], "disabled")

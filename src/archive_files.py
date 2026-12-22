@@ -27,7 +27,7 @@ def identity(info):
 @contextmanager
 def root(path):
     home = runtime_config.profile()
-    require(path == home / "Recall" / "archives" and path.is_absolute()
+    require(path == home / "EternityX" / "archives" and path.is_absolute()
             and ".." not in path.parts and not any(
                 re.search(r"icloud|mobile documents|cloudstorage|dropbox|onedrive|google drive|syncthing|synologydrive",
                           part, re.I) for part in home.parts))

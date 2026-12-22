@@ -13,9 +13,9 @@ RUN python -m venv /opt/runtime \
 FROM ${PYTHON_BASE}
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 libstdc++6 ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
-    && groupadd --gid 10001 recall \
-    && useradd --uid 10001 --gid recall --home-dir /data --no-create-home --shell /usr/sbin/nologin recall \
-    && install -d -m 0700 -o recall -g recall /data
+    && groupadd --gid 10001 eternityx \
+    && useradd --uid 10001 --gid eternityx --home-dir /data --no-create-home --shell /usr/sbin/nologin eternityx \
+    && install -d -m 0700 -o eternityx -g eternityx /data
 COPY --from=builder /opt/runtime /opt/runtime
 WORKDIR /app
 COPY src/*.py ./
@@ -25,9 +25,9 @@ COPY src/mac/codex_setup.py src/mac/remote_mcp.py ./mac/
 COPY scripts/prepare_model.py scripts/studio.py ./scripts/
 RUN chmod -R a+rX /app
 ENV HOME=/data PATH=/opt/runtime/bin:$PATH PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
-    RECALL_PROFILE=/data RECALL_HOME=/data/Recall/data RECALL_PORT=19745 RECALL_CONTAINER=1 \
-    RECALL_MODEL=/data/models/bge-small-zh-v1.5-f16.gguf
-USER recall
+    ETERNITYX_PROFILE=/data ETERNITYX_HOME=/data/EternityX/data ETERNITYX_PORT=19745 ETERNITYX_CONTAINER=1 \
+    ETERNITYX_MODEL=/data/models/bge-small-zh-v1.5-f16.gguf
+USER eternityx
 RUN python -c 'import sqlite3, llama_cpp, eternityx; sqlite3.connect(":memory:").execute("CREATE VIRTUAL TABLE t USING fts5(s)")'
 EXPOSE 19745
 HEALTHCHECK --interval=5s --timeout=4s --start-period=5m --retries=6 CMD ["python","scripts/studio.py","--health"]

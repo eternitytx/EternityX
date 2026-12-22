@@ -1,7 +1,7 @@
 """Run exactly one synthetic cross-device turn against a separately managed loopback lab.
 
 The nine cases below run in order. Every invocation uses a new home and thread.
-Codex needs codex on PATH. Hermes needs RECALL_HERMES_SOURCE and RECALL_HERMES_PYTHON.
+Codex needs codex on PATH. Hermes needs ETERNITYX_HERMES_SOURCE and ETERNITYX_HERMES_PYTHON.
 Only the operator of the synthetic service creates, inspects or clears the lab.
 """
 
@@ -23,7 +23,7 @@ from unittest.mock import patch
 
 import codex_learning_smoke as smoke
 import codex_turns as turns
-from adapters import Recall
+from adapters import EternityX
 from connect import provision
 
 
@@ -58,7 +58,7 @@ def preflight(folder, channel):
     path = folder / (channel + ".json")
     info = path.lstat()
     require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_size <= 8192)
-    api = Recall(path)  # Enforces file owner, permissions and no redirects or environment proxies.
+    api = EternityX(path)  # Enforces file owner, permissions and no redirects or environment proxies.
     require(re.fullmatch(r"http://(?:127\.0\.0\.1|localhost):[1-9][0-9]{0,4}", api.url)
             and api.learning and api.learning_proof and api.capture == "off" and not api.startup)
     api.url = api.url.replace("localhost", "127.0.0.1")
@@ -79,7 +79,7 @@ class Receiver(turns.Receiver):
         try:
             require(self.path == "/v1/learning/status" and s.case in WRITES | {"offline"})
             require(self.headers.get("Authorization") == "Bearer " + s.fixture)
-            require(self.headers.get("X-Recall-Learning-Proof") == s.proof)
+            require(self.headers.get("X-EternityX-Learning-Proof") == s.proof)
             require(not int(self.headers.get("Content-Length", 0)))
             s.grants += 1
             if s.case == "offline":
@@ -117,7 +117,7 @@ class Receiver(turns.Receiver):
             size = int(self.headers["Content-Length"])
             require(0 < size < 8192)
             data = json.loads(self.rfile.read(size))
-            proof = self.headers.get("X-Recall-Learning-Proof")
+            proof = self.headers.get("X-EternityX-Learning-Proof")
             if self.path == "/v1/context":
                 require(not proof and s.case not in ("privacy", "hermes-write", "duplicate", "codex-correct")
                         and data == dict(query=CASES[s.case], limit=4))
@@ -156,7 +156,7 @@ def copy_profile(root, cwd, server):
         source.write_text(json.dumps(dict(url=f"http://127.0.0.1:{server.server_port}", token=server.fixture)))
         source.chmod(0o600)
         provision(home, source, "hermes", learning=True, capture="off")
-    profile = home / "recall.json"
+    profile = home / "eternityx.json"
     settings = json.loads(profile.read_text())
     settings["learning_proof"] = server.proof
     profile.write_text(json.dumps(settings))
@@ -164,7 +164,7 @@ def copy_profile(root, cwd, server):
 
 
 def pending(home):
-    path = home / ".recall.json.learning" / "pending.sqlite"
+    path = home / ".eternityx.json.learning" / "pending.sqlite"
     if not path.exists():
         return (0, 0)
     with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
@@ -233,7 +233,7 @@ def turn(root, server, result):
     else:
         helper = Path(__file__).with_name("learning_pair_hermes.py").resolve()
         started = time.monotonic()
-        proc = subprocess.run([os.environ["RECALL_HERMES_PYTHON"], "-B", str(helper), case],
+        proc = subprocess.run([os.environ["ETERNITYX_HERMES_PYTHON"], "-B", str(helper), case],
                               capture_output=True, cwd=cwd, timeout=30)
         require(proc.returncode == 0)
         result["turn_ms"] = round(1000 * (time.monotonic() - started))
@@ -258,16 +258,16 @@ def run(folder, case, result):
     channel = "hermes" if case.startswith("hermes-") else "codex"
     api = preflight(folder, channel)
     result["lab_verified"] = True
-    with tempfile.TemporaryDirectory(prefix="recall-synthetic-") as tmp, \
+    with tempfile.TemporaryDirectory(prefix="eternityx-synthetic-") as tmp, \
             ThreadingHTTPServer(("127.0.0.1", 0), Receiver) as server:
         root = Path(tmp).resolve()
         env = dict(PATH=os.environ["PATH"], HOME=str(root), CODEX_HOME=str(root / "codex"),
                    TMPDIR=str(root), LANG="en_US.UTF-8", SHELL="/bin/sh", NO_PROXY="127.0.0.1,localhost",
                    no_proxy="127.0.0.1,localhost", PYTHONDONTWRITEBYTECODE="1")
         if channel == "hermes":
-            python, source = (os.environ[key] for key in ("RECALL_HERMES_PYTHON", "RECALL_HERMES_SOURCE"))
+            python, source = (os.environ[key] for key in ("ETERNITYX_HERMES_PYTHON", "ETERNITYX_HERMES_SOURCE"))
             require(Path(python).is_absolute() and Path(source).is_absolute() and ":" not in source)
-            env.update(RECALL_HERMES_PYTHON=python, PYTHONPATH=source, HERMES_HOME=str(root / "hermes"))
+            env.update(ETERNITYX_HERMES_PYTHON=python, PYTHONPATH=source, HERMES_HOME=str(root / "hermes"))
         server.api, server.case, server.channel = api, case, channel
         server.fixture = os.urandom(24).hex() if case == "offline" else api.token
         server.proof = os.urandom(32).hex() if case == "offline" else api.learning_proof

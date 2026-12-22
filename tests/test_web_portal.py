@@ -37,7 +37,7 @@ class WebTests(unittest.TestCase):
         cfg = self.vault.root / "config"
         cfg.mkdir(mode=0o700)
         self.cfg = cfg
-        self.origin = "https://recall.example.test:888"
+        self.origin = "https://eternityx.example.test:888"
         self.peer = "192.168.87.11"
         self.settings = dict(
             interface="en1",
@@ -68,7 +68,7 @@ class WebTests(unittest.TestCase):
         self.addCleanup(self.http.__exit__, None, None, None)
         self.headers = {
             "Origin": self.origin,
-            "X-Recall-Studio": "1",
+            "X-EternityX-Studio": "1",
             "Sec-Fetch-Site": "same-origin",
             "X-Forwarded-Proto": "https",
         }
@@ -115,7 +115,7 @@ class WebTests(unittest.TestCase):
         self.assertNotIn(self.password, r.text)
         self.assertNotIn(self.key, r.text)
         self.assertEqual(set(r.json()), {"session"})
-        self.headers["X-Recall-Session"] = r.json()["session"]
+        self.headers["X-EternityX-Session"] = r.json()["session"]
         return r
 
     def test_native_chatgpt_bridge_and_download(self):
@@ -130,7 +130,7 @@ class WebTests(unittest.TestCase):
         self.login()
         self.assertEqual(self.http.post(url,json=proof).status_code,403)
         self.assertEqual(self.http.get(kit,headers=self.headers).status_code,404)
-        target=self.vault.root/"bin"/"RecallLogin.zip"
+        target=self.vault.root/"bin"/"EternityXLogin.zip"
         target.parent.mkdir(exist_ok=True)
         target.write_bytes(b"synthetic")
         self.assertEqual(self.http.get(kit,headers=self.headers).content,b"synthetic")
@@ -256,7 +256,7 @@ class WebTests(unittest.TestCase):
         self.assertEqual(
             self.http.post(
                 "/studio/setup-code",
-                headers=self.headers | {"X-Recall-Studio": "no"},
+                headers=self.headers | {"X-EternityX-Studio": "no"},
                 json=self.signed(),
             ).status_code,
             403,
@@ -371,10 +371,10 @@ class WebTests(unittest.TestCase):
         self.assertNotIn(self.password.encode(), stored)
         self.assertNotIn(self.key.encode(), stored)
         self.assertNotIn(
-            self.password.encode(), (self.vault.root / "data" / "recall.sqlite").read_bytes()
+            self.password.encode(), (self.vault.root / "data" / "eternityx.sqlite").read_bytes()
         )
         self.assertEqual(p.stat().st_mode & 0o777, 0o600)
-        self.assertEqual(set(json.loads(stored)), {"identity", "scheme", "salt", "digest"})
+        self.assertEqual(set(json.loads(stored)), {"identity", "scheme", "salt", "digest", "context"})
         self.assertRaises(AlreadySet, provision, self.vault, True)
         self.assertEqual(self.post("setup", self.form).status_code, 409)
         self.assertEqual(self.post("setup-code", self.signed()).status_code, 409)
@@ -482,7 +482,7 @@ class WebTests(unittest.TestCase):
         for bad in (
             {"Host": "other.example.test:888"},
             {"Host": "192.168.87.168:19742"},
-            {"Host": "recall.example.test"},
+            {"Host": "eternityx.example.test"},
             {"X-Forwarded-Proto": "http"},
         ):
             self.assertEqual(self.http.get("/", headers=bad).status_code, 404)
@@ -501,7 +501,7 @@ class WebTests(unittest.TestCase):
     def test_operator_enrollment_and_disabled_by_default(self):
         self.assertEqual(self.key, provision(self.vault, True).decode())
         self.assertNotIn(self.key, (self.cfg / FILE).read_text())
-        self.assertNotIn(self.key.encode(), (self.vault.root / "data" / "recall.sqlite").read_bytes())
+        self.assertNotIn(self.key.encode(), (self.vault.root / "data" / "eternityx.sqlite").read_bytes())
         self.assertNotIn(self.key, repr(self.network))
         for bad in (
             dict(proxy="0.0.0.0"),
@@ -522,15 +522,15 @@ class WebTests(unittest.TestCase):
     def test_cross_origin_replay_and_invalid_login_blocked(self):
         for override in (
             {"Origin": "https://evil.example.test:888"},
-            {"Origin": "http://recall.example.test:888"},
+            {"Origin": "http://eternityx.example.test:888"},
             {"Sec-Fetch-Site": "same-site"},
-            {"X-Recall-Studio": "no"},
+            {"X-EternityX-Studio": "no"},
         ):
             r = self.http.post("/studio/login", headers=self.headers | override, json={"key": self.key})
             self.assertEqual(r.status_code, 403)
         self.assertEqual(
             self.http.post(
-                "/studio/login", headers={"X-Recall-Studio": "1"}, json={"key": self.key}
+                "/studio/login", headers={"X-EternityX-Studio": "1"}, json={"key": self.key}
             ).status_code,
             403,
         )
@@ -571,7 +571,7 @@ class WebTests(unittest.TestCase):
         )
         self.assertEqual(
             self.http.get(
-                "/studio/state", headers=self.headers | {"X-Recall-Session": "bad"}
+                "/studio/state", headers=self.headers | {"X-EternityX-Session": "bad"}
             ).status_code,
             401,
         )
@@ -675,7 +675,7 @@ class WebTests(unittest.TestCase):
         )
         r = self.http.post("/studio/switch", headers=h, json={"project": "Two", "create": True})
         self.assertEqual(set(r.json()), {"session"})
-        h["X-Recall-Session"] = r.json()["session"]
+        h["X-EternityX-Session"] = r.json()["session"]
         cookie = self.http.cookies.get(COOKIE)
         self.assertNotEqual(first, cookie)
         self.assertEqual(self.http.get("/studio/state", headers=h0).status_code, 401)
@@ -706,7 +706,7 @@ class WebTests(unittest.TestCase):
             "Authorization": "Bearer " + self.local,
         }
         self.assertEqual(self.http.get("/v1/studio/state", headers=legacy).status_code, 403)
-        with patch.dict("os.environ", RECALL_FORWARD_PORT="19741"):
+        with patch.dict("os.environ", ETERNITYX_FORWARD_PORT="19741"):
             self.assertEqual(self.http.get("/v1/studio/state", headers=legacy).status_code, 200)
             self.server = (self.network.address, self.network.port)
             self.assertEqual(self.http.get("/v1/studio/state", headers=legacy).status_code, 404)

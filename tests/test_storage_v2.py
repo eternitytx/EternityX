@@ -70,7 +70,7 @@ class StorageV2(TestCase):
         self.authorize()
         source = self.root / "copy"
         snapshots.backup(self.store, source)
-        file = source / "recall.sqlite"
+        file = source / "eternityx.sqlite"
         raw = file.read_bytes()
         for sql in ("UPDATE notes SET owner='b'", "UPDATE notes SET body='changed'",
                     "UPDATE revisions SET record=json_set(record,'$.revision',2)",

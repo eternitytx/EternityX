@@ -49,7 +49,7 @@ class Roles(unittest.TestCase):
             self.assertEqual(model_roles.selected(db,("lab","b"),self.queue,"flash").model,agent_tools.FLASH)
         self.assertEqual(self.settings()["sota"]["slot"],"astra")
         self.select("flash","flash")
-        self.assertNotIn("recall-key:",json.dumps(self.settings()["roles"]))
+        self.assertNotIn("eternityx-key:",json.dumps(self.settings()["roles"]))
 
     def test_real_flash_worker_cross_protocol(self):
         self.mode("managed")

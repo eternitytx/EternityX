@@ -315,7 +315,7 @@ def manage(queue, actor, cmd):
 
 def mount(app, queue, actor, admin):
     def installation(request: Request):
-        values = request.headers.getlist("x-recall-learning-proof")
+        values = request.headers.getlist("x-eternityx-learning-proof")
         if len(values) > 1:
             raise HTTPException(400, "安装凭据重复")
         return values[0] if values else None

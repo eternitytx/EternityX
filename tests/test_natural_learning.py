@@ -2,8 +2,8 @@
 
 import unittest
 
-from adapters.recall.client import automatic_query
-from adapters.recall.learning import analyze, extract, extract_assistant, permitted_turn
+from adapters.eternityx.client import automatic_query
+from adapters.eternityx.learning import analyze, extract, extract_assistant, permitted_turn
 
 
 class NaturalLearning(unittest.TestCase):

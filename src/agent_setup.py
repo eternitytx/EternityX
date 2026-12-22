@@ -154,7 +154,7 @@ def run(argv):
         raise ValueError("请核对操作、客户端编号及确认参数。")
     root = secure_dir(runtime_config.root())
     owner, project = identity(root)
-    path = secure_dir(root / "data") / "recall.sqlite"
+    path = secure_dir(root / "data") / "eternityx.sqlite"
     info = path.lstat()
     if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_nlink != 1:
         raise PermissionError("请核对本机数据库。")

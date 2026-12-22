@@ -33,7 +33,7 @@ def _sources(db, actor, label):
     """Never use free text from imported notes, tools, assistant suggestions or revoked sources."""
     if not actor["private"] or not project_evidence.has_table(db, "learn_events"):
         return
-    from adapters.recall.learning import analyze
+    from adapters.eternityx.learning import analyze
     import automatic
     import evolution
 

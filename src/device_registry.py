@@ -8,7 +8,7 @@ import sqlite3
 import time
 import unicodedata
 
-from adapters.recall.client import blocked
+from adapters.eternityx.client import blocked
 from memory import digest, new_id, stamp
 
 
@@ -332,7 +332,7 @@ def listing(db, who):
 def _derive(token, installation, uid, channel):
     # Distinct domains; neither the client credential nor a proof yields the root.
     def mac(domain):
-        data = f"recall-device-v1/{domain}/{installation}/{uid}/{channel}".encode()
+        data = f"eternityx-device-v1/{domain}/{installation}/{uid}/{channel}".encode()
         return hmac.digest(token.encode(), data, "sha512")
 
     key = "rka_" + base64.urlsafe_b64encode(mac("client")[:33]).decode()

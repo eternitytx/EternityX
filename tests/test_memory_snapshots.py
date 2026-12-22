@@ -83,12 +83,12 @@ class PortableTests(unittest.TestCase):
 
     def test_offline_recovery_preserves_revisions_not_authority(self):
         info = snapshots.backup(self.store, self.snap)
-        self.assertEqual(info, snapshots.inspect(self.snap / "recall.sqlite"))
+        self.assertEqual(info, snapshots.inspect(self.snap / "eternityx.sqlite"))
         self.assertEqual(info["schema"], 2)
         self.assertEqual(info["counts"]["memory_events"], info["counts"]["revisions"])
         self.assertEqual(info["counts"]["memory_work"], 0)
         self.assertEqual(info["counts"]["source_blobs"], 1)
-        raw = (self.snap / "recall.sqlite").read_bytes()
+        raw = (self.snap / "eternityx.sqlite").read_bytes()
         for value in (self.token, self.writer["id"], "no-transfer"):
             self.assertNotIn(value.encode(), raw)
         self.assertEqual(snapshots.restore(self.snap, self.target, Stub()), info)
@@ -100,7 +100,7 @@ class PortableTests(unittest.TestCase):
 
     def test_reject_reintroduced_authority_and_damaged_attachment(self):
         snapshots.backup(self.store, self.snap)
-        file = self.snap / "recall.sqlite"
+        file = self.snap / "eternityx.sqlite"
         raw = file.read_bytes()
         for statement in (
             "INSERT INTO automation_modes VALUES('lab','a','managed',1,'{}','{}','now')",
@@ -123,7 +123,7 @@ class PortableTests(unittest.TestCase):
         info = snapshots.export_json(self.store, transfer)
         original = transfer.read_bytes()
         header = json.loads(original)[0]
-        self.assertEqual(header["format"], "recall-portable/1")
+        self.assertEqual(header["format"], "eternityx-portable/1")
         self.assertEqual(info["sha256"], hashlib.sha256(original).hexdigest())
         self.assertNotIn("clients", header["tables"])
         self.assertNotIn("automation_modes", header["tables"])
@@ -141,7 +141,7 @@ class PortableTests(unittest.TestCase):
         self.assertFalse(self.target.exists())
         transfer.write_bytes(original)
         self.assertEqual(snapshots.restore_json(transfer, self.target, Stub(), sha256=info["sha256"]), info)
-        with closing(sqlite3.connect(self.target / "recall.sqlite")) as restored:
+        with closing(sqlite3.connect(self.target / "eternityx.sqlite")) as restored:
             self.assertFalse(restored.execute("SELECT 1 FROM curator_dirty LIMIT 1").fetchone())
         self.check_recovery()
         with self.assertRaises(FileExistsError):

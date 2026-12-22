@@ -88,7 +88,7 @@ def install(args, key):
             directory = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
             require(directory.is_absolute() and not directory.is_symlink())
             current = tomllib.loads(setup.read(directory / "config.toml") or "")
-            require("recall" not in current.get("mcp_servers", {}))
+            require("eternityx" not in current.get("mcp_servers", {}))
             hooks = setup.read(directory / "hooks.json") or ""
             require("codex_hook.py" not in hooks)
     config = dict(url=url, key=key, channel=args.channel, program=args.program, agent=args.agent)
@@ -101,7 +101,7 @@ def install(args, key):
     # Rotation keeps the server client ID, so paths, hook trust and the MCP entry survive.
     slot = hashlib.sha256(setup.dump([url, args.channel, registration["client"]]).encode()).hexdigest()[:24]
     home = Path.home().resolve()
-    base = home / ".recall"
+    base = home / ".eternityx"
     setup.private(base, create=True)
     tx = setup.Changes(base)
     root = base / "devices" / slot
@@ -154,22 +154,22 @@ def install(args, key):
             hermes = root / "hermes"
             tx.mkdir(hermes)
             tx.mkdir(hermes / "plugins")
-            copy_code(tx, BASE / "adapters/recall", hermes / "plugins/recall")
-            require((hermes / "plugins/recall/plugin.yaml").is_file())
+            copy_code(tx, BASE / "adapters/eternityx", hermes / "plugins/eternityx")
+            require((hermes / "plugins/eternityx/plugin.yaml").is_file())
             if (root / "file_guard.py").is_file():
-                tx.put(hermes / "plugins/recall/file_guard.py", (root / "file_guard.py").read_text())
-            old = json.loads(tx.get(hermes / "recall.json") or "{}")
-            tx.put(hermes / "recall.json", setup.dump(profile), secret=True)
+                tx.put(hermes / "plugins/eternityx/file_guard.py", (root / "file_guard.py").read_text())
+            old = json.loads(tx.get(hermes / "eternityx.json") or "{}")
+            tx.put(hermes / "eternityx.json", setup.dump(profile), secret=True)
             settings = hermes / "config.yaml"
             if remote:
                 remote_mcp.hermes(tx, hermes, profile, old)
             elif tx.get(settings) is None:
-                tx.put(settings, "memory:\n  provider: recall\n")
+                tx.put(settings, "memory:\n  provider: eternityx\n")
         if remote:
             return dict(transport="streamable_http", channel=args.channel, verified=True,
                         home=str(host.home if host else hermes), trust_required=args.channel == "codex")
         command = dict(command=sys.executable, args=["-I", "-B", str(script), "--config", str(device)])
-        return {"mcpServers": {"recall_" + slot: command}}
+        return {"mcpServers": {"eternityx_" + slot: command}}
     except BaseException:
         try:
             if host:

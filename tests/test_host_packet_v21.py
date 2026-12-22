@@ -5,7 +5,7 @@ from unittest.mock import patch
 import automatic
 import test_bridge_branch as codex
 import test_bridge_hermes_checkout as hermes
-from adapters.recall.client import Recall, _startup_text
+from adapters.eternityx.client import EternityX, _startup_text
 from test_retrieval_v2 import RetrievalFixture
 
 
@@ -32,7 +32,7 @@ class HostPacket(RetrievalFixture):
         self.assertEqual(automatic.estimated_tokens(legacy) - self.call()["trace"]["estimated_tokens"], 41)
         self.assertEqual(_startup_text(packet), "")
         self.assertEqual(_startup_text(dict(packet, text=legacy)), legacy)
-        with patch.object(Recall, "request", return_value=packet) as send:
+        with patch.object(EternityX, "request", return_value=packet) as send:
             answer = desktop.event("protocol", query)
             self.assertEqual(answer["hookSpecificOutput"]["additionalContext"], packet["text"])
             provider.on_turn_start(1, query)

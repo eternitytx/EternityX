@@ -169,8 +169,8 @@ class PrivateFiling(TestCase):
 
     def test_archive_requires_both_studio_and_current_local_identity(self):
         home = Path(self.enterContext(TemporaryDirectory())).resolve()
-        self.enterContext(patch.dict(os.environ, HOME=str(home), RECALL_PROFILE=str(home)))
-        root = home / "Recall"
+        self.enterContext(patch.dict(os.environ, HOME=str(home), ETERNITYX_PROFILE=str(home)))
+        root = home / "EternityX"
         self.store = fixture.Store(root / "data", fixture.Stub())
         self.queue = fixture.agent_queue.Queue(self.store, None, providers={})
         self.admin = self.key("a", "Studio", access="studio")
@@ -195,7 +195,7 @@ class PrivateFiling(TestCase):
     def test_settings_consent_http_and_archive_stop(self):
         self.mode("local")
         home = Path(self.enterContext(TemporaryDirectory()))
-        self.enterContext(patch.dict(os.environ, HOME=str(home), RECALL_PROFILE=str(home)))
+        self.enterContext(patch.dict(os.environ, HOME=str(home), ETERNITYX_PROFILE=str(home)))
         self.queue.mount_archive()
         self.assertIsNone(self.queue.archive)
         key = self.store.issue("a", "lab", "Studio", "studio", True)
@@ -222,7 +222,7 @@ class PrivateFiling(TestCase):
             self.confirm(api.Archive, op="archive", enabled=True)
         import managed_archive
 
-        root = home / "Recall" / "archives"
+        root = home / "EternityX" / "archives"
         self.queue.archive = managed_archive.ManagedArchive(self.store, root)
         self.confirm(api.Archive, op="archive", enabled=True)
         note = self.save("偏好", "使用中文输出周报。", self.admin)

@@ -11,7 +11,7 @@ import sys
 ROOT = Path(__file__).resolve().parent.parent
 if (ROOT / "src/eternityx.py").is_file():
     ROOT = ROOT / "src"
-PORT = int(os.environ["RECALL_PORT"])
+PORT = int(os.environ["ETERNITYX_PORT"])
 
 
 def healthy(instance=None):
@@ -24,7 +24,7 @@ def healthy(instance=None):
         info = json.loads(response.read(65536))
         return (
             isinstance(info, dict)
-            and info.get("service") == "Recall"
+            and info.get("service") == "EternityX"
             and isinstance(info.get("dimensions"), int)
             and info["dimensions"] > 0
             and (instance is None or info.get("instance") == instance)

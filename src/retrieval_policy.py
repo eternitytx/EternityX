@@ -169,7 +169,7 @@ def valid(db, queue, who, row, binding):
 
 
 def current(db, queue, actor, call, query, branch, sent):
-    """A signed new read is necessary. Failure here must not disable ordinary local recall."""
+    """A signed new read is necessary. Failure here must not disable ordinary local eternityx."""
     if not queue or not actor.get("private"):
         return None
     try:

@@ -137,7 +137,7 @@ async function main(){
       await p.screenshot({path:path.join(out,name+".png")});
     };
     await shot("learning");
-    await p.evaluate(key=>window.recallDesk("learning",{lane:"clients",id:key}),id(2));
+    await p.evaluate(key=>window.eternityxDesk("learning",{lane:"clients",id:key}),id(2));
     await loc("#learning dialog[open]").waitFor();
     assert.equal(await loc("[data-connection]:focus").getAttribute("data-connection"),id(2));
     await shot("connection");
@@ -149,17 +149,17 @@ async function main(){
       const host=document.querySelector("#agentConsole");
       window.mountControls=async(privacy=false)=>{
         const live=()=>host.isConnected;
-        const d=await window.recallAutomation.read(live);
-        d.learningSettings=await window.recallLearning.settings(live);
+        const d=await window.eternityxAutomation.read(live);
+        d.learningSettings=await window.eternityxLearning.settings(live);
         window.controls=d;
-        host.innerHTML=privacy?window.recallAutomation.privacyView(d):window.recallAutomation.settingsView(d);
+        host.innerHTML=privacy?window.eternityxAutomation.privacyView(d):window.eternityxAutomation.settingsView(d);
       };
       window.changeControls=async selector=>{
         const el=host.querySelector(selector);
-        const r=await window.recallAutomation.changeSetting(window.controls,el,()=>el.isConnected);
+        const r=await window.eternityxAutomation.changeSetting(window.controls,el,()=>el.isConnected);
         if(r?.data) {
           window.controls=r.data;
-          host.innerHTML=window.recallAutomation.settingsView(r.data);
+          host.innerHTML=window.eternityxAutomation.settingsView(r.data);
         }
         return r?.message;
       };

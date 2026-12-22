@@ -6,7 +6,7 @@ const [port,token]=JSON.parse(fs.readFileSync(0,"utf8"));
     const p=await b.newPage({viewport:{width:1440,height:960}}), errors=[];
     p.setDefaultTimeout(6500);
     p.on("pageerror",e=>errors.push(e.message));
-    await p.addInitScript(t=>sessionStorage.setItem("recall-session",t),token);
+    await p.addInitScript(t=>sessionStorage.setItem("eternityx-session",t),token);
     await p.goto("http://127.0.0.1:"+port+"/#projects");
     const root=p.locator("#discovery");
     await root.locator("[data-topic]").filter({hasText:"青枫"}).click();

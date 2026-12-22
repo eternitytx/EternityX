@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from mac import draft_receipts as source
-from adapters.recall import draft_context as context
+from adapters.eternityx import draft_context as context
 
 
 class Context(unittest.TestCase):

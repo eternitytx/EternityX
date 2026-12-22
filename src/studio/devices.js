@@ -2,7 +2,7 @@
 
 // Device names and agent names are display metadata. Only the service's scoped
 // host ID (or one specific device key) can group independently issued clients.
-window.recallDevices = (() => {
+window.eternityxDevices = (() => {
   const validId = id => typeof id === "string" && /^[a-f0-9]{32}$/.test(id);
   const labels = {codex:"Codex",hermes:"Hermes",mcp:"MCP",api:"API"};
   const parts = values => values.filter(Boolean).map(esc).join(" · ");

@@ -22,7 +22,7 @@ import unicodedata
 import httpx
 
 import library
-from adapters.recall.client import SENSITIVE as DANGEROUS, mask_opaque, MASKED_QUERY
+from adapters.eternityx.client import SENSITIVE as DANGEROUS, mask_opaque, MASKED_QUERY
 from sealed_import import Batch, FLAG, FIELD_MASK
 from vault import Vault
 from memory import Encoder, Store, digest, secret, stamp
@@ -58,7 +58,7 @@ DIALOGUE = re.compile(
     re.M,
 )
 PERSONAL = re.compile(
-    r"(?i)(?P<reference>〔已遮蔽 •{8} recall-key://[a-f0-9]{32}〕)|"
+    r"(?i)(?P<reference>〔已遮蔽 •{8} eternityx-key://[a-f0-9]{32}〕)|"
     r"(?<!\d)1[3-9]\d{9}(?!\d)|(?<!\d)[1-9]\d{5}(?:19|20)\d{9}[\dX](?!\d)|(?<!\w)[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}"
 )
 CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u202a-\u202e\u2066-\u2069]")
@@ -839,7 +839,7 @@ def main():
             raise ValueError("必须指定核对通过的计划摘要、模型及目标目录")
         if a.action == "apply" and a.out.exists():
             raise FileExistsError("只能写入全新的隔离目录")
-        if a.action == "verify" and not (a.out / "recall.sqlite").is_file():
+        if a.action == "verify" and not (a.out / "eternityx.sqlite").is_file():
             raise FileNotFoundError("校验目标不存在")
         store = Store(a.out, Encoder(a.model))
         if a.action == "apply":

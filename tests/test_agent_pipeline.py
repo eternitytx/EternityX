@@ -26,8 +26,8 @@ from test_store import Stub
 import test_web_portal
 
 PROVIDERS = {
-    "flash": Assistant(FLASH_URL, tools.FLASH, "recall-key://" + "1" * 32),
-    "astra": Assistant(ASTRA_URL, tools.ASTRA, "recall-key://" + "2" * 32),
+    "flash": Assistant(FLASH_URL, tools.FLASH, "eternityx-key://" + "1" * 32),
+    "astra": Assistant(ASTRA_URL, tools.ASTRA, "eternityx-key://" + "2" * 32),
 }
 USAGE = dict(input_tokens=140, output_tokens=40, total_tokens=180)
 TEXT = "会议记录。决定：每周五复核样本。"
@@ -91,7 +91,7 @@ class Pipeline(unittest.TestCase):
         args = self.args(n)
         preview = self.post("preview", mode="progressive", notes=args["notes"])
         self.assertEqual([r["key"] for r in preview["providers"]], ["flash", "astra"])
-        self.assertNotIn("recall-key", json.dumps(preview))
+        self.assertNotIn("eternityx-key", json.dumps(preview))
         self.post("run", 403, **dict(args, mode="flash"))
         self.post("run", 403, **dict(args, consent=False))
         self.post("run", 422, **dict(args, provider="other"))

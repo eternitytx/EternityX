@@ -9,8 +9,8 @@ import learn_store
 import learn_worker
 import test_host_learning as hosts
 import test_learning_store as cases
-from adapters import Recall
-from adapters.recall import delivery, turn_consent
+from adapters import EternityX
+from adapters.eternityx import delivery, turn_consent
 
 
 class PairedDelivery(TestCase):
@@ -26,7 +26,7 @@ class PairedDelivery(TestCase):
         self.proof = secrets.token_hex(32)
         cfg = dict(json.loads(h.config.read_text()), learning_proof=self.proof)
         h.config.write_text(json.dumps(cfg))
-        h.api = Recall(h.config)
+        h.api = EternityX(h.config)
         h.marker = delivery._location(h.api)
         s.enable()
         with s.store.db(True) as db:

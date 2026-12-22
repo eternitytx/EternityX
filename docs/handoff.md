@@ -26,7 +26,7 @@
 
 ## 服务边界与索引
 
-只读 MCP 接入约定为 `recall_handoff(topic, branch="", focus="", limit=6, budget=1800)`。MCP 与 HTTP 共用服务函数。接入方使用当前请求已认证的身份，显式调用后原样返回结果。
+只读 MCP 接入约定为 `eternityx_handoff(topic, branch="", focus="", limit=6, budget=1800)`。MCP 与 HTTP 共用服务函数。接入方使用当前请求已认证的身份，显式调用后原样返回结果。
 
 ```python
 import handoff

@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 import preview
-from adapters import Recall
+from adapters import EternityX
 from onboard import configuration
 from eternityx import open_studio
 
@@ -33,7 +33,7 @@ class TestLocalLaunch(unittest.TestCase):
                 if self.server.status == 302:
                     self.send_header("Location", "/elsewhere")
                 self.end_headers()
-                self.wfile.write(b'{"service":"Recall","instance":"lab"}')
+                self.wfile.write(b'{"service":"EternityX","instance":"lab"}')
 
         server = self.enterContext(HTTPServer(("127.0.0.1", 0), Health))
         server.paths, server.status = [], 200
@@ -48,14 +48,14 @@ class TestLocalLaunch(unittest.TestCase):
         proxy = self.enterContext(socket.socket())
         proxy.bind(("127.0.0.1", 0))
         blocked = f"http://127.0.0.1:{proxy.getsockname()[1]}"
-        with patch.dict(os.environ, {"http_proxy": blocked, "no_proxy": "", "RECALL_INSTANCE": "lab"}), \
+        with patch.dict(os.environ, {"http_proxy": blocked, "no_proxy": "", "ETERNITYX_INSTANCE": "lab"}), \
                 patch("webbrowser.open") as launch:
             open_studio(store, "owner", "test", port)
             launch.assert_called_once_with(f"http://127.0.0.1:{port}/#synthetic")
-            os.environ["RECALL_INSTANCE"] = "wrong"
+            os.environ["ETERNITYX_INSTANCE"] = "wrong"
             with self.assertRaises(RuntimeError):
                 open_studio(store, "owner", "test", port)
-            os.environ["RECALL_INSTANCE"] = "lab"
+            os.environ["ETERNITYX_INSTANCE"] = "lab"
             server.status = 302
             with self.assertRaises(RuntimeError):
                 open_studio(store, "owner", "test", port)
@@ -76,10 +76,10 @@ class TestLocalLaunch(unittest.TestCase):
         key.chmod(0o600)
         self.assertRaises(RuntimeError, preview.assist_options, self.dir)
         key.unlink()
-        ref = "recall-key://" + "1" * 32
+        ref = "eternityx-key://" + "1" * 32
         cfg.write_text(json.dumps({"url": "https://example.org", "model": "fixture", "key_file": ref}))
         opts = preview.assist_options(self.dir)
-        self.assertEqual(opts["RECALL_ASSIST_KEY_FILE"], ref)
+        self.assertEqual(opts["ETERNITYX_ASSIST_KEY_FILE"], ref)
         cfg.write_text(
             json.dumps(
                 {"url": "https://example.org", "model": "fixture", "key_file": "/tmp/legacy.key"}
@@ -94,7 +94,7 @@ class TestLocalLaunch(unittest.TestCase):
             preview.assist_options(self.dir)
 
     def test_preview_instance_checks(self):
-        data = {"service": "Recall", "dimensions": 512, "instance": "valid"}
+        data = {"service": "EternityX", "dimensions": 512, "instance": "valid"}
         with patch.object(preview, "request", return_value=data):
             self.assertEqual(preview.verified({"instance": "valid"}), data)
             with self.assertRaises(RuntimeError):
@@ -105,7 +105,7 @@ class TestLocalLaunch(unittest.TestCase):
             preview.remote("123abcd", "other")
 
     def test_setup_does_not_retarget_or_reuse_unsafe_files(self):
-        file = self.dir / "recall.json"
+        file = self.dir / "eternityx.json"
         token = "A" * 48
 
         def put(**kw):
@@ -128,7 +128,7 @@ class TestLocalLaunch(unittest.TestCase):
         file = self.dir / "sdk.json"
         file.write_text(json.dumps(dict(url=preview.URL, token="A" * 48)))
         file.chmod(0o600)
-        client = Recall(file)
+        client = EternityX(file)
         with patch.object(client, "request") as send:
             self.assertRaises(ValueError, client.propose, "title", "body", event_id="e1")
             self.assertRaises(

@@ -8,7 +8,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from adapters.codex_hook import run
-from adapters.recall import delivery, turn_consent
+from adapters.eternityx import delivery, turn_consent
 from connect import provision
 import learn_store
 import learn_worker
@@ -194,7 +194,7 @@ class ConsentEpoch(TestCase):
         self.assertFalse(p.ready or p._ticks or p.recall_status())
         self.assertFalse(p.prefetch(cases.ACTIVE))
         self.assertIsNone(p.sync_turn(cases.ACTIVE, ANSWER, session_id=p.session))
-        self.assertIn("error", json.loads(p.handle_tool_call("recall_search", {"query": ASK})))
+        self.assertIn("error", json.loads(p.handle_tool_call("eternityx_search", {"query": ASK})))
         h.send.assert_called_once()
         self.assertFalse(delivery._location(p.api).exists())
 
@@ -219,7 +219,7 @@ class ConsentEpoch(TestCase):
     def test_missing_codex_metadata_can_restrict_but_never_resume(self):
         h = self.host
         cfg = provision(h.root / "strict", h.source, "codex", h.main, learning=True,
-                        learning_identity="codex_desktop") / "recall.json"
+                        learning_identity="codex_desktop") / "eternityx.json"
         self.enterContext(patch.dict(os.environ, {"CODEX_HOME": str(cfg.parent)}))
 
         def submit(index, text):
@@ -248,8 +248,8 @@ class EpochHTTP(TestCase):
         root = "/v1/learning"
         response = self.http.post(root + "/activate", json=invite, headers=self.api)
         self.assertEqual(response.status_code, 200)
-        proof = cases.digest("recall-learning-v1:" + invite["invitation"])
-        installed = {**self.api, "X-Recall-Learning-Proof": proof}
+        proof = cases.digest("eternityx-learning-v1:" + invite["invitation"])
+        installed = {**self.api, "X-EternityX-Learning-Proof": proof}
         payload = dict(event_id="1" * 64, channel="codex", occurred_at=int(time.time()),
                        items=[dict(origin="user", snippet=cases.ACTIVE)])
         for enabled in (False, True):

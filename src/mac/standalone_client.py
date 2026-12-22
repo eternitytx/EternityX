@@ -34,7 +34,7 @@ def runtime(dest, adapter):
                     ignore=shutil.ignore_patterns(*skip, "site-packages"))
     shutil.copytree(Path(sys.prefix) / packages, python / packages, symlinks=True,
                     ignore=shutil.ignore_patterns(*skip, "llama_cpp*", "numpy*", "diskcache*", "fastapi*"))
-    for directory in [Path("."), Path("recall")]:
+    for directory in [Path("."), Path("eternityx")]:
         folder = dest / "adapters" / directory
         folder.mkdir(parents=True, exist_ok=True)
         for item in (adapter / directory).glob("*.py"):
@@ -57,14 +57,14 @@ def launcher(url, folder):
     contents = folder / "Contents"
     (contents / "MacOS").mkdir(parents=True)
     info = dict(CFBundleName="EternityX", CFBundleExecutable="EternityX", CFBundlePackageType="APPL",
-                CFBundleIdentifier="app.recall.studio-launcher", CFBundleVersion="1",
-                LSUIElement=True, RecallStudioURL=url)
+                CFBundleIdentifier="app.eternityx.studio-launcher", CFBundleVersion="1",
+                LSUIElement=True, EternityXStudioURL=url)
     (contents / "Info.plist").write_bytes(plistlib.dumps(info))
     program = b"""
 #import <AppKit/AppKit.h>
 int main(void) {
     @autoreleasepool {
-        NSString *s = [NSBundle.mainBundle objectForInfoDictionaryKey:@"RecallStudioURL"];
+        NSString *s = [NSBundle.mainBundle objectForInfoDictionaryKey:@"EternityXStudioURL"];
         NSURL *u = [NSURL URLWithString:s];
         return [u.scheme isEqual:@"https"] && [NSWorkspace.sharedWorkspace openURL:u] ? 0 : 1;
     }
@@ -82,7 +82,7 @@ def migrate(url, hooks):
     config = home / "config.toml"
     raw = tx.get(config)
     settings = tomllib.loads(raw)
-    server = settings["mcp_servers"]["recall"]
+    server = settings["mcp_servers"]["eternityx"]
     old, args = server["command"], server["args"]
     need(old == sys.executable and len(args) == 3 and args[1] == "--config"
          and Path(args[0]).name == "mcp_stdio.py" and Path(args[0]).is_absolute()
@@ -94,7 +94,7 @@ def migrate(url, hooks):
     root = Path.home()
     setup.verify_host(home, root, previous, expected, trusted=True)
     need(tx.get(home / "hooks.json") == check.before[home / "hooks.json"], "钩子已被修改。")
-    releases = root / "Library/Application Support/RecallClient/releases"
+    releases = root / "Library/Application Support/EternityXClient/releases"
     releases.mkdir(mode=0o700, parents=True, exist_ok=True)
     setup.private(releases.parent)
     setup.private(releases)
@@ -103,11 +103,11 @@ def migrate(url, hooks):
     try:
         exe = runtime(dest, Path(args[0]).parent)
         if url:
-            need(not os.path.lexists(app) and not os.path.lexists(root / "Applications/Recall.app"),
+            need(not os.path.lexists(app) and not os.path.lexists(root / "Applications/EternityX.app"),
                  "已有 Studio 启动器，请保留原应用并省略 --studio。")
             launcher(url, dest / "EternityX.app")
         server.update(command=exe, args=["-I", "-B", str(dest / "adapters/mcp_stdio.py"), *args[1:]])
-        pattern = r'(?ms)^\[mcp_servers\.recall\][ \t]*\n.*?(?=^\[|\Z)'
+        pattern = r'(?ms)^\[mcp_servers\.eternityx\][ \t]*\n.*?(?=^\[|\Z)'
         def replace(match):
             section = match.group()
             for key in ("command", "args"):
@@ -124,7 +124,7 @@ def migrate(url, hooks):
         rows = setup.verify_host(home, root, command, expected, trusted=False)
         setup.approve_reviewed(tx, rows, expected)
         def verify(call):
-            need("access" in call("recall_capabilities"), "EternityX 身份验证失败。")
+            need("access" in call("eternityx_capabilities"), "EternityX 身份验证失败。")
         setup.verify_host(home, root, command, expected, trusted=True, verify_mcp=verify)
         if url:
             app.parent.mkdir(exist_ok=True)

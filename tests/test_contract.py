@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-from adapters.bridge import handle, Recall
+from adapters.bridge import handle, EternityX
 from connect import provision
 from memory import Store
 from eternityx import app_for
@@ -75,12 +75,12 @@ class ContractTests(unittest.TestCase):
             manifest = http.get("/v1/manifest").json()
             schema = http.get(manifest["openapi"]).json()
             self.assertEqual(
-                schema["components"]["securitySchemes"]["RecallBearer"]["scheme"], "bearer"
+                schema["components"]["securitySchemes"]["EternityXBearer"]["scheme"], "bearer"
             )
             for op in manifest["operations"].values():
                 method, path = op.split(" ")
                 self.assertEqual(
-                    schema["paths"][path][method.lower()]["security"], [{"RecallBearer": []}]
+                    schema["paths"][path][method.lower()]["security"], [{"EternityXBearer": []}]
                 )
             self.assertNotIn("project", str(manifest))
             r = http.post(
@@ -148,18 +148,18 @@ class ContractTests(unittest.TestCase):
             )
             with self.assertRaises(FileExistsError):
                 provision(root, self.cfg, kind)
-            private = root / "recall.json"
+            private = root / "eternityx.json"
             self.assertEqual(root.stat().st_mode & 0o777, 0o700)
             self.assertEqual(private.stat().st_mode & 0o777, 0o600)
             for file in root.rglob("*"):
                 if file.is_file() and file != private:
-                    self.assertNotIn(Recall(self.cfg).token, file.read_text())
-        self.assertEqual(Recall(self.home / "hermes/recall.json").author, "123")
+                    self.assertNotIn(EternityX(self.cfg).token, file.read_text())
+        self.assertEqual(EternityX(self.home / "hermes/eternityx.json").author, "123")
         self.assertIn("UserPromptSubmit", (self.home / "codex/hooks.json").read_text())
         self.assertIn(
-            "recall", tomllib.loads((self.home / "codex/config.toml").read_text())["mcp_servers"]
+            "eternityx", tomllib.loads((self.home / "codex/config.toml").read_text())["mcp_servers"]
         )
-        self.assertEqual(Recall(self.home / "mcp/recall.json").capture, "off")
+        self.assertEqual(EternityX(self.home / "mcp/eternityx.json").capture, "off")
         self.assertIn(
             "after_turn", json.loads((self.home / "bridge/bridge.json").read_text())["events"]
         )
@@ -168,7 +168,7 @@ class ContractTests(unittest.TestCase):
         self.assertFalse((self.home / "forbidden").exists())
 
     def test_no_capture_without_scope(self):
-        api = Recall(self.cfg)
+        api = EternityX(self.cfg)
         with patch.object(api, "request") as send:
             handle(api, dict(event="after_turn", text="记住：升级前应检查备份。", role="user"))
             handle(api, dict(event="before_turn", query="升级", agent_id="nested"))

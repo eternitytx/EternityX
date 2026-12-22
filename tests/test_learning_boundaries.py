@@ -2,7 +2,7 @@
 
 import unittest
 
-from adapters.recall.learning import analyze, eligible_turn, extract, extract_assistant, permitted_turn
+from adapters.eternityx.learning import analyze, eligible_turn, extract, extract_assistant, permitted_turn
 
 
 FACT = "我确认金杉项目的负责人是小荷。"
@@ -54,7 +54,7 @@ class LearningBoundaries(unittest.TestCase):
         )
 
     def test_do_not_send_and_recovery_material_block_both_learning_and_automatic_reads(self):
-        from adapters.recall.client import safe_turn
+        from adapters.eternityx.client import safe_turn
         triggers = (
             "不要把这句话送到外部服务", "请离线看一下", "不要发到中央服务器",
             "不要将本段传给第三方", "不允许调外部接口", "先别调大模型", "别调用任何插件或工具",

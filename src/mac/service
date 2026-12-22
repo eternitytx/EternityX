@@ -1,14 +1,12 @@
 #!/bin/zsh
 set -eu
 umask 077
-unset PYTHONHOME PYTHONPATH RECALL_ASSIST_URL RECALL_ASSIST_MODEL RECALL_ASSIST_KEY_FILE
+unset PYTHONHOME PYTHONPATH ETERNITYX_ASSIST_URL ETERNITYX_ASSIST_MODEL ETERNITYX_ASSIST_KEY_FILE
 default="$HOME/Library/Application Support/EternityX"
-legacy="$HOME/Library/Application Support/Recall Beta"
-if [[ -e "$legacy" || -L "$legacy" ]]; then default="$legacy"; fi
-export RECALL_PROFILE="${RECALL_PROFILE-$default}"
-[[ "$RECALL_PROFILE" = /* && "$RECALL_PROFILE" != "/" ]] || exit 2
-root="$RECALL_PROFILE/Recall"
-export RECALL_FILE_GUARD="$RECALL_PROFILE/.recall-keys/reject"
+export ETERNITYX_PROFILE="${ETERNITYX_PROFILE-$default}"
+[[ "$ETERNITYX_PROFILE" = /* && "$ETERNITYX_PROFILE" != "/" ]] || exit 2
+root="$ETERNITYX_PROFILE/EternityX"
+export ETERNITYX_FILE_GUARD="$ETERNITYX_PROFILE/.eternityx-keys/reject"
 case "${1:-}" in
   start|stop|ensure) ;;
   *) echo "使用 service start 或 service stop" >&2; exit 2 ;;

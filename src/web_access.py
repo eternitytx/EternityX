@@ -51,24 +51,25 @@ class Busy(Exception):
     pass
 
 
-def binding(owner, project):
-    return hashlib.sha256(canonical(["Recall Studio password v1", owner, project])).hexdigest()
+def binding(owner, project, context=None):
+    return hashlib.sha256(canonical(["EternityX Studio password v1", owner, project, context])).hexdigest()
 
 
 def read_state(root, owner, project):
     """Missing, damaged or mismatched files must never start a fresh enrollment."""
     data = json.loads(read_private(root / "config" / FILE))
-    if not isinstance(data, dict) or data.get("identity") != binding(owner, project):
+    if not isinstance(data, dict) or data.get("identity") != binding(owner, project, data.get("context")):
         raise PermissionError("管理身份不匹配")
     if (
         set(data) == {"identity", "public", "ref"}
         and isinstance(data["public"], str)
         and HEX64.fullmatch(data["public"])
-        and re.fullmatch(r"recall-key://[0-9a-f]{32}", str(data["ref"]))
+        and re.fullmatch(r"eternityx-key://[0-9a-f]{32}", str(data["ref"]))
     ):
         return data
     if (
-        set(data) == {"identity", "scheme", "salt", "digest"}
+        set(data) == {"identity", "scheme", "salt", "digest", "context"}
+        and isinstance(data["context"], str) and HEX64.fullmatch(data["context"])
         and data["scheme"] == SCHEME
         and isinstance(data["salt"], str)
         and HEX32.fullmatch(data["salt"])
@@ -90,7 +91,7 @@ def provision(vault, create=False):
         raw = ("rke_" + private.private_bytes_raw().hex()).encode()
         sealed = vault.seal(owner, project, raw, locked=True)
         record = dict(
-            identity=binding(owner, project), public=public, ref="recall-key://" + sealed.stem
+            identity=binding(owner, project), public=public, ref="eternityx-key://" + sealed.stem
         )
         exclusive(path, canonical(record))
     data = read_state(root, owner, project)
@@ -126,7 +127,7 @@ def checked_password(value, confirm):
     if (
         re.fullmatch(r"(.{1,12})\1+", simple)
         or re.fullmatch(
-            r"(?:recall[ ._-]*studio|password|qwerty|administrator|letmein|admin|iloveyou|welcome|管理口令)[\d!@#$._-]*",
+            r"(?:eternityx[ ._-]*studio|password|qwerty|administrator|letmein|admin|iloveyou|welcome|管理口令)[\d!@#$._-]*",
             simple,
         )
         or simple
@@ -204,8 +205,10 @@ def save_password(root, expected, value, confirm, *, recovery=False):
         raise AlreadySet()
     password = checked_password(value, confirm)
     salt = secrets.token_hex(16)
-    new = {"identity": binding(owner, project), "scheme": SCHEME, "salt": salt}
-    new["digest"] = derive(password, salt, new["identity"])
+    # Keep the KDF input independent of the product name and bind it to this account.
+    context = secrets.token_hex(32)
+    new = {"identity": binding(owner, project, context), "context": context, "scheme": SCHEME, "salt": salt}
+    new["digest"] = derive(password, salt, context)
     config = root / "config"
     with write_lock(config):
         if read_state(root, owner, project) != expected:
@@ -229,12 +232,12 @@ def verify_password(record, value):
         candidate = normalize(value)
     except PasswordRule:
         raise PermissionError() from None
-    if not hmac.compare_digest(derive(candidate, record["salt"], record["identity"]), record["digest"]):
+    if not hmac.compare_digest(derive(candidate, record["salt"], record["context"]), record["digest"]):
         raise PermissionError()
 
 
 def signature_message(origin, timestamp, nonce):
-    return f"Recall Studio setup v1\n{origin}\n{timestamp}\n{nonce}".encode()
+    return f"EternityX Studio setup v1\n{origin}\n{timestamp}\n{nonce}".encode()
 
 
 def validate_device(public, origin, data):
@@ -325,7 +328,7 @@ class Enrollment:
 
 
 def revoke_sessions(root):
-    data = secure_dir(secure_dir(root) / "data") / "recall.sqlite"
+    data = secure_dir(secure_dir(root) / "data") / "eternityx.sqlite"
     if data.is_symlink() or not data.is_file():
         raise FileNotFoundError()
     user, _ = identity(root)

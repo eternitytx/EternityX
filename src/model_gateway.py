@@ -57,7 +57,7 @@ def eligible(queue, who):
 def registry(who, write=False):
     # Single encrypted file per space. Atomic replacement also covers token rotation.
     v = Vault()
-    aad = b"Recall/gateway/v1\0"+canonical(who)
+    aad = b"EternityX/gateway/v1\0"+canonical(who)
     path = v.directory / ("gateway-"+v.tag(aad)[:32]+".bin")
     guard = (v.private/(path.stem+".lock")).open("a+b") if write else contextlib.nullcontext()
     with guard as lock:

@@ -72,7 +72,7 @@ const origin = "http://127.0.0.1:" + IMAGE_PORT;
     }
   }
   try {
-    await page.addInitScript((value) => sessionStorage.setItem("recall-session", value), token);
+    await page.addInitScript((value) => sessionStorage.setItem("eternityx-session", value), token);
     await page.goto(origin + "/#images");
     await loc(".ph-empty").waitFor();
     await choose("upload");

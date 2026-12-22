@@ -1,6 +1,6 @@
 # 本地检索深度与可选云端咨询
 
-普通提问继续用 [recall_ask](bridge-ask.md) 或 `POST /v1/ask`。选择更深的检索档位不会打开云端咨询。未指定 depth 时，客户端沿用旧请求，不额外发字段。
+普通提问继续用 [eternityx_ask](bridge-ask.md) 或 `POST /v1/ask`。选择更深的检索档位不会打开云端咨询。未指定 depth 时，客户端沿用旧请求，不额外发字段。
 
 | depth | 选择 |
 |---|---|
@@ -13,7 +13,7 @@
 例子按主题和精确分支在本地检索。
 
 ```json
-{"name":"recall_ask","arguments":{"query":"桦木测试了吗","topic":"桦木","branch":"feature/check","depth":"deep"}}
+{"name":"eternityx_ask","arguments":{"query":"桦木测试了吗","topic":"桦木","branch":"feature/check","depth":"deep"}}
 ```
 
 本版桥接层遇到尚未支持 depth 的本地检索模块，会沿用原有本地策略。旧版 HTTP 服务器可能拒绝带有 depth 的请求。缺少证据时请保留 needs_review 和原文引用，不要推断完成、验收或上线。
@@ -22,13 +22,13 @@
 
 云端咨询可能产生费用，也可能将问题和获准的材料摘录发送给外部服务。只有用户明确同意本次咨询时才调用。宿主必须先核实意图，不能让模型自行决定用户已授权。只允许本人私有读或写凭证，最终还需要服务端为该客户端绑定许可。宿主配置和 consent 均不能授予服务端权限。
 
-- stdio MCP、Codex、Hermes 原生、JSONL、Python 与 Node 使用连接配置 `"allow_consult": true`。默认关闭。生成新连接时用 `src/connect.py` 的 `--allow-consult`，省略时继承源配置，`--no-allow-consult` 可明确关闭。已复制的 Hermes 插件需要更新整个 adapters/recall 目录。
-- Streamable HTTP MCP 在初始化、工具发现和调用的请求头中显式设置 `X-Recall-Consult: 1`。不带该头的会话保留基础工具集。默认读凭证 5 项、写凭证 7 项。启用后，具有私人权限的客户端多一项 recall_consult。使用 tools/list 查看当前工具。可见不等于服务端已批准调用。
+- stdio MCP、Codex、Hermes 原生、JSONL、Python 与 Node 使用连接配置 `"allow_consult": true`。默认关闭。生成新连接时用 `src/connect.py` 的 `--allow-consult`，省略时继承源配置，`--no-allow-consult` 可明确关闭。已复制的 Hermes 插件需要更新整个 adapters/eternityx 目录。
+- Streamable HTTP MCP 在初始化、工具发现和调用的请求头中显式设置 `X-EternityX-Consult: 1`。不带该头的会话保留基础工具集。默认读凭证 5 项、写凭证 7 项。启用后，具有私人权限的客户端多一项 eternityx_consult。使用 tools/list 查看当前工具。可见不等于服务端已批准调用。
 - 工具调用和客户端方法都要求本次布尔值 `consent=true`。JSONL 还要求用户角色，原生 Hermes 保留主代理、当前会话、作者和机器人检查。没有自动调用、失败重试、云端降级或模型切换。超时后先核对服务端记录，避免重复计费。
 - 直接 REST 调用方在获得本次同意后，显式向 `POST /v1/consult` 发送请求。沿用现有 Bearer 认证或网络监听器的 API Key。请求正文只包含下列 arguments 中的 query、topic、branch、limit、depth，**不发送 consent**。云端许可、材料筛选和模型选择由服务端控制。不得传递消息历史、原文数组、其他身份、模型、地址或凭据。
 
 ```json
-{"name":"recall_consult","arguments":{"query":"桦木测试了吗","topic":"桦木","branch":"feature/check","limit":3,"depth":"smart","consent":true}}
+{"name":"eternityx_consult","arguments":{"query":"桦木测试了吗","topic":"桦木","branch":"feature/check","limit":3,"depth":"smart","consent":true}}
 ```
 
 ```jsonl

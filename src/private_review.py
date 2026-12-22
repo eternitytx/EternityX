@@ -51,7 +51,7 @@ def _original(db, who, uid):
         JOIN revisions t ON t.note=n.id AND t.revision=n.revision
         JOIN astra_dispositions a ON a.target=n.id AND a.project=n.project AND a.owner=n.owner
         WHERE n.project=? AND n.owner=? AND n.id=? AND n.status='archived'
-        AND n.revision=2 AND n.scope='private' AND t.actor='Recall 本地终审'
+        AND n.revision=2 AND n.scope='private' AND t.actor='EternityX 本地终审'
         AND a.lane='draft' AND a.revision=1 AND a.outcome IN
              ('unsupported','restricted','conflict','unavailable','budget')
         AND a.model='' AND a.job=''
@@ -157,7 +157,7 @@ def _rejected(db, who, uid, *, enroll=False):
             (*who, uid, rev-1, rev, row["prior_evidence"], journal.epoch(db, who))).fetchone():
             return False
         revrow = db.execute("SELECT actor,record FROM revisions WHERE note=? AND revision=?", (uid, rev)).fetchone()
-        if (not revrow or revrow["actor"] != ("Recall Astra 终审" if final else "Recall 本地终审")
+        if (not revrow or revrow["actor"] != ("EternityX Astra 终审" if final else "EternityX 本地终审")
                 or not event or event["source"] != "system" or event["scope"] != "private"
                 or event["action"] != ("reject" if final else "archive")
                 or (final and event["batch"] != origin["id"])):
@@ -423,7 +423,7 @@ def _merged_context(db, who, queue, source, r, proof, hints):
         prior = original
         if "archive" in p:
             require(db.execute("""SELECT 1 FROM revisions WHERE note=? AND revision=2
-                                AND actor='Recall 本地终审'""", (uid,)).fetchone())
+                                AND actor='EternityX 本地终审'""", (uid,)).fetchone())
             prior = revision(uid, 2, original, "archive", "", status="archived")
         rev = prior["revision"] + 1
         vote = journal.last(db, who, uid)

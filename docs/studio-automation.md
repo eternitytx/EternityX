@@ -29,7 +29,7 @@
 
 终审模型按证据决定新增、合并、补充、替代、去重、拒绝、归档或补证。提交前重验授权、原始修订和候选。模型不能指定任意目标、生成替换正文、扩大权限或共享。相关写入在同一事务完成。较早的提议不能覆盖更新的决定。普通关键词、摘要格式、日期前缀和 decision 类型均不能单独否决记忆价值。
 
-按原 ID 使用 `recall_read(memory_id=..., target="draft_status")` 或 `GET /v1/drafts/{uid}/status` 查询。状态为 pending、active、merged、archived 或 failed。回执含实际审核模型、处理结果、依据和仍可见的关联记录。不返回原话或被归档的正文。失去本人私有读取权限后不能查询。
+按原 ID 使用 `eternityx_read(memory_id=..., target="draft_status")` 或 `GET /v1/drafts/{uid}/status` 查询。状态为 pending、active、merged、archived 或 failed。回执含实际审核模型、处理结果、依据和仍可见的关联记录。不返回原话或被归档的正文。失去本人私有读取权限后不能查询。
 
 在 Studio 的「待审核」中可以按原草稿查看最近一次审核。旧归档进入复审后，界面优先显示本次回执。外发受限的记录保留原修订，模型字段为空。已合并记录可通过「查看合并结果」打开当前可见的目标。目标被撤权、变更或归档后，回执不再提供该跳转。客户端遇到 `failed` 时请同时查看 `outcome` 和 `retryable`，不要另建草稿。
 
@@ -39,7 +39,7 @@
 
 缺证、预算不足或服务不可用时保留原修订。下一次已有的来源投递在退避结束后重新核对，不因重复事件产生第二条生效记录。连接前失败可以重试。请求可能送达但未确认结果、进程中断时保留计费占位。维护者核对具体任务与账单后才能在受信写事务中调用 `review_journal.reconcile(db, who, job, confirmed=True)`。新任务仍需重新验权，禁止自动更换服务商。
 
-在来源端用 `python3 src/mac/build-draft-receipts <新文件>` 构建独立入口，以 `python3 -IB` 运行，传入账本路径和主题文件路径。默认仅输出校验信息。投递前通过 `RECALL_SSH_HOST` 指定已核验过主机密钥的 SSH 主机，并按需设置 `RECALL_REMOTE_PROFILE`。来源端先通过 `--wanted` 查询，再交给 `--context` 处理。
+在来源端用 `python3 src/mac/build-draft-receipts <新文件>` 构建独立入口，以 `python3 -IB` 运行，传入账本路径和主题文件路径。默认仅输出校验信息。投递前通过 `ETERNITYX_SSH_HOST` 指定已核验过主机密钥的 SSH 主机，并按需设置 `ETERNITYX_REMOTE_PROFILE`。来源端先通过 `--wanted` 查询，再交给 `--context` 处理。
 
 日常投递使用 `--deliver`。历史误归档由服务端维护者经明确授权，按本人及指定记录 ID 调用 `private_review.enroll` 登记。来源端可用 `--reassess` 从标准输入接收 ID 数组。此清单只限制请求范围，不授予任何权限。仅接受原始写入、内容未改、本地终审且没有实际模型结论的记录。不会恢复人工撤回或另建副本。
 
@@ -123,9 +123,9 @@ node tests/desk_ui.cjs
 在安装了 Xcode 命令行工具的 Mac 上，将下方示例改为实际 HTTPS 来源（包括非默认端口，无尾斜线），输出目录使用新路径。
 
 ```sh
-bash src/mac/build-chatgpt-login https://eternityx.example.org ./recall-login-build
+bash src/mac/build-chatgpt-login https://eternityx.example.org ./eternityx-login-build
 ```
 
-生成的 EternityXLogin.zip 包含适用于 Apple 芯片和 Intel 的应用，仅信任构建时指定的来源。将压缩包放到服务端数据目录旁的 bin/EternityXLogin.zip（默认 ${RECALL_PROFILE}/Recall/bin/EternityXLogin.zip），仅供已登录的所有者下载。切换实例时需重新构建并安装对应版本。不要提交安装包或将其放入公开静态目录。
+生成的 EternityXLogin.zip 包含适用于 Apple 芯片和 Intel 的应用，仅信任构建时指定的来源。将压缩包放到服务端数据目录旁的 bin/EternityXLogin.zip（默认 ${ETERNITYX_PROFILE}/EternityX/bin/EternityXLogin.zip），仅供已登录的所有者下载。切换实例时需重新构建并安装对应版本。不要提交安装包或将其放入公开静态目录。
 
 脚本使用本地临时签名，下载的应用可能被 macOS 拦截。面向公众分发前需使用 Developer ID 正式签名、公证并重新打包。只使用自己构建或来源可信的版本。

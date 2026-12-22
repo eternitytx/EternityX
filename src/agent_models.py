@@ -19,7 +19,7 @@ PATHS = {"flash": ("flash",), "astra": ("astra",), "progressive": PROVIDERS}
 VERSIONS = {"flash": (tools.FLASH,), "astra": (tools.ASTRA,)}
 OUTPUT_LIMIT = {"flash": 1400, "astra": 1500}
 MAX_REPLY = 128 * 1024
-_dispatch_checks = ContextVar("recall_dispatch_checks", default=())
+_dispatch_checks = ContextVar("eternityx_dispatch_checks", default=())
 
 
 class CallError(ValueError):
@@ -118,7 +118,7 @@ def payload(provider, model, message):
             text={
                 "format": {
                     "type": "json_schema",
-                    "name": "recall_suggestions",
+                    "name": "eternityx_suggestions",
                     "strict": True,
                     "schema": message.get("brain_schema") or message.get("brief_schema") or tools.Result.model_json_schema(),
                 }

@@ -26,7 +26,7 @@ import uvicorn
 
 import web_portal
 
-VERSION = "0.99.0-beta.1"
+VERSION = "1.0.0-beta.1"
 MAX_BYTES = 65536
 PRIVATE = tuple(IPv4Network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
 ALLOWED = {
@@ -171,7 +171,7 @@ def public_contract(app):
             valid = ALLOWED.get(method.upper())
             if valid and valid.fullmatch(test):
                 paths.setdefault(path, {})[method] = dict(
-                    spec, security=[{"RecallBearer": []}, {"ApiKey": []}]
+                    spec, security=[{"EternityXBearer": []}, {"ApiKey": []}]
                 )
     schemas = {}
 
@@ -189,7 +189,7 @@ def public_contract(app):
         components={
             "schemas": schemas,
             "securitySchemes": {
-                "RecallBearer": {"type": "http", "scheme": "bearer"},
+                "EternityXBearer": {"type": "http", "scheme": "bearer"},
                 "ApiKey": {"type": "apiKey", "in": "header", "name": "X-API-Key"},
             },
         },
@@ -224,7 +224,7 @@ class NetworkAPI:
         async def error(status, message):
             extra = {}
             if status == 401:
-                extra["WWW-Authenticate"] = 'Bearer realm="Recall"'
+                extra["WWW-Authenticate"] = 'Bearer realm="EternityX"'
             if status == 429:
                 extra["Retry-After"] = "60"
             return await answer({"detail": message}, status, **extra)
@@ -304,19 +304,19 @@ class NetworkAPI:
             b"content-type",
             b"content-length",
             b"mcp-session-id",
-            b"x-recall-consult",
+            b"x-eternityx-consult",
             b"mcp-protocol-version",
             b"last-event-id",
         }
         if path in ("/v1/learning", "/v1/learning/status", "/v1/learning/device"):
-            keep.add(b"x-recall-learning-proof")
+            keep.add(b"x-eternityx-learning-proof")
         if path in ("/v1/context", "/v1/learning/status"):
-            keep.add(b"x-recall-activity")
+            keep.add(b"x-eternityx-activity")
         if path == "/v1/context":
-            keep.add(b"x-recall-turn")
+            keep.add(b"x-eternityx-turn")
         clean = [(k, v) for k, v in scope["headers"] if k.lower() in keep]
         clean.extend([(b"host", self.host), (b"authorization", b"Bearer " + key.encode())])
-        inner = {**scope, "headers": clean, "recall_network": True, "recall_actor": actor}
+        inner = {**scope, "headers": clean, "eternityx_network": True, "eternityx_actor": actor}
         return await self.app(inner, receive, responded)
 
 

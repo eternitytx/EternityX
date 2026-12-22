@@ -10,7 +10,7 @@ from pathlib import Path
 
 def run(case):
     home = Path(os.environ["HERMES_HOME"]).resolve()
-    if (home != Path.home() / "hermes" or not home.parent.name.startswith("recall-synthetic-")
+    if (home != Path.home() / "hermes" or not home.parent.name.startswith("eternityx-synthetic-")
             or Path.cwd() != home.parent / "project"):
         return False
     from agent.memory_manager import MemoryManager
@@ -19,9 +19,9 @@ def run(case):
 
     if Path(get_hermes_home()).resolve() != home:
         return False
-    provider = load_memory_provider("recall", register_skills=False)
+    provider = load_memory_provider("eternityx", register_skills=False)
     if (not provider or not provider.is_available()
-            or Path(inspect.getfile(type(provider))).resolve() != home / "plugins/recall/provider.py"):
+            or Path(inspect.getfile(type(provider))).resolve() != home / "plugins/eternityx/provider.py"):
         return False
     session = secrets.token_hex(16)
     manager = MemoryManager()

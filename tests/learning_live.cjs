@@ -55,7 +55,7 @@ async function exercise(browser) {
     page.setDefaultTimeout(6500);
     page.on("pageerror", e => errors.push(e.message));
     await page.route("**/*", r => r.request().url().startsWith(base) ? r.continue() : r.abort());
-    await page.addInitScript(k => sessionStorage.setItem("recall-session", k), key);
+    await page.addInitScript(k => sessionStorage.setItem("eternityx-session", k), key);
     await page.goto(base + "#learning");
     await page.locator(denied ? "#dkStatus.dk-error" : '[data-learn="toggle"]').waitFor();
     return page;

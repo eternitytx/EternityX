@@ -1,4 +1,4 @@
-"""Isolated Recall 2.0 retrieval tests with deliberately colliding vectors."""
+"""Isolated EternityX 2.0 retrieval tests with deliberately colliding vectors."""
 import json
 import tempfile
 import unittest
@@ -202,7 +202,7 @@ class ProjectContext(RetrievalFixture):
 
     def test_discovery_direct_single_decision_and_rejection(self):
         import project_discovery
-        from adapters.recall.client import _startup_text
+        from adapters.eternityx.client import _startup_text
 
         with self.store.db(True) as db:
             db.execute("INSERT INTO discovery_spaces VALUES('lab','a')")
@@ -227,7 +227,7 @@ class ProjectContext(RetrievalFixture):
         self.assertFalse(self.store.context(self.codex, "继续潮汐")["items"])
 
     def test_newly_changed_subject_beats_equal_vectors_before_discovery(self):
-        from adapters.recall.client import _startup_text
+        from adapters.eternityx.client import _startup_text
 
         first = self.save("潮汐项目的试运行位置", "潮汐项目的试运行位置为南区。", kind="decision")
         self.save("鸣沙项目的试运行位置", "鸣沙项目的试运行位置为北区。", kind="decision")

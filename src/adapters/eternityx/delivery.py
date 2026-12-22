@@ -16,12 +16,12 @@ from urllib.error import HTTPError
 
 if __package__:
     from . import activity, turn_consent
-    from .client import Recall
+    from .client import EternityX
 else:
     # Standalone worker, also when installed as a Hermes plugin. No site imports.
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from recall import activity, turn_consent
-    from recall.client import Recall
+    from eternityx import activity, turn_consent
+    from eternityx.client import EternityX
 
 
 decode_activity = activity.decode_activity
@@ -57,7 +57,7 @@ def _transaction(api, create=False):
         db.execute("PRAGMA secure_delete=ON")
         db.execute("BEGIN IMMEDIATE")
         # A delayed writer or worker must never overwrite a newly selected profile.
-        if Recall(api.path).generation != api.generation:
+        if EternityX(api.path).generation != api.generation:
             yield None
             return
         db.execute("CREATE TABLE IF NOT EXISTS profile(generation TEXT PRIMARY KEY)")
@@ -191,7 +191,7 @@ def _attach_context(api, session, turn, payload):
     if __package__:
         from .learning import context_values
     else:
-        from recall.learning import context_values
+        from eternityx.learning import context_values
     values = context_values(payload["items"][0]["snippet"])
     if not values:
         return
@@ -540,7 +540,7 @@ def _paired_payload(payload, started, authorization):
         if __package__:
             from .learning import analyze
         else:
-            from recall.learning import analyze
+            from eternityx.learning import analyze
         payload["items"] = [part for part in payload["items"] if part["origin"] == "user"
                             and (analyze(**part) or {}).get("op") == "remember"]
         if not payload["items"]:
@@ -553,7 +553,7 @@ def _branch_payload(api, payload, supported):
     if __package__:
         from .learning import branch_stage
     else:
-        from recall.learning import branch_stage
+        from eternityx.learning import branch_stage
     plain = [part for part in payload["items"] if not branch_stage(**part)]
     if len(plain) != len(payload["items"]):
         if supported:
@@ -589,7 +589,7 @@ def flush(api):
             lease = os.urandom(16).hex()
             db.execute("INSERT OR REPLACE INTO dispatch VALUES(1,?,?,?)", (uid, lease, now))
             db.execute("UPDATE jobs SET due=? WHERE id=?", (time.time() + _LEASE, uid))
-        if Recall(api.path).generation != api.generation:
+        if EternityX(api.path).generation != api.generation:
             return 0
         payload = json.loads(raw)
         outcome = "discard"
@@ -617,7 +617,7 @@ def flush(api):
                     if payload and authorization[4]:
                         _attach_context(api, session, turn, payload)
             if (payload and turn_consent.permitted_tag(api, session)
-                    and Recall(api.path).generation == api.generation):
+                    and EternityX(api.path).generation == api.generation):
                 outcome = _send(api, payload)
                 remaining = 0  # Every subsequent upload needs fresh permission.
                 reason = {"queued": "accepted", "duplicate": "duplicate", "ignored": "rejected",
@@ -682,7 +682,7 @@ def _worker(api):
 
 if __name__ == "__main__":
     try:
-        client = Recall(sys.argv[1])
+        client = EternityX(sys.argv[1])
         _worker(client)
     except Exception:
         # A later worker can recover an expired lease. Do not log host paths or inputs.

@@ -1,7 +1,7 @@
 """Opt-in live check for an already trusted Codex hook, using a loopback model receiver.
 
 Use only in your own trusted workspace and only with an innocuous single-line query
-already known to return at least one authorized note. Normal Recall retrieval auditing
+already known to return at least one authorized note. Normal EternityX retrieval auditing
 still applies. No trust edits, real model request, prompt log, transcript or memory write.
 """
 
@@ -18,11 +18,11 @@ import threading
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from adapters.recall.client import automatic_query
+from adapters.eternityx.client import automatic_query
 from adapters.codex_check import summary
 
 MARKER = "EternityX 历史资料仅供参考"
-STUB = "RECALL_LOOPBACK_OK"
+STUB = "ETERNITYX_LOOPBACK_OK"
 
 
 def inspect(request, query):
@@ -89,10 +89,10 @@ def client(cwd, server, *, disposable_desktop=False):
     if disposable_desktop and (
         Path.home() != cwd.parent or cwd.name != "project"
         or Path(os.environ["CODEX_HOME"]) != cwd.parent / "codex"
-        or not cwd.parent.name.startswith("recall-synthetic-")
+        or not cwd.parent.name.startswith("eternityx-synthetic-")
     ):
         raise ValueError("Desktop emulation requires a disposable test profile")
-    provider = "recalltest" + os.urandom(6).hex()
+    provider = "eternityxtest" + os.urandom(6).hex()
     config = {
         "model_provider": provider, "model": "local-probe", "analytics.enabled": False,
         f"model_providers.{provider}.name": "Private loopback test",
@@ -164,7 +164,7 @@ def client(cwd, server, *, disposable_desktop=False):
                     return events
 
         try:
-            rpc("initialize", dict(clientInfo=dict(name="codex_work_desktop" if disposable_desktop else "recall_probe",
+            rpc("initialize", dict(clientInfo=dict(name="codex_work_desktop" if disposable_desktop else "eternityx_probe",
                                                    version="1"),
                                    capabilities=dict(experimentalApi=True)))
             rpc("initialized", {}, notify=True)
@@ -177,7 +177,7 @@ def client(cwd, server, *, disposable_desktop=False):
             thread = started["thread"]["id"]
             hooks = rpc("hooks/list", dict(threadId=thread))
             if summary(hooks["data"], cwd)["enabled_trusted"] != 1:
-                raise RuntimeError("Expected exactly one trusted Recall hook")
+                raise RuntimeError("Expected exactly one trusted EternityX hook")
 
             def send(text):
                 server.query = text

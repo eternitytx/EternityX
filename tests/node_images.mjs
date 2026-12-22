@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { connectRecall } from "../examples/eternityx.mjs";
+import { connectEternityX } from "../examples/eternityx.mjs";
 
-const api = await connectRecall(process.argv[2]);
+const api = await connectEternityX(process.argv[2]);
 assert.equal((await api.search("蓝色风车", "images", 1))[0].title, "风车");
 assert.deepEqual(await api.search("无结果", "images"), []);
 assert.equal((await api.search("长文", "images"))[0].ocr.length, 500);

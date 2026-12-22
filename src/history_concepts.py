@@ -1,12 +1,12 @@
 """Ephemeral topic menus for already authorized, fully screened history only.
 
 The caller owns receipt and whole-source authorization. These labels do not
-represent a claim, instruction, project assignment or recallable summary.
+represent a claim, instruction, project assignment or retrievable summary.
 """
 import re
 import unicodedata
 
-from adapters.recall import learning
+from adapters.eternityx import learning
 import agent_routing
 import agent_tools
 import atlas

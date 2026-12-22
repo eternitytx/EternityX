@@ -18,10 +18,10 @@ EVENTS = {
     "SessionEnd": ("sessionEnd", "session_end", 1),
 }
 FILES = (
-    "adapters/__init__.py", "adapters/codex_hook.py", "adapters/recall/__init__.py",
-    "adapters/recall/client.py", "adapters/recall/delivery.py", "adapters/recall/learning.py",
-    "adapters/recall/turn_consent.py", "adapters/recall/evidence.py", "adapters/recall/activity.py",
-    "adapters/recall/checkout.py",
+    "adapters/__init__.py", "adapters/codex_hook.py", "adapters/eternityx/__init__.py",
+    "adapters/eternityx/client.py", "adapters/eternityx/delivery.py", "adapters/eternityx/learning.py",
+    "adapters/eternityx/turn_consent.py", "adapters/eternityx/evidence.py", "adapters/eternityx/activity.py",
+    "adapters/eternityx/checkout.py",
 )
 
 
@@ -123,7 +123,7 @@ class Changes:
             return
         need(not self.check, "安装内容与当前版本不一致。")
         if self.folder is None:
-            base = self.home / "recall-backups"
+            base = self.home / "eternityx-backups"
             private(base, create=True)
             self.folder = Path(tempfile.mkdtemp(prefix="before-v3-", dir=base))
         if path not in self.after and old is not None:
@@ -191,7 +191,7 @@ def update_hooks(tx, command, learning, previous=()):
         for i, group in enumerate(groups):
             for j, hook in enumerate(group["hooks"]):
                 cmd = hook.get("command", "")
-                if "recall" not in cmd.lower():
+                if "eternityx" not in cmd.lower():
                     continue
                 need(cmd == command or cmd in previous, "已有其他 EternityX 钩子，原配置未覆盖。")
                 need(set(group) == {"hooks"} and set(hook) <= {"type", "command", "timeout", "async"}
@@ -252,7 +252,7 @@ def verify_host(home, root, command, expected, *, trusted, verify_mcp=None, exe=
     try:
         prior = signal.signal(signal.SIGALRM, _timeout)
         signal.alarm(55)
-        ask("initialize", clientInfo=dict(name="recall_setup", version="0.99.0-beta.1"),
+        ask("initialize", clientInfo=dict(name="eternityx_setup", version="1.0.0-beta.1"),
             capabilities=dict(experimentalApi=True))
         send(method="initialized")
         thread = ask("thread/start", cwd=str(root), ephemeral=True, approvalPolicy="never",
@@ -272,7 +272,7 @@ def verify_host(home, root, command, expected, *, trusted, verify_mcp=None, exe=
                 need(item["trustStatus"] == "trusted", "新进程尚未认可本次钩子，请检查信任设置。")
         if trusted and verify_mcp:
             def call(tool, **args):
-                result = ask("mcpServer/tool/call", threadId=thread, server="recall", tool=tool, arguments=args)
+                result = ask("mcpServer/tool/call", threadId=thread, server="eternityx", tool=tool, arguments=args)
                 need(not result.get("isError"), "MCP 工具调用失败。")
                 return json.loads(result["content"][0]["text"])
             verify_mcp(call)

@@ -92,14 +92,14 @@ class DeviceFlow(unittest.TestCase):
             folder = Path(receipt["home"])
             if channel == "codex":
                 import tomllib
-                cfg = tomllib.loads((folder / "config.toml").read_text())["mcp_servers"]["recall"]
+                cfg = tomllib.loads((folder / "config.toml").read_text())["mcp_servers"]["eternityx"]
                 self.assertNotIn("command", cfg)
                 self.assertTrue(Path(cfg["http_headers_helper"]).is_file())
                 self.assertEqual(len(json.loads((folder / "hooks.json").read_text())["hooks"]), 3)
             else:
-                cfg = json.loads((folder / "config.yaml").read_text())["mcp_servers"]["recall"]
+                cfg = json.loads((folder / "config.yaml").read_text())["mcp_servers"]["eternityx"]
                 self.assertNotIn(root["token"], str(cfg))
-                self.assertEqual(cfg["tools"]["include"], ["recall_capabilities", "recall_propose"])
+                self.assertEqual(cfg["tools"]["include"], ["eternityx_capabilities", "eternityx_propose"])
             self.assertEqual(cfg["url"], net.url + "/mcp")
         rpc = [
             dict(id=1, method="initialize", params=dict(protocolVersion="2025-06-18",
@@ -111,13 +111,13 @@ class DeviceFlow(unittest.TestCase):
                   "".join(json.dumps(dict(jsonrpc="2.0", **r))+"\n" for r in rpc))
         init, listing = map(json.loads, out.splitlines())
         self.assertIn("result", init)
-        self.assertIn("recall_search", {t["name"] for t in listing["result"]["tools"]})
+        self.assertIn("eternityx_search", {t["name"] for t in listing["result"]["tools"]})
         devices = studio("list").json()["devices"]
         self.assertEqual(len(devices), 1)
         self.assertEqual(len(devices[0]["clients"]), 3)
         client, = [c for c in devices[0]["clients"] if c["channel"] == "mcp"]
         self.assertEqual((client["program"], client["agent"]), ("Actual Editor", "Assistant"))
-        uid = (home / ".recall/device-id").read_text()
+        uid = (home / ".eternityx/device-id").read_text()
         path = "/v1/device/connect"
         fields = dict(installation=uid, channel="codex", program="codex", computer="Test")
         self.assertEqual(http.post(path, headers=auth, json=dict(fields, installation="0"*32)).status_code, 403)

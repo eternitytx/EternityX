@@ -5,8 +5,8 @@ import time
 import unittest
 
 import test_bridge_v2 as fixtures
-from adapters import Recall
-from adapters.recall import activity, delivery
+from adapters import EternityX
+from adapters.eternityx import activity, delivery
 from test_agent import until
 import retrieval_feedback
 
@@ -16,7 +16,7 @@ class Feedback(unittest.TestCase):
         self.lab = fixtures.LearningPair()
         self.addCleanup(self.lab.doCleanups)
         self.lab.setUp()
-        self.api = Recall(self.lab.codex)
+        self.api = EternityX(self.lab.codex)
         self.hermes = self.lab.hermes
 
     def submit(self, turn, message):
@@ -72,7 +72,7 @@ class Feedback(unittest.TestCase):
 
         def read(api, content, signed):
             r = self.lab.http.post("/v1/context", json=content, headers={
-                "Authorization": "Bearer " + api.token, "X-Recall-Turn": signed})
+                "Authorization": "Bearer " + api.token, "X-EternityX-Turn": signed})
             self.assertEqual(r.status_code, 200)
 
         read(self.hermes.api, body, token)

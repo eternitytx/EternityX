@@ -4,8 +4,8 @@ import sqlite3
 from unittest import TestCase
 from unittest.mock import patch
 
-from adapters import Recall
-from adapters.recall import activity
+from adapters import EternityX
+from adapters.eternityx import activity
 import test_bridge_branch as branch
 import test_bridge_hermes_checkout as hermes
 
@@ -26,7 +26,7 @@ class CallbackDiagnostics(TestCase):
                 db.execute("INSERT INTO threads VALUES(?,'vscode',?,?,NULL,'Codex Desktop')",
                            (session, kind, child))
         text = "我确认春水项目先在甲机试运行。"
-        with patch.object(Recall, "request", return_value=branch.context()):
+        with patch.object(EternityX, "request", return_value=branch.context()):
             lab.event("", text, session_id="")  # No activity for a kit probe.
             lab.event("", text)
             lab.event("sample", text, session_id="")
@@ -50,7 +50,7 @@ class CallbackDiagnostics(TestCase):
     def test_late_interrupted_stop_cannot_destroy_completed_correction(self):
         lab = self.lab(branch.BranchBridge)
         item = dict(lab.decision, title=lab.decision["title"] + " · 分支 feature/A")
-        with patch.object(Recall, "request", return_value=branch.context(item)):
+        with patch.object(EternityX, "request", return_value=branch.context(item)):
             lab.event("read", "继续春水")
             lab.event("edit", "试运行改在乙机，甲机方案作废。")
             lab.event("edit")

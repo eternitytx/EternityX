@@ -51,7 +51,7 @@ MARKED = re.compile(
     + "|".join(LABELS)
     + r")\s*[:：]\s*([^\r\n；;。]{2,400})(?=[\r\n；;。]|$)"
 )
-UNSAFE = re.compile(r"(?i)recall-key://|\.recallkey|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+UNSAFE = re.compile(r"(?i)eternityx-key://|\.eternityxkey|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 PERSONAL = re.compile(
     r"(?i)[\w.+-]+@[\w.-]+\.\w+|(?<!\d)1[3-9]\d{9}(?!\d)|/(?:Users|home)/|(?:\d{1,3}\.){3}\d{1,3}"
     r"|https?://|(?:身份证|证件号|家庭住址|银行账号|银行卡|口令|秘钥|密钥|手机号|密码|令牌)"
@@ -128,7 +128,7 @@ def local_only(text):
 
 
 def restricted_metadata(*fields):
-    """Audience instructions apply even in fields that do not leave Recall."""
+    """Audience instructions apply even in fields that do not leave EternityX."""
     return any(RESTRICTED.search(unicodedata.normalize("NFKC", field)) for field in fields)
 
 

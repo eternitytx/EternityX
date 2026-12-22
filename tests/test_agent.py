@@ -120,7 +120,7 @@ class AgentTests(unittest.TestCase):
         created = self.s.read(self.c, draft)
         self.assertEqual(
             (created["client"], created["scope"], created["status"]),
-            ("Recall Agent", "private", "draft"),
+            ("EternityX Agent", "private", "draft"),
         )
         self.post("apply", 409, id=more["id"], slot=0)
         self.note("有所修订", id=draft, revision=1, status="draft")

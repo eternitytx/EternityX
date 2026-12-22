@@ -1,0 +1,13 @@
+#!/bin/zsh
+set -eu
+umask 077
+unset PYTHONHOME PYTHONPATH ETERNITYX_ASSIST_URL ETERNITYX_ASSIST_MODEL ETERNITYX_ASSIST_KEY_FILE
+default="$HOME/Library/Application Support/EternityX"
+export ETERNITYX_PROFILE="${ETERNITYX_PROFILE-$default}"
+[[ "$ETERNITYX_PROFILE" = /* && "$ETERNITYX_PROFILE" != "/" ]] || exit 2
+root="$ETERNITYX_PROFILE/EternityX"
+export ETERNITYX_FILE_GUARD="$ETERNITYX_PROFILE/.eternityx-keys/reject"
+export ETERNITYX_HOME="$root/data" ETERNITYX_PORT=19742
+export ETERNITYX_MODEL="$root/models/bge-small-zh-v1.5-f16.gguf" ETERNITYX_OPERATOR="$root"
+if [[ "${1:-}" = serve ]]; then exec "$root/bin/service" start; fi
+exec "$root/runtime/bin/python" -EsB "$root/current/eternityx.py" "$@"

@@ -5,7 +5,7 @@ window.agentConsole = function (initial = "", startSection = "ask") {
     initialVersion = store.version,
     session = token;
   const route = Object.hasOwn(workspace.consoleRoutes, startSection) ? workspace.consoleRoutes[startSection] : "assistant";
-  const panel = window.recallSettings.panel(route);
+  const panel = window.eternityxSettings.panel(route);
   const section = panel ? "jobs" : route === "assistant" ? "ask" : startSection;
   const usesPolicy = section === "jobs" || section === "privacy";
   const types = { incremental: "增量提炼", projects: "项目进展", deep: "深度复查", weekly: "偏好与关系" };
@@ -103,7 +103,7 @@ window.agentConsole = function (initial = "", startSection = "ask") {
     try {
       const [value, policy, learning] = await Promise.all([
         section === "privacy" ? null : send("overview"),
-        usesPolicy ? window.recallAutomation?.optional(live) : null,
+        usesPolicy ? window.eternityxAutomation?.optional(live) : null,
         section === "jobs" ? learningSettings(live) : null,
       ]);
       if (!live()) return;
@@ -132,7 +132,7 @@ window.agentConsole = function (initial = "", startSection = "ask") {
   }
   async function learningSettings(live) {
     try {
-      return await window.recallLearning?.settings?.(live) ?? null;
+      return await window.eternityxLearning?.settings?.(live) ?? null;
     } catch {
       return null;
     }
@@ -261,17 +261,17 @@ window.agentConsole = function (initial = "", startSection = "ask") {
     $("#page").scrollTop = 0;
   }
   function settingsEditor(extra = {}) {
-    const ui = window.recallAutomation;
+    const ui = window.eternityxAutomation;
     const renderSettings = section === "privacy" ? ui?.privacyView : ui?.settingsView;
     if (automation && ui?.privacyView && renderSettings) return renderSettings(automation, extra);
     const fallback = automation && ui?.modeBar ? ui.modeBar(automation) + (section === "jobs" ? ui.settingsView(automation) : "") :
       `<div role="status">暂时无法读取当前空间的整理设置。${button("refresh","重新读取","RotateCcw")}</div>`;
     if (section !== "jobs") return fallback;
-    return fallback + window.recallSettings.row("settingsLimits","模型与预算","",extra.limits) +
-      window.recallSettings.row("settingsAdvanced","高级设置","",extra.maintenance + extra.plans);
+    return fallback + window.eternityxSettings.row("settingsLimits","模型与预算","",extra.limits) +
+      window.eternityxSettings.row("settingsAdvanced","高级设置","",extra.maintenance + extra.plans);
   }
   function privacyView() {
-    return `${settingsEditor()}${window.recallSettings.privacyLinks(automation)}`;
+    return `${settingsEditor()}${window.eternityxSettings.privacyLinks(automation)}`;
   }
   function jobsView() {
     if (!panel && automation) return settingsEditor({overview:true,unlimited:state?.limits?.unlimited});
@@ -291,7 +291,7 @@ window.agentConsole = function (initial = "", startSection = "ask") {
     if (!Array.isArray(state?.plans))
       return `<p role="status">暂时无法读取客户端计划。${button("refresh","重新读取","RotateCcw")}</p>`;
     const replaced = automation && automation.mode !== "legacy";
-    const devices = window.recallDevices;
+    const devices = window.eternityxDevices;
     const writers = {};
     for (const group of devices.groups(store.clients.filter(c => c.private && c.access === "write"))) {
       for (const app of group.apps) for (const {c} of app.connections) {
@@ -457,7 +457,7 @@ window.agentConsole = function (initial = "", startSection = "ask") {
   root.addEventListener("toggle", e => {
     const box = e.target;
     if (!valid() || !box.isConnected) return;
-    if (box.matches("details[data-reference]")) window.recallAutomation.inspectReference(automation, box);
+    if (box.matches("details[data-reference]")) window.eternityxAutomation.inspectReference(automation, box);
     if (box.matches(".au-destinations") && !box.open)
       box.querySelectorAll("[data-reference]").forEach(item => { item.open = false; });
   }, true);
@@ -466,7 +466,7 @@ window.agentConsole = function (initial = "", startSection = "ask") {
     const op=button.dataset.gateway, id=button.dataset.ref;
     const send=(body,live=active)=>api("studio/model-gateway",body,"POST",live);
     const reload=async message=>{
-      const fresh=await window.recallAutomation.read(active);
+      const fresh=await window.eternityxAutomation.read(active);
       if (!active()) return;
       fresh.learningSettings=automation.learningSettings;
       automation=fresh;
@@ -539,7 +539,7 @@ window.agentConsole = function (initial = "", startSection = "ask") {
             attempt=r.attempt;
             if (companion) {
               if (!/^[A-Za-z0-9_-]{43}$/.test(r.ticket||"")) throw Error("登录请求无效。");
-              a.href="recall-chatgpt://login/"+r.ticket;
+              a.href="eternityx-chatgpt://login/"+r.ticket;
               a.removeAttribute("target");
               a.textContent="打开 EternityX Login";
             } else {
@@ -625,7 +625,7 @@ window.agentConsole = function (initial = "", startSection = "ask") {
   function updateSetting(element) {
     action(async () => {
       const gen = serial, live = () => valid(gen) && element.isConnected && usesPolicy;
-      const result = await window.recallAutomation.changeSetting(automation, element, live);
+      const result = await window.eternityxAutomation.changeSetting(automation, element, live);
       if (!result || !live()) return;
       automation = result.data;
       if (section === "jobs" && automation && !Object.hasOwn(automation, "learningSettings"))
@@ -857,8 +857,8 @@ window.agentConsole = function (initial = "", startSection = "ask") {
           state = next;
           form.outerHTML = limitsView();
           const summary = find("#settingsLimits .settings-value");
-          if (summary && automation && window.recallAutomation?.modelSummary)
-            summary.textContent = window.recallAutomation.modelSummary(automation,state.limits.unlimited);
+          if (summary && automation && window.eternityxAutomation?.modelSummary)
+            summary.textContent = window.eternityxAutomation.modelSummary(automation,state.limits.unlimited);
           find("#ac-limits [role=status]").textContent = "已保存本空间的预算设置。";
           find("#ac-limits [type=submit]").focus({ preventScroll: true });
         }

@@ -138,13 +138,13 @@ def snapshot(api):
 
 
 def _signature(prefix, verifier, version="v1"):
-    message = ("recall-activity-" + version + ":" + prefix).encode("ascii")
+    message = ("eternityx-activity-" + version + ":" + prefix).encode("ascii")
     return hmac.digest(verifier.encode("ascii"), message, "sha256").hex()
 
 
 def _turn_mac(verifier, prefix, query, branch, limit):
     # Bind this one read to the exact request. Never store the MAC or a prompt fingerprint.
-    data = json.dumps(["recall-turn-v1", prefix, query, branch, limit], separators=(",", ":"))
+    data = json.dumps(["eternityx-turn-v1", prefix, query, branch, limit], separators=(",", ":"))
     return hmac.digest(verifier.encode("ascii"), data.encode(), "sha256").hex()
 
 
@@ -245,11 +245,11 @@ def decode_activity(value, verifier, now=None):
 if __name__ == "__main__":
     try:
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-        from recall.client import Recall
+        from eternityx.client import EternityX
 
         if len(sys.argv) != 2:
             raise ValueError
-        print(json.dumps(snapshot(Recall(sys.argv[1])), sort_keys=True))
+        print(json.dumps(snapshot(EternityX(sys.argv[1])), sort_keys=True))
     except Exception:
         print('{"error":"unavailable"}')
         sys.exit(1)

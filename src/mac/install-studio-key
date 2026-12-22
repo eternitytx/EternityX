@@ -13,13 +13,13 @@ if [[ "$1" != "--prepare" ]]; then
   host=$(/usr/bin/python3 -IBS "$config" host)
   prefix=$(/usr/bin/python3 -IBS "$config" remote)
 fi
-base="$HOME/Library/Application Support/Recall Beta Bridge"
+base="$HOME/Library/Application Support/EternityX Bridge"
 bin="$base/StudioSetup-beta1"
 mkdir -p -m 700 "$base"
 [[ ! -L "$base" && -O "$base" && "$(/usr/bin/stat -f '%Lp' "$base")" == 700 ]] || exit 1
 if [[ ! -e "$bin" && "$1" != "--verify" ]]; then
   src="${0:A:h}/StudioLogin.swift"
-  cache="${RECALL_BUILD_CACHE:-$HOME/Library/Caches/Recall Beta}/studio-keychain"
+  cache="${ETERNITYX_BUILD_CACHE:-$HOME/Library/Caches/EternityX}/studio-keychain"
   mkdir -p -m 700 "$cache"/{modules,build}
   export TMPDIR="$cache/build"
   export CLANG_MODULE_CACHE_PATH="$cache/modules"

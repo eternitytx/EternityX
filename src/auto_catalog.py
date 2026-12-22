@@ -71,7 +71,7 @@ def enabled(db, who):
 
 def _historical_label(note):
     """A receipt's existing type can be indexed without treating its text as a user turn."""
-    from adapters.recall import learning
+    from adapters.eternityx import learning
     import agent_routing
     import automatic
     import catalog_classify

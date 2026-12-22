@@ -96,7 +96,7 @@ if __name__ == "__main__":
     network = AssertionError("Unexpected network access")
     with (
         tempfile.TemporaryDirectory() as home,
-        patch.dict(os.environ, {"HOME": home, "RECALL_HOME": home}, clear=True),
+        patch.dict(os.environ, {"HOME": home, "ETERNITYX_HOME": home}, clear=True),
         patch.object(Assistant, "config", return_value=None),
         patch.object(socket.socket, "connect", side_effect=network) as connect,
         patch.object(socket, "getaddrinfo", side_effect=network) as lookup,

@@ -72,7 +72,7 @@ class Backup:
         require(self.binding == self._locations())
         require(set(self.control.iterdir()) == {self.head})
         data = json.loads(chain.read(self.head))
-        require(data["format"] == "recall-local-head/1" and data["binding"] == self.binding
+        require(data["format"] == "eternityx-local-head/1" and data["binding"] == self.binding
                 and data["directory"] == _identity(chain.folder(self.repo))
                 and type(data["run"]) is int and data["run"] >= 1
                 and type(data["sequence"]) is int and data["sequence"] >= 1)
@@ -117,7 +117,7 @@ class Backup:
                                     pin=prior["pin"] if prior else None, keep=keep, volume=self.volume)
             seq = result["sequence"]
             require(seq == (prior["sequence"] + 1 if prior else 1))
-            record = dict(format="recall-local-head/1", binding=self.binding,
+            record = dict(format="eternityx-local-head/1", binding=self.binding,
                           directory=_identity(chain.folder(self.repo)), run=run,
                           keep=keep, sequence=seq, pin=result["pin"])
             self._publish(prior, record)

@@ -10,7 +10,7 @@ import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 import automatic
-import curator_recall
+import curator_retrieval
 import project_briefs
 import project_evidence
 import project_links
@@ -284,8 +284,8 @@ def groups(db, actor, encoder, *, topic=None, direct_only=False, _scope=None, _f
                 selected = [lookup[l["id"]] for l in links]
                 project_handover.screen_links(selected, links, formal_by_key, topic=group["topic"])
                 group["active"] = sum(l["branch"] == "" and l["state"] in ("auto", "accept") for l in links)
-    if not direct_only and curator_recall.requested():
-        curator_recall.merge(db, who, scope, result,
+    if not direct_only and curator_retrieval.requested():
+        curator_retrieval.merge(db, who, scope, result,
                              _rows if _rows is not None else {r["id"]: r for r in visible}, formal_by_key)
     return sorted((g for g in result if target is None or g["topic"] == target),
                   key=lambda g: (-g["active"], g["topic"]))
@@ -319,7 +319,7 @@ class Action(BaseModel):
 def overview(db, actor, encoder, providers, *, queue=None):
     who = actor["project"], actor["user"]
     active = enabled(db, who)
-    with curator_recall.reading():
+    with curator_retrieval.reading():
         selected, panels = project_handover.snapshot(db, actor, encoder) if active else ([], {})
     for group in selected:
         group["handover"] = panels.pop(group["topic"], project_handover.empty())
@@ -404,7 +404,7 @@ def manage(store, actor, cmd, providers=None, *, queue=None):
 
 
 def context(db, actor, encoder, topic, points=None):
-    with curator_recall.reading(topic):
+    with curator_retrieval.reading(topic):
         selected = groups(db, actor, encoder, topic=topic)
     for group in selected:
         if points is not None:
@@ -491,7 +491,7 @@ def handover(db, actor, encoder, topic, *, branch=""):
     """Private live handover. Empty branch never means all branches."""
     if not isinstance(topic, str) or not topic.strip() or not isinstance(branch, str):
         return project_handover.empty()
-    with curator_recall.reading(topic):
+    with curator_retrieval.reading(topic):
         _, panels = project_handover.snapshot(db, actor, encoder, topic=topic, branch=branch)
     return panels.get(topic, project_handover.empty())
 

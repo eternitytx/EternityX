@@ -163,8 +163,8 @@ class LearningBranches(TestCase):
 class BranchLoopback(TestCase):
     def test_git_to_current_revision_after_session_end(self):
         """Real loopback adapter and service, temporary HEAD files and synthetic speakers only."""
-        from adapters import Recall
-        from adapters.recall import delivery
+        from adapters import EternityX
+        from adapters.eternityx import delivery
         from test_bridge_v2 import LearningPair, until
 
         lab = LearningPair()
@@ -181,7 +181,7 @@ class BranchLoopback(TestCase):
             lab.event(turn, text)
             lab.event(turn)
             lab.event(turn, hook_event_name="SessionEnd", reason="other")
-            delivery.flush(Recall(lab.codex))
+            delivery.flush(EternityX(lab.codex))
             until(lambda: len(lab.manage()["items"]) == count and
                   lab.manage()["items"][0]["status"] not in ("queued", "running"))
             return lab.manage()["items"][0]

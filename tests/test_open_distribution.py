@@ -40,15 +40,15 @@ class Distribution(unittest.TestCase):
     def test_remote_profile_is_quoted_and_isolated_even_with_spaces(self):
         with tempfile.TemporaryDirectory() as tmp:
             profile = Path(tmp) / "Lab '$host' $(echo unquoted)"
-            (profile / "Recall").mkdir(parents=True)
-            with patch.dict(os.environ, {"RECALL_REMOTE_PROFILE": str(profile)}):
-                command = config.remote_setup() + 'printf "%s" "$RECALL_FILE_GUARD"'
+            (profile / "EternityX").mkdir(parents=True)
+            with patch.dict(os.environ, {"ETERNITYX_REMOTE_PROFILE": str(profile)}):
+                command = config.remote_setup() + 'printf "%s" "$ETERNITYX_FILE_GUARD"'
                 actual = subprocess.check_output(["/bin/sh", "-c", command], text=True)
-                self.assertEqual(actual, str(profile / ".recall-keys/reject"))
+                self.assertEqual(actual, str(profile / ".eternityx-keys/reject"))
             with patch.dict(os.environ, {}, clear=True):
-                self.assertIn("Library/Application Support/Recall Beta", config.remote_setup())
+                self.assertIn("Library/Application Support/EternityX", config.remote_setup())
             for value in ("", "../profile", "/", "/tmp/../profile"):
-                with patch.dict(os.environ, {"RECALL_REMOTE_PROFILE": value}):
+                with patch.dict(os.environ, {"ETERNITYX_REMOTE_PROFILE": value}):
                     self.assertRaises(ValueError, config.remote_setup)
 
     def test_only_reviewed_brand_art_is_packaged(self):
@@ -60,9 +60,9 @@ class Distribution(unittest.TestCase):
             self.assertRaises(ValueError, release.source_path, name)
 
     def test_no_data_in_release_even_if_staged(self):
-        for name in ("keys.env", "logs/trace.md", "mac/identity.json", "mac/Recall.key",
-                     "data/recall.sqlite", "tests/credentials/key.py", "docs/.env",
-                     "studio/node_modules/client.js", "vault/value.recallkey", "setup.dmg"):
+        for name in ("keys.env", "logs/trace.md", "mac/identity.json", "mac/EternityX.key",
+                     "data/eternityx.sqlite", "tests/credentials/key.py", "docs/.env",
+                     "studio/node_modules/client.js", "vault/value.eternityxkey", "setup.dmg"):
             self.assertRaises(ValueError, release.source_path, name)
         for name in release.REQUIRED:
             release.source_path(name)
@@ -81,7 +81,7 @@ class Distribution(unittest.TestCase):
                 result = subprocess.run(["/bin/zsh", "-f", script], env={"HOME": tmp},
                                         capture_output=True, text=True, timeout=10)
                 self.assertNotEqual(result.returncode, 0)
-                self.assertIn("RECALL_", result.stderr)
+                self.assertIn("ETERNITYX_", result.stderr)
 
     def test_extracted_source_check_does_not_need_git(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))

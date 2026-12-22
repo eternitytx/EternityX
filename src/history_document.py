@@ -7,7 +7,7 @@ then screen that view independently. No string here is an executable action.
 import re
 import unicodedata
 
-from adapters.recall import client, learning
+from adapters.eternityx import client, learning
 import agent_tools
 import automatic
 import file_guard
@@ -70,7 +70,7 @@ _PRIVATE = re.compile(
 _CREDENTIAL = re.compile(
     r"(?i)密码|口令|凭据|凭证|令牌|授权码|验证码|私钥|秘钥|密钥|访问码|登录码|"
     r"(?<![a-z])(?:secret|password|passwd|bearer|tokens?|cookies?|api[_ -]?key|private key|credentials?|authorization)(?![a-z])"
-    r"|(?<![a-z0-9])(?:access|auth|private|secret|signing|session|ssh|api)[-_ ]?(?:key|token|id)\s*[:=]|(?:^|\s)(?:pwd|key|auth|jwt|session)\s*[:=]|recall-key:|\.recallkey|[?&#](?:auth|sig|ticket|session|jwt|code|key)="
+    r"|(?<![a-z0-9])(?:access|auth|private|secret|signing|session|ssh|api)[-_ ]?(?:key|token|id)\s*[:=]|(?:^|\s)(?:pwd|key|auth|jwt|session)\s*[:=]|eternityx-key:|\.eternityxkey|[?&#](?:auth|sig|ticket|session|jwt|code|key)="
 )
 # Suppress entire bounded locations, never keep the user, hostname, query,
 # fragment or path tail. Reject unresolved location syntax after masking.
@@ -82,7 +82,7 @@ _LOCATOR = re.compile(
     r"(?:\.{1,2}/|~/|[a-z]:[\\/]|(?:^|(?<=[\s:：\x60“「(（]))/(?!/)|/(?:Users|home|Volumes|tmp|opt|etc|var|usr|mnt|srv)/)"
     r"[^\s，。；、<>（）【】\x60”」)]+", re.M
 )
-_REFERENCE = re.compile(r"(?i)recall-key://[0-9a-f]{32}(?![a-z0-9_/?#-])")
+_REFERENCE = re.compile(r"(?i)eternityx-key://[0-9a-f]{32}(?![a-z0-9_/?#-])")
 # A credential mention followed by an established technical noun or verb.
 # Bare labels, assignments and ambiguous continuations are never whitelisted.
 _MENTION = re.compile(

@@ -50,7 +50,7 @@ const visualKey = (n) =>
 const scopeName = (n) => (n.scope === "shared" ? "项目成员" : "仅自己");
 const webStudio = location.protocol === "https:";
 let openingImages = false;
-let token = webStudio ? "" : sessionStorage.getItem("recall-session") || "";
+let token = webStudio ? "" : sessionStorage.getItem("eternityx-session") || "";
 let store,
   theme = "a",
   mode = "dark",
@@ -82,12 +82,12 @@ function studioPath(path) {
 }
 function sessionHeaders(id) {
   if (!webStudio) return { Authorization: "Bearer " + id };
-  return { "X-Recall-Studio": "1", ...(id ? { "X-Recall-Session": id } : {}) };
+  return { "X-EternityX-Studio": "1", ...(id ? { "X-EternityX-Session": id } : {}) };
 }
 function forgetSession() {
   ++refreshId;
   token = "";
-  if (!webStudio) sessionStorage.removeItem("recall-session");
+  if (!webStudio) sessionStorage.removeItem("eternityx-session");
   workspace.reset();
   resetMemoryView();
   store = null;
@@ -210,7 +210,7 @@ function memberName() {
 
 // Keep the kit key, activation code and local profile on this device.
 async function membershipProof(files, password) {
-  const message = "请同时选择 Recall.key 和 activation.code，或选择已配对的 access.json 或 recall.json。";
+  const message = "请同时选择 EternityX.key 和 activation.code，或选择已配对的 access.json 或 eternityx.json。";
   if (!files.length || files.length > 2 || files.some(f => f.size > 65536)) throw Error(message);
   const bytes = s => new TextEncoder().encode(s);
   const hex = b => Array.from(new Uint8Array(b), n => n.toString(16).padStart(2, "0")).join("");
@@ -218,16 +218,16 @@ async function membershipProof(files, password) {
   const sha = async s => hex(await hash(s));
   let key, invite, paired;
   if (files.length === 2) {
-    const one = files.find(f => f.name === "Recall.key");
+    const one = files.find(f => f.name === "EternityX.key");
     const two = files.find(f => f.name === "activation.code");
     if (!one || !two) throw Error(message);
     key = (await one.text()).trim();
     invite = (await two.text()).trim();
     if (!/^[a-f0-9]{64}$/.test(invite)) throw Error(message);
-    paired = await sha("recall-learning-v1:" + invite);
+    paired = await sha("eternityx-learning-v1:" + invite);
   } else {
     const file = files[0];
-    if (!["access.json", "recall.json"].includes(file.name)) throw Error(message);
+    if (!["access.json", "eternityx.json"].includes(file.name)) throw Error(message);
     let profile;
     try { profile = JSON.parse(await file.text()); } catch { throw Error(message); }
     if (profile?.url?.replace?.(/\/+$/, "") !== location.origin ||
@@ -239,7 +239,7 @@ async function membershipProof(files, password) {
   if (!/^rka_[\w-]{44}$/.test(key)) throw Error(message);
   const {nonce} = await api("member", {op:"challenge"});
   const fingerprint = await sha(key);
-  const input = bytes(["Recall Studio member v1", location.origin, nonce, fingerprint, await sha(password)].join("\n"));
+  const input = bytes(["EternityX Studio member v1", location.origin, nonce, fingerprint, await sha(password)].join("\n"));
   const sign = async secret => {
     const cryptoKey = await crypto.subtle.importKey("raw", await hash(secret),
       {name:"HMAC", hash:"SHA-256"}, false, ["sign"]);
@@ -281,7 +281,7 @@ function memberReceipt(result) {
 function memberEntry(recover) {
   displayPanel(`<h1 id="access-title">${recover ? "重设个人口令" : "开通个人登录"}</h1>
     <p class="muted">${recover ? "请输入账号和保存的恢复码。重设后，其他网页登录会退出，设备密钥不变。" :
-      "仅限已有用户。请在个人安装包的「工具」目录同时选择 Recall.key 和 activation.code，或选择已配对的 access.json 或 recall.json。文件只在本机读取。"}</p>
+      "仅限已有用户。请在个人安装包的「工具」目录同时选择 EternityX.key 和 activation.code，或选择已配对的 access.json 或 eternityx.json。文件只在本机读取。"}</p>
     <form id="signin" method="post">
       ${recover ? memberName() + passwordField("member-code","个人恢复码","输入恢复码","off") :
         '<label for="kit-files">个人安装凭据</label><input type="file" id="kit-files" multiple required>'}
@@ -485,7 +485,7 @@ async function start(ticket) {
     const session = await api("login", { ticket }, "POST", () => loginAttempt === attempt);
     if (attempt !== loginAttempt) return;
     token = session.token;
-    sessionStorage.setItem("recall-session", token);
+    sessionStorage.setItem("eternityx-session", token);
   }
   if (!token) return login();
   await refresh(true);
@@ -510,7 +510,7 @@ function remember() {
 // Search strings and unsaved edits live only in this document. The reload
 // snapshot is tab-local, single-use, and contains only structured choices.
 const paneSelection = ["", ""];
-const reloadKey = "recall-memory-view";
+const reloadKey = "eternityx-memory-view";
 let memoryScope = "", editRoute = "";
 async function scopeForView(state) {
   try {
@@ -536,7 +536,7 @@ window.addEventListener("pagehide", () => {
   try {
     sessionStorage.setItem(reloadKey, JSON.stringify({
       scope: memoryScope, route: workspace.current, selections, filter, category, until,
-      directory: branches.directory(), network: window.recallNetwork?.enabled,
+      directory: branches.directory(), network: window.eternityxNetwork?.enabled,
     }));
   } catch {} // Storage is optional.
 });
@@ -548,7 +548,7 @@ function restoreMemoryView(scope) {
     if (!raw || !scope || performance.getEntriesByType("navigation")[0]?.type !== "reload") return;
     const saved = JSON.parse(raw);
     if (saved.scope !== scope || "#" + saved.route !== location.hash) return;
-    if (saved.network === false) window.recallNetwork?.restoreTree();
+    if (saved.network === false) window.eternityxNetwork?.restoreTree();
     if (Object.hasOwn(statuses, saved.filter)) filter = saved.filter;
     if (Object.hasOwn(kinds, saved.category)) {
       category = saved.category;
@@ -760,7 +760,7 @@ function render(keep = false) {
   if (view < 2) paneSelection[view] = idx;
   workspace.showMemory();
   $("#memory").innerHTML =
-    `<main class="${!view ? "map" : ""}">${heading()}${!view && active().length ? window.recallNetwork?.switcher() || "" : ""}${!view ? graph() + timeline() : view === 1 ? listing() : audit()}</main><div class="shade" data-cmd="dismiss"></div><aside aria-label="详情">${details()}</aside>`;
+    `<main class="${!view ? "map" : ""}">${heading()}${!view && active().length ? window.eternityxNetwork?.switcher() || "" : ""}${!view ? graph() + timeline() : view === 1 ? listing() : audit()}</main><div class="shade" data-cmd="dismiss"></div><aside aria-label="详情">${details()}</aside>`;
   if (view === 1) updateRows();
   if ($("#graph")) wire();
   else branches.leave();
@@ -854,7 +854,7 @@ function categoryRows() {
     [n.title, n.body, n.client, n.owner].join(" ").toLowerCase().includes(term))
     .map((n) => item(n, fmt(n.updated))).join("") || '<p class="muted">没有匹配的记忆</p>';
 }
-function recallTrace(trace, props) {
+function eternityxTrace(trace, props) {
   if (!trace)
     return '<p class="description">没有可查看的分步数据。宿主注入和实际采用情况未知。</p>';
   const ms = (us) => (us / 1000).toFixed(2) + " 毫秒";
@@ -891,7 +891,7 @@ function recallTrace(trace, props) {
     if (optimized.preflight) {
       const result = optimized.error ? "预查异常" : optimized.saved ? "省去 Flash 调用" : "依据不足";
       const timing = Number.isSafeInteger(optimized.ms) ? ` · ${optimized.ms} 毫秒` : "";
-      facts.push(["本地预查", window.recallAutomation.flashRoute(optimized.flash)],
+      facts.push(["本地预查", window.eternityxAutomation.flashRoute(optimized.flash)],
         ["预查结果", result + timing]);
     }
   }
@@ -909,7 +909,7 @@ function recallTrace(trace, props) {
           : "候选未通过自动上下文的相关性检查。";
   }
   const elapsed = deep ? deep.ms + " 毫秒" : (optimized?.preflight ? "最后一次本地检索 " : "") + ms(trace.total_us);
-  return `<section class="block" id="recallTrace"><h3>${trace.automatic ? "自动上下文" : "主动检索"} · ${esc(elapsed)}</h3>
+  return `<section class="block" id="eternityxTrace"><h3>${trace.automatic ? "自动上下文" : "主动检索"} · ${esc(elapsed)}</h3>
     ${facts.length ? props(facts) : ""}
     <p class="description">服务端返回 ${esc(trace.returned)} 条，最多 ${esc(trace.limit)} 条。宿主是否注入、模型是否采用均未知。</p>
     ${reason ? `<p class="description">${reason}</p>` : ""}
@@ -995,7 +995,7 @@ function previewContext() {
 
 function details() {
   const header = (t) =>
-    `<div class="asidehd split"><b class="line">${I("PanelRight")}${t}</b><div class="onlymobile">${btn("X", "关闭详情", "dismiss")}</div>${!view && idx && !window.recallNetwork?.enabled ? btn("ArrowLeft", "返回分类", "returnCategory") : idx || view === 2 || (!view && category) ? btn("ArrowLeft", "返回项目概览", "backProject") : ""}</div>`;
+    `<div class="asidehd split"><b class="line">${I("PanelRight")}${t}</b><div class="onlymobile">${btn("X", "关闭详情", "dismiss")}</div>${!view && idx && !window.eternityxNetwork?.enabled ? btn("ArrowLeft", "返回分类", "returnCategory") : idx || view === 2 || (!view && category) ? btn("ArrowLeft", "返回项目概览", "backProject") : ""}</div>`;
   const props = (pairs) =>
     `<div class="meta">${pairs.map(([k, v]) => `<div>${k}</div><div>${esc(v)}</div>`).join("")}</div>`;
   if (view === 2) {
@@ -1011,13 +1011,13 @@ function details() {
         ...(!call.preview ? [["可回看的结果", call.hits.length + " 条"]] : []),
       ]) +
       previewAction(call) +
-      recallTrace(call.trace, props) +
+      eternityxTrace(call.trace, props) +
       (call.preview ? "" : `<section class="block reasons"><h3>可回看的返回结果</h3>
   ${call.hits.map((h) => item(noteFor(h.id), (h.keyword ? "词项 + " : "") + "向量 " + Number(h.similarity).toFixed(2))).join("") || '<p class="description">没有仍可回看的结果。</p>'}</section>
   <section class="block"><p class="description">数值为向量相似度。已撤回、归档或变更的版本会隐藏。记录不含查询原文。</p></section>`)
     );
   }
-  if (!view && !idx && window.recallNetwork?.enabled && active().length) return window.recallNetwork.panel();
+  if (!view && !idx && window.eternityxNetwork?.enabled && active().length) return window.eternityxNetwork.panel();
   if (!view && category && !idx) {
     const group = branches.selected();
     return header(esc(group.name) + " · " + group.cards.length + " 条") +
@@ -1234,7 +1234,7 @@ function graph() {
         : `<div class="row">${action("新增记忆", "edit", "Plus", "primary")}${action("接入客户端", "clients", "Cable", "action")}</div>`,
     );
   branches.prepare();
-  if(window.recallNetwork?.enabled) return window.recallNetwork.markup();
+  if(window.eternityxNetwork?.enabled) return window.eternityxNetwork.markup();
   return `<div id="graph"><div class="branch-bar"></div>
     <svg id="map" aria-label="记忆分支与关联"></svg><span class="branch-key" role="status"></span>
     <div class="tools">${btn("Minus", "缩小", "scaleBy .8")}${btn("Focus", "适应窗口", "fit")}${btn("Plus", "放大", "scaleBy 1.25")}</div></div>`;
@@ -1257,7 +1257,7 @@ function fit() {
   move();
 }
 function wire() {
-  if(window.recallNetwork?.enabled) return window.recallNetwork.mount();
+  if(window.eternityxNetwork?.enabled) return window.eternityxNetwork.mount();
   branches.mount();
   let svg = $("#map"),
     p;
@@ -2397,7 +2397,7 @@ const journeyLabel = r => r.role || (r.n.record ? recordLabel(r.n.record) : r.pr
 const projectTotal = journeys => new Set(journeys.map(p=>p.name.trim().normalize("NFKC").toLowerCase())).size;
 function projectOptions(data) {
   const groups = data.enabled ? data.groups : [];
-  const archives = data.enabled ? window.recallAutomation.archivesFor(data.archives,data.semantics) : [];
+  const archives = data.enabled ? window.eternityxAutomation.archivesFor(data.archives,data.semantics) : [];
   const journeys = projectJourneys(groups,archives,undefined,data.auto_projects,data.auto_status && data.auto_families);
   if (data.auto_status) return {journeys,archives,proposals:[],suggestions:[],options:[]};
   // Pending evidence can be previewed, but never appears on a live timeline.
@@ -2577,7 +2577,7 @@ function discoveryPanel(root, onSelect, preferred) {
       : children ? "Astra 推断 · "+children.length+" 个子项目" : current.automatic ? "Astra · "+esc(label(latest)) : "阶段未确认";
     area.innerHTML = `<div class="pj-heading"><h3>项目演化</h3><small>${projectTotal(roots)} 个项目${totalChildren ? " · "+totalChildren+" 个子项目" : auto ? " · "+projects.filter(p=>p.automatic).length+" 份自动档案" : ""}</small>
       ${auto ? "" : '<button type="button" data-generate>生成演化</button>'}
-      ${window.recallNetwork ? '<button type="button" data-project-network>查看脑图</button>' : ""}
+      ${window.eternityxNetwork ? '<button type="button" data-project-network>查看脑图</button>' : ""}
       <select aria-label="查看项目演化">${projects.map((p,i)=>`<option value="${i}" ${p===current ? "selected" : ""}>${p.evidence?"↳ ":""}${option(p)}</option>`).join("")}</select></div>
       ${status}<div class="pj-frame"><nav aria-label="项目与分支">${tree}</nav>
       <div class="pj-track">${parent ? `<button class="pj-back" data-journey="${indices.get(parent)}">${I("ArrowLeft")}返回父项目 · ${esc(parent.name)}</button>` : ""}
@@ -2613,7 +2613,7 @@ function discoveryPanel(root, onSelect, preferred) {
       const b=e.target.closest("button");
       if (!b) return;
       if (b.hasAttribute("data-generate")) evolutionPreview(view,current);
-      else if (b.hasAttribute("data-project-network")) window.recallNetwork.openProject(name,branch);
+      else if (b.hasAttribute("data-project-network")) window.eternityxNetwork.openProject(name,branch);
       else if (b.hasAttribute("data-expand")) {
         const p = projects[Number(b.dataset.expand)];
         if (expandedFamilies.has(p.key)) {
@@ -2718,8 +2718,8 @@ function discoveryPanel(root, onSelect, preferred) {
         "在本机分析当前空间的私人记忆，按项目名称和向量相似度关联。仅生效关联参与项目接续，可随时关闭。"}</p>
       ${journeys.length && proposals.length ? `<div class="pd-head"><h4>建档建议</h4>${proposals.slice(0,3).map((p,i)=>
         `<button type="button" data-proposal="${i}">${esc(journeyName(p))} · ${p.rows.length} 条候选</button>`).join("")}</div>` : ""}
-      ${enabled ? window.recallAutomation?.projectArchives?.(archives) || "" : ""}
-      ${enabled ? window.recallAutomation?.relationPanel?.(view.semantics,"projects") || "" : ""}
+      ${enabled ? window.eternityxAutomation?.projectArchives?.(archives) || "" : ""}
+      ${enabled ? window.eternityxAutomation?.relationPanel?.(view.semantics,"projects") || "" : ""}
       ${groups.length ? `<div class="pd-grid">${groups.map((g,k) =>
         `<button type="button" data-topic="${k}" aria-pressed="${g===current}">
           <strong>${esc(g.topic)}</strong><small>${g.active ? g.active+" 条关联" : count(g,"pending") ? "候选项目" : !g.links.length && g.handover ? "项目交接" : "已排除"}${count(g,"pending") ? " · "+count(g,"pending")+(auto?" 条线索":" 条待核对") : ""}</small>
@@ -2737,7 +2737,7 @@ function discoveryPanel(root, onSelect, preferred) {
     for (const b of root.querySelectorAll("[data-proposal]"))
       b.onclick=()=>evolutionPreview(view,proposals[b.dataset.proposal]);
     drawJourney();
-    if (enabled) window.recallAutomation?.bindRelations?.(root,view.semantics,visible,next=>{
+    if (enabled) window.eternityxAutomation?.bindRelations?.(root,view.semantics,visible,next=>{
       view.semantics=next;
       render();
     });
@@ -2788,11 +2788,11 @@ function discoveryPanel(root, onSelect, preferred) {
       else if (id) payload.ids=[id];
       const fresh = () => api("studio/discovery",payload,"POST",visible);
       const data = await (!view && action==="overview" && !preferred?.discover ? discoverySnapshot() : fresh().then(discoveryView));
-      const current = data?.auto_status ? {mode:"managed"} : await window.recallAutomation?.optional(visible);
+      const current = data?.auto_status ? {mode:"managed"} : await window.eternityxAutomation?.optional(visible);
       if (!visible()) return;
       discoveryReads.set(store,{at:Date.now(),request:Promise.resolve(data)});
       if (action !== "overview") branches.invalidate();
-      else if (view && view.version !== data.version) window.recallNetwork?.reset();
+      else if (view && view.version !== data.version) window.eternityxNetwork?.reset();
       view = data;
       policy = current;
       if (!view.enabled) selected = "";
@@ -3306,7 +3306,7 @@ async function restoreNote(id, restore) {
 }
 function openMemoryQuestion(question = "") {
   if (question.length > 400) return notice("问题最多 400 字，请缩短后再提问。");
-  window.recallDesk("chat", { query: question });
+  window.eternityxDesk("chat", { query: question });
 }
 function openRecent(id) {
   const note = noteFor(id);
@@ -3577,7 +3577,7 @@ function deviceManager() {
     root.querySelectorAll("button,input").forEach(b => b.disabled = true);
     status.textContent = reading ? "正在读取设备与连接…" : "正在更新设备…";
     const read = async () => {
-      const data = await window.recallAutomation?.read(live);
+      const data = await window.eternityxAutomation?.read(live);
       return data?.owner === user && data.project === project && unique(data.connections) ? data : null;
     };
     try {
@@ -3611,7 +3611,7 @@ function deviceManager() {
       connect.hidden = add.hidden = !devices;
       const unsupported = [404,405].includes(inventory.reason?.status);
       if (unsupported) legacy.open = true;
-      const groups = window.recallDevices.render(list,devices,overview);
+      const groups = window.eternityxDevices.render(list,devices,overview);
       const connected = groups.filter(g => !g.unknown && !g.operator);
       const count = connected.reduce((n,g) => n + g.apps.length,0);
       root.querySelector("h3").textContent = connected.length
@@ -3673,9 +3673,9 @@ function clients() {
     const list = document.createElement("div");
     list.className = "client-list";
     list.setAttribute("aria-label","已授权凭证");
-    list.innerHTML = window.recallDevices.sectioned(store.clients, c => `<div class="split">
+    list.innerHTML = window.eternityxDevices.sectioned(store.clients, c => `<div class="split">
       ${ico(clientIcon(c.client))}
-      <div><b>${window.recallDevices.title(c)}</b><small>${c.network ? "HTTP API" : "本机"} · ${c.access === "write" ? "读写" : "只读"} · ${c.private ? "含个人记忆" : "仅项目共享"}${c.auto ? " · 允许自动共享" : ""} · 尾号 ${esc(c.id.slice(-6))}</small>
+      <div><b>${window.eternityxDevices.title(c)}</b><small>${c.network ? "HTTP API" : "本机"} · ${c.access === "write" ? "读写" : "只读"} · ${c.private ? "含个人记忆" : "仅项目共享"}${c.auto ? " · 允许自动共享" : ""} · 尾号 ${esc(c.id.slice(-6))}</small>
       ${c.private ? `<div data-credential="${esc(c.id)}">正在核对授权和计划…</div>` : ""}</div>
       ${action("撤销", `revokeClient ${c.id}`, "", "danger")}</div>`) || '<p class="muted">还没有获准的客户端。</p>';
     $(".client-list").replaceWith(list);
@@ -3729,9 +3729,9 @@ function showConfig(p, key) {
   const config = { url: location.origin, token: key, capture: "off" };
   popup(
     "保存凭证文件",
-    `<p class="description">${esc(p.client)} 的凭证只显示一次。文件包含访问密钥，保存在私人目录，勿放入项目仓库。连接器默认关闭自动采集。</p><div class="actions"><button class="primary" id="download">下载 recall.json</button></div><details><summary>通过 HTTP 直接接入</summary><p class="description">在客户端选择 Streamable HTTP。将下载文件中的 token 填入 Bearer 凭证栏。</p><pre>${esc(location.origin)}/mcp</pre><p class="description">REST API 的根地址为 ${esc(location.origin)}/v1。此凭证限本机或安全隧道，网络调用请另选 HTTP API。</p></details><details><summary>通过本地脚本接入</summary><p class="description">将文件权限设为仅本人可读写后，在 EternityX 源码目录执行。可双击配套接入工具，或在下方命令中选用 mcp、codex、hermes 或 bridge 生成独立配置。</p><pre>chmod 600 ~/Downloads/recall.json
-.runtime/bin/python connect.py doctor --config ~/Downloads/recall.json
-.runtime/bin/python connect.py mcp --config ~/Downloads/recall.json --out ~/Downloads/Cache/recall-mcp</pre></details>`,
+    `<p class="description">${esc(p.client)} 的凭证只显示一次。文件包含访问密钥，保存在私人目录，勿放入项目仓库。连接器默认关闭自动采集。</p><div class="actions"><button class="primary" id="download">下载 eternityx.json</button></div><details><summary>通过 HTTP 直接接入</summary><p class="description">在客户端选择 Streamable HTTP。将下载文件中的 token 填入 Bearer 凭证栏。</p><pre>${esc(location.origin)}/mcp</pre><p class="description">REST API 的根地址为 ${esc(location.origin)}/v1。此凭证限本机或安全隧道，网络调用请另选 HTTP API。</p></details><details><summary>通过本地脚本接入</summary><p class="description">将文件权限设为仅本人可读写后，在 EternityX 源码目录执行。可双击配套接入工具，或在下方命令中选用 mcp、codex、hermes 或 bridge 生成独立配置。</p><pre>chmod 600 ~/Downloads/eternityx.json
+.runtime/bin/python connect.py doctor --config ~/Downloads/eternityx.json
+.runtime/bin/python connect.py mcp --config ~/Downloads/eternityx.json --out ~/Downloads/Cache/eternityx-mcp</pre></details>`,
   );
   $("#download").onclick = () => {
     const url = URL.createObjectURL(
@@ -3739,7 +3739,7 @@ function showConfig(p, key) {
     );
     const a = document.createElement("a");
     a.href = url;
-    a.download = "recall.json";
+    a.download = "eternityx.json";
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   };
@@ -3764,12 +3764,12 @@ async function revokeClient(id) {
 const commands = {
   menu: () => workspace.menu(),
   route: workspace.navigate,
-  automation: () => window.recallAutomation.open(),
-  captureStatus: id => window.recallAutomation.open(true, id),
-  automationScope: () => window.recallAutomation.open(true),
-  learning: (lane, id) => window.recallDesk("learning", { lane, id }),
+  automation: () => window.eternityxAutomation.open(),
+  captureStatus: id => window.eternityxAutomation.open(true, id),
+  automationScope: () => window.eternityxAutomation.open(true),
+  learning: (lane, id) => window.eternityxDesk("learning", { lane, id }),
   reviewEffect: (page, job) => {
-    if (["life", "graph"].includes(page) && /^[a-f0-9]{32}$/.test(job)) window.recallDesk(page, { job });
+    if (["life", "graph"].includes(page) && /^[a-f0-9]{32}$/.test(job)) window.eternityxDesk(page, { job });
   },
   projectChange: (id) => {
     const n = noteFor(id);
@@ -3800,8 +3800,8 @@ const commands = {
   toStatus,
   clients,
   preferences,
-  images: () => window.recallImages(),
-  desk: () => window.recallDesk(),
+  images: () => window.eternityxImages(),
+  desk: () => window.eternityxDesk(),
   agentDialog: () => openCurator(),
   libraryDialog: () => libraryDialog(),
   searchDialog,
@@ -3961,7 +3961,7 @@ async function spacesDialog() {
       resetMemoryView();
       // The previous project's route is not a deep link to the new one.
       history.replaceState(null, "", location.pathname + location.search);
-      if (!webStudio) sessionStorage.setItem("recall-session", s.token);
+      if (!webStudio) sessionStorage.setItem("eternityx-session", s.token);
       location.reload();
     };
     document
@@ -4100,8 +4100,8 @@ function archiveTotal() {
 const safeRefText = (text) =>
   esc(
     text
-      .replace(/\/〔已遮蔽 •{8} recall-key:\/\/([a-f0-9]{8})[a-f0-9]{24}〕/g, "/〔路径含已知凭据 #$1〕")
-      .replace(/recall-key:\/\/([a-f0-9]{8})[a-f0-9]{24}/g, "加密引用 #$1"),
+      .replace(/\/〔已遮蔽 •{8} eternityx-key:\/\/([a-f0-9]{8})[a-f0-9]{24}〕/g, "/〔路径含已知凭据 #$1〕")
+      .replace(/eternityx-key:\/\/([a-f0-9]{8})[a-f0-9]{24}/g, "加密引用 #$1"),
   );
 const docStamp = (r) =>
   `<div class="docstamp"><span>${esc(r.source_date)}</span><span>${esc(r.category)}</span>${r.topic ? `<span class="libpath">${esc(r.topic)} / ${esc(r.subtopic)}</span>` : ""}${r.lane === "library" ? "" : `<span class="lane">${esc(archiveLanes[r.lane])}</span>`}${r.has_reference ? `<span class="has-key">${I("KeyRound")}密钥引用</span>` : ""}</div>`;
@@ -4152,7 +4152,7 @@ function libraryDialog(initial = {}) {
             <input type="search" name="query" aria-label="资料关键词" maxlength="2000" autocomplete="off" placeholder="搜索资料标题或正文" value="${esc(state.query)}">
           </div>
           <button type="button" class="libfilterbtn" aria-expanded="false" aria-controls="libfilters">${I("SlidersHorizontal")}筛选<span></span></button>
-          ${window.recallImages ? action("图片检索", "images", "Photo", "action") : ""}
+          ${window.eternityxImages ? action("图片检索", "images", "Photo", "action") : ""}
         </div>
         <div class="libline libmobile">
           <select name="topic" aria-label="主题"></select><select name="subtopic" aria-label="子类"></select>
@@ -4620,7 +4620,7 @@ function renderLibraryDoc(article, doc, live) {
     refs.some((r) => !r.locked)
       ? `<details class="refhelp"><summary>如何直接引用</summary>
   <p>路径指向 EternityX 服务器上的加密文件。首次使用时，在 EternityX 服务器终端将这份引用绑定到可信程序。以后可重复调用，程序从临时只读文件接收原值。</p>
-  <code>~/Recall/bin/recall-key run 文件路径 -- /程序绝对路径 --key-file '{keyfile}'</code>
+  <code>~/EternityX/bin/eternityx-key run 文件路径 -- /程序绝对路径 --key-file '{keyfile}'</code>
   <p>首次绑定时将 run 换成 allow。请按实际程序调整参数，保留独立的 {keyfile}。凭据有效性未经外部验证。</p></details>`
       : ""
   }</section>`
@@ -4662,7 +4662,7 @@ function renderLibraryDoc(article, doc, live) {
       if (!download.isConnected || !live()) return;
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = "recall-" + doc.id + (type === "image/jpeg" ? ".jpg" : ".png");
+      a.download = "eternityx-" + doc.id + (type === "image/jpeg" ? ".jpg" : ".png");
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     } catch {

@@ -27,7 +27,7 @@ from test_image_library import fixture
 
 def run(model, evidence, cases):
     if not available():
-        raise RuntimeError("Build src/mac/Vision.swift and set RECALL_IMAGE_HELPER first")
+        raise RuntimeError("Build src/mac/Vision.swift and set ETERNITYX_IMAGE_HELPER first")
     evidence.mkdir(mode=0o700, parents=True, exist_ok=True)
     encoder = Encoder(model)
     for case in cases.split(","):

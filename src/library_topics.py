@@ -35,7 +35,7 @@ _TOPICS = (
     ("产品与知识", "耳机与音频", r"airpods|耳机|音响|音箱|homepod"),
     ("产品与知识", "手机与平板", r"iphone|ipad|手机|平板|ios\b"),
     ("产品与知识", "产品资料", r"产品|参数|苹果|apple|知识库|知识站|机型|wwdc"),
-    ("助手与模型", "记忆系统", r"openviking|recall|记忆库|记忆系统|记忆后端|资料库|长期记忆"),
+    ("助手与模型", "记忆系统", r"openviking|eternityx|记忆库|记忆系统|记忆后端|资料库|长期记忆"),
     ("助手与模型", "Hermes", r"hermes"),
     ("助手与模型", "Codex 与编程助手", r"codex|qoder|cursor|claude code"),
     ("助手与模型", "模型与用量", r"模型|token|额度|用量|gpt|astra|claude|deepseek|kimi|gemini|openai|opus|luna|推理"),

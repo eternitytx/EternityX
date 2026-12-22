@@ -1,4 +1,4 @@
-"""Synthetic loopback lab. Set RECALL_TEST_PROJECT_HOSTS=1 to include installed apps."""
+"""Synthetic loopback lab. Set ETERNITYX_TEST_PROJECT_HOSTS=1 to include installed apps."""
 
 import asyncio
 import json
@@ -20,9 +20,9 @@ from mcp.client.stdio import stdio_client
 from mcp.client.streamable_http import streamable_http_client
 
 import agent_tools
-from adapters import Recall
+from adapters import EternityX
 from adapters.bridge import handle
-from adapters.recall import project
+from adapters.eternityx import project
 from assist import Assistant
 from connect import provision
 from memory import Store
@@ -66,7 +66,7 @@ class HostLab(unittest.TestCase):
         self.config = self.home / "client.json"
         self.config.write_text(json.dumps(dict(url=self.url, token=self.writer)))
         self.config.chmod(0o600)
-        self.client = Recall(self.config)
+        self.client = EternityX(self.config)
         self.http = self.enterContext(httpx.Client(base_url=self.url, trust_env=False))
 
     def run_hosts(self, arguments):
@@ -77,8 +77,8 @@ class HostLab(unittest.TestCase):
             script = ROOT / "tests/project_host.py"
             if host == "hermes":
                 env["HERMES_HOME"] = str(home)
-                env["PYTHONPATH"] = os.environ["RECALL_HERMES_SOURCE"]
-                cmd = [os.environ["RECALL_HERMES_PYTHON"], "-B", str(script)]
+                env["PYTHONPATH"] = os.environ["ETERNITYX_HERMES_SOURCE"]
+                cmd = [os.environ["ETERNITYX_HERMES_PYTHON"], "-B", str(script)]
             else:
                 env["CODEX_HOME"] = str(home)
                 cmd = [sys.executable, "-B", str(script)]
@@ -188,8 +188,8 @@ class ProjectDraftTests(HostLab):
 
     def test_native_and_no_watch(self):
         with patch.dict(sys.modules, {"agent.memory_provider": SimpleNamespace(MemoryProvider=object)}):
-            from adapters.recall.provider import RecallProvider
-        p = RecallProvider()
+            from adapters.eternityx.provider import EternityXProvider
+        p = EternityXProvider()
         home = provision(self.home / "profile", self.config, "hermes", author_id="author")
         p.initialize("s", hermes_home=home, platform="chat")
         self.assertIn(project.NAME, {s["function"]["name"] for s in p.get_tool_schemas()})
@@ -216,7 +216,7 @@ class ProjectDraftTests(HostLab):
         self.assertFalse(self.agent("list")["items"])
         self.inference.assert_not_called()
 
-    @unittest.skipUnless(os.getenv("RECALL_TEST_PROJECT_HOSTS") == "1", "installed host smoke")
+    @unittest.skipUnless(os.getenv("ETERNITYX_TEST_PROJECT_HOSTS") == "1", "installed host smoke")
     def test_installed_hosts(self):
         self.run_hosts(lambda host: dict(DRAFT, event_id=host))
         with self.store.db() as db:

@@ -190,7 +190,7 @@ async function test(browser, theme, mode, width) {
     plans: [],
     previous: "0".repeat(64),
   };
-  await page.addInitScript(() => sessionStorage.setItem("recall-session", "fixture"));
+  await page.addInitScript(() => sessionStorage.setItem("eternityx-session", "fixture"));
   await page.route("**/*", async (route) => {
     const req = route.request(),
       uri = new URL(req.url()).pathname;
@@ -466,7 +466,7 @@ async function test(browser, theme, mode, width) {
     await click("finish");
     assert.equal(last("goal.finish").id, "g2");
     const query = "核对 <script> 归档规则";
-    await page.evaluate(query => window.recallDesk("chat", {query}), query);
+    await page.evaluate(query => window.eternityxDesk("chat", {query}), query);
     await wait();
     assert.equal(await loc("textarea[name=query]").inputValue(), query);
     assert.equal(await loc("#dkPanel script").count(), 0);

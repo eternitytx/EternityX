@@ -21,11 +21,11 @@ async function check(browser, width, auto=false) {
     state:i===6?"reject":i===7?"pending":"auto",facet:"项目需求",reason:"已核对来源工作目录与项目主题"}));
   const registered = auto ? {
     auto_status:{day:"2026-12-18",hour:3,state:"done"},
-    auto_projects:[{name:"Recall",branch:"",refs:links.map((l,i)=>({
+    auto_projects:[{name:"EternityX",branch:"",refs:links.map((l,i)=>({
       id:l.id,revision:l.revision,role:i===2?"决策":"需求",changed:i===2
     }))}]
   } : {};
-  let groups=[{topic:"Recall",active:3,links}];
+  let groups=[{topic:"EternityX",active:3,links}];
   if (auto) links[1].state="pending";
   const global = auto==="global" || auto==="partial";
   if (global) {
@@ -64,13 +64,13 @@ async function check(browser, width, auto=false) {
     groups=[];
     const project=(identity,name,ids,branch="")=>({identity,name,branch,refs:ids.map(i=>refs[i])});
     registered.auto_projects=[
-      project("a",virtual?"接入与同步":"Recall",[0,1]),
+      project("a",virtual?"接入与同步":"EternityX",[0,1]),
       project("b","自动整理",[1,2]),
       project("c","独立项目",[0,1]),
       project("d","移动分支",[0,1],"mobile")
     ];
     const edge=(identity,i,revision=2)=>({identity,evidence:[{id:refs[i].id,revision}]});
-    registered.auto_families=[{name:"Recall",branch:"",parent:virtual?"":"a",
+    registered.auto_families=[{name:"EternityX",branch:"",parent:virtual?"":"a",
       children:[...(virtual?[edge("a",0)]:[]),edge("b",2),edge("c",0,1),edge("d",0)]}];
   }
   await p.route("**/*",r=>{
@@ -123,7 +123,7 @@ async function check(browser, width, auto=false) {
     if (width>850) {
       await area.locator("[data-project-network]").click();
       const graph=p.locator(".net-panel");
-      await graph.locator("h2").getByText("Recall").waitFor();
+      await graph.locator("h2").getByText("EternityX").waitFor();
       assert.match(await graph.innerText(),/Astra 推断 · 子项目/);
       assert.equal(await graph.locator("[data-pick]").count(),3);
     }
@@ -178,7 +178,7 @@ async function check(browser, width, auto=false) {
   await builder.locator("button").click();
   const editor=p.locator("#edit");
   assert.equal(await editor.locator("[name=stage]").inputValue(),"unknown");
-  assert.equal(await editor.locator("[name=topic]").inputValue(),"Recall");
+  assert.equal(await editor.locator("[name=topic]").inputValue(),"EternityX");
   assert.equal(await editor.locator("[name=related]:checked").count(),2);
   assert.equal(await editor.locator("[name=scope][value=shared]").isDisabled(),true);
   assert.doesNotMatch(await editor.locator("textarea").inputValue(),/蓝图校准/);

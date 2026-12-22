@@ -4,7 +4,7 @@ import re
 import unicodedata
 
 import agent_tools as tools
-from adapters.recall.client import _readable
+from adapters.eternityx.client import _readable
 
 
 # Only prefixes already denied by tools.sensitive on the original cloud input.

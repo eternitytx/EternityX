@@ -52,7 +52,7 @@ import memory_events
 from memory import new_id, stamp
 from sharing import decide
 
-LOG = logging.getLogger("recall.agent")
+LOG = logging.getLogger("eternityx.agent")
 PENDING = ("queued", "checking", "thinking", "verifying")
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS agent_watch(
@@ -76,7 +76,7 @@ CREATE TABLE IF NOT EXISTS agent_changes(
 DROP TRIGGER IF EXISTS agent_new_draft;
 CREATE TRIGGER agent_new_draft AFTER INSERT ON notes
 WHEN NEW.revision=1 AND NEW.scope='private' AND NEW.status='draft'
- AND NEW.client<>'Recall Agent'
+ AND NEW.client<>'EternityX Agent'
  AND NOT EXISTS (SELECT 1 FROM automation_modes WHERE project=NEW.project AND owner=NEW.owner AND mode='paused')
  AND NOT EXISTS (SELECT 1 FROM automation_holds WHERE project=NEW.project AND owner=NEW.owner AND suspended=1)
  AND EXISTS (SELECT 1 FROM agent_watch WHERE project=NEW.project AND owner=NEW.owner)
@@ -624,7 +624,7 @@ class Queue:
             threading.Thread(
                 target=self.loop,
                 args=(cloud,),
-                name="recall-" + ("model" if cloud else "local"),
+                name="eternityx-" + ("model" if cloud else "local"),
                 daemon=True,
             )
             for cloud in (False, True)

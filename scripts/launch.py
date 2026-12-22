@@ -15,7 +15,7 @@ from studio import healthy, PORT, ROOT, studio
 
 def main():
     os.umask(0o077)
-    profile = Path(os.environ["RECALL_PROFILE"])
+    profile = Path(os.environ["ETERNITYX_PROFILE"])
     if not 1024 <= PORT <= 65535:
         raise SystemExit("端口需要在 1024 到 65535 之间。")
     with (profile / "startup.lock").open("a+") as lock:
@@ -25,12 +25,12 @@ def main():
             lock.seek(0)
             instance = lock.read().strip()
             if instance and healthy(instance):
-                os.environ["RECALL_INSTANCE"] = instance
+                os.environ["ETERNITYX_INSTANCE"] = instance
                 studio(launch=True)
                 return
             raise SystemExit("此资料目录正在使用中，请查看首次启动的终端窗口。")
         instance = secrets.token_hex(16)
-        os.environ["RECALL_INSTANCE"] = instance
+        os.environ["ETERNITYX_INSTANCE"] = instance
         lock.truncate(0)
         lock.write(instance)
         lock.flush()

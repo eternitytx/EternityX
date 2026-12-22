@@ -29,7 +29,7 @@ class AgentSnapshots(unittest.TestCase):
         self.store = Store(self.root / "source", Stub())
         self.copy = self.root / "snapshot"
         self.out = self.root / "reopened"
-        self.file = self.copy / "recall.sqlite"
+        self.file = self.copy / "eternityx.sqlite"
         self.config = self.enterContext(patch("agent_config.load", side_effect=AssertionError("live config")))
         self.remote = self.enterContext(patch("httpx.Client", side_effect=AssertionError("network")))
         self.token = self.store.issue("A", "demo", "writer", "write", True, network=True)
@@ -77,7 +77,7 @@ class AgentSnapshots(unittest.TestCase):
         self.populate()
         info = snapshots.backup(self.store, self.copy)
         self.assertEqual(snapshots.inspect(self.file), info)
-        self.assertEqual(set(p.name for p in self.copy.iterdir()), {"recall.sqlite", "manifest.json"})
+        self.assertEqual(set(p.name for p in self.copy.iterdir()), {"eternityx.sqlite", "manifest.json"})
         for table in ("agent_plans", "agent_watch", "agent_origins", "agent_inbox"):
             self.assertEqual(info["counts"][table], 0)
         self.assertEqual(info["counts"]["agent_links"], 1)
@@ -171,7 +171,7 @@ class AgentSnapshots(unittest.TestCase):
         self.file.write_bytes(raw)
         snapshots.restore(self.copy, self.out, Stub())
         self.assertEqual(raw, self.file.read_bytes())
-        self.assertNotIn(b"old-request-marker", (self.out / "recall.sqlite").read_bytes())
+        self.assertNotIn(b"old-request-marker", (self.out / "eternityx.sqlite").read_bytes())
         with Store(self.out, Stub()).db() as db:
             self.assertEqual(tuple(db.execute("SELECT state, requested FROM agent_jobs").fetchone()),
                              ("ready", None))

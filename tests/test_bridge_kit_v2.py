@@ -20,7 +20,7 @@ class PrivateBridgeKit(TestCase):
         source, image = base / "input", base / "image"
         source.mkdir(mode=0o700)
         image.mkdir(mode=0o700)
-        for name, value in (("identity.json", json.dumps(legacy.META)), ("Recall.key", "rka_" + "0" * 44),
+        for name, value in (("identity.json", json.dumps(legacy.META)), ("EternityX.key", "rka_" + "0" * 44),
                             ("activation.code", secrets.token_hex(32)), ("unrelated", "extra")):
             build.atomic(source / name, value)
         build.bundle(source, image, "https://studio.example.invalid")
@@ -31,7 +31,7 @@ class PrivateBridgeKit(TestCase):
         for name in build.FILES:
             self.assertEqual((tools / name).read_bytes(), (legacy.ROOT / name).read_bytes())
         command = ("import sys; sys.path.insert(0,sys.argv[1]); from adapters import codex_hook; "
-                   "from adapters.recall import learning,activity,delivery; "
+                   "from adapters.eternityx import learning,activity,delivery; "
                    "assert delivery.decode_activity is activity.decode_activity")
         subprocess.run([sys.executable, "-IBS", "-c", command, str(tools)], cwd=source,
                        check=True, capture_output=True, timeout=5)
@@ -94,7 +94,7 @@ class PrivateBridgeKit(TestCase):
         old = setup.hook_command(lab.new, "/old/python3")
         hooks.write_text(hooks.read_text().replace(current, old))
         self.assertIn(old, hooks.read_text())
-        activity = lab.new / "adapters/recall/activity.py"
+        activity = lab.new / "adapters/eternityx/activity.py"
         activity.unlink()
         watched = [hooks, lab.codex / "config.toml", lab.codex / "AGENTS.md", lab.new / "access.json"]
         original = [p.read_bytes() for p in watched]

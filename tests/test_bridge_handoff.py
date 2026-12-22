@@ -10,7 +10,7 @@ import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from adapters import HandoffError, Recall
+from adapters import HandoffError, EternityX
 from connect import provision
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,7 +37,7 @@ class Service(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
-        routes = {"/v1/manifest": dict(name="Recall", api_version=1),
+        routes = {"/v1/manifest": dict(name="EternityX", api_version=1),
                   "/v1/capabilities": dict(access="read", private=getattr(self.server, "private", True))}
         if self.path not in routes or self.headers.get("Authorization") != "Bearer " + TOKEN:
             return self.reply(403, {})
@@ -78,13 +78,13 @@ class HandoffTests(unittest.TestCase):
         self.addCleanup(server.server_close)
         self.addCleanup(thread.join)
         self.addCleanup(server.shutdown)
-        self.config = Path(tmp.name) / "recall.json"
+        self.config = Path(tmp.name) / "eternityx.json"
         self.config.write_text(json.dumps(dict(
             url=f"http://127.0.0.1:{server.server_port}", token=TOKEN,
             author_id="member", capture="off",
         )))
         self.config.chmod(0o600)
-        self.api = Recall(self.config)
+        self.api = EternityX(self.config)
 
     def test_python(self):
         self.assertEqual(self.api.handoff("青枫"), EMPTY)
@@ -103,7 +103,7 @@ class HandoffTests(unittest.TestCase):
             dict(limit=True), dict(limit=0), dict(limit=13), dict(budget=511),
             dict(budget=6001), dict(budget=600.0), dict(focus="x"*201),
             dict(focus="密码：synthetic"), dict(focus="user: private"),
-            dict(focus="a\nb"), dict(focus="/Users/name/path"), dict(branch="x.recallkey"),
+            dict(focus="a\nb"), dict(focus="/Users/name/path"), dict(branch="x.eternityxkey"),
         ):
             with self.subTest(fields=fields), self.assertRaises(ValueError):
                 self.api.handoff(**dict(DEFAULT, **fields))
@@ -115,7 +115,7 @@ class HandoffTests(unittest.TestCase):
         profile = provision(self.config.parent / "bridge", self.config, "bridge",
                             capture="drafts", offline_queue=True)
         command = json.loads((profile / "bridge.json").read_text())
-        client = Recall(profile / "recall.json")
+        client = EternityX(profile / "eternityx.json")
         self.assertEqual(client.author, "member")
         before = dict(event="before_turn", query="青枫验收")
         after = dict(event="after_turn", role="user", text="记住：青枫已验收")

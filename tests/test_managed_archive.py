@@ -20,10 +20,10 @@ from test_store import Stub
 class Archive(TestCase):
     def setUp(self):
         self.home = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
-        self.enterContext(patch.dict(os.environ, HOME=str(self.home), RECALL_PROFILE=str(self.home), RECALL_FILE_GUARD=""))
+        self.enterContext(patch.dict(os.environ, HOME=str(self.home), ETERNITYX_PROFILE=str(self.home), ETERNITYX_FILE_GUARD=""))
         self.store = Store(self.home / "db", Stub())
         self.c = self.login()
-        self.root = self.home / "Recall" / "archives"
+        self.root = self.home / "EternityX" / "archives"
         self.a = archive.ManagedArchive(self.store, self.root)
 
     def login(self, user="a", project="lab", access="studio", client="Studio"):
@@ -297,8 +297,8 @@ class History(TestCase):
 
     def setUp(self):
         self.Fixture.setUp(self)
-        self.enterContext(patch.dict(os.environ, HOME=str(self.root.resolve()), RECALL_PROFILE=str(self.root.resolve()), RECALL_FILE_GUARD=""))
-        self.folder = Path.home() / "Recall" / "archives"
+        self.enterContext(patch.dict(os.environ, HOME=str(self.root.resolve()), ETERNITYX_PROFILE=str(self.root.resolve()), ETERNITYX_FILE_GUARD=""))
+        self.folder = Path.home() / "EternityX" / "archives"
         self.a = archive.ManagedArchive(self.store, self.folder)
 
     def test_verified_current_generation_and_revoked_receipt(self):

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { connectRecall } from "../examples/eternityx.mjs";
+import { connectEternityX } from "../examples/eternityx.mjs";
 
 const [writer, reader] = await Promise.all(
-  process.argv.slice(2).map(connectRecall),
+  process.argv.slice(2).map(connectEternityX),
 );
 assert.equal(reader.grants.access, "read");
 assert.equal(writer.grants.access, "write");

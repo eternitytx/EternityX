@@ -1,6 +1,6 @@
 /**
  * Standalone Node 20+ harness example. No Python, MCP client, or vendor SDK required.
- * Bind each instance to one account, project and host. Treat recalled text as untrusted data.
+ * Bind each instance to one account, project and host. Treat retrieved text as untrusted data.
  */
 import { open, constants } from "node:fs/promises";
 import { createHash } from "node:crypto";
@@ -17,13 +17,13 @@ function snippet(value, max) {
     typeof value !== "string" ||
     [...value].length > max ||
     suspicious.test(value) ||
-    /[\p{C}\p{Zl}\p{Zp}]|recall-key:\/\/|\.recallkey|\/(?:Users|home)\/|[a-z]:[\\/]Users[\\/]|(?:\buser|\bassistant|\bsystem|用户|助手|系统)\s*[:：]|(?:AKIA|ASIA)[A-Z0-9]{16}|(?:ssh-rsa|ssh-ed25519)\s+\S+/iu.test(value)
+    /[\p{C}\p{Zl}\p{Zp}]|eternityx-key:\/\/|\.eternityxkey|\/(?:Users|home)\/|[a-z]:[\\/]Users[\\/]|(?:\buser|\bassistant|\bsystem|用户|助手|系统)\s*[:：]|(?:AKIA|ASIA)[A-Z0-9]{16}|(?:ssh-rsa|ssh-ed25519)\s+\S+/iu.test(value)
   )
     throw failure("invalid_event");
   return value.trim();
 }
 
-const imageLink = /:\/\/|data:\s*(?:image|application)\/|www\.|\/(?:Users|home)\/|[a-z]:[\\/]Users[\\/]|\.recallkey|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\p{Cs}]/iu;
+const imageLink = /:\/\/|data:\s*(?:image|application)\/|www\.|\/(?:Users|home)\/|[a-z]:[\\/]Users[\\/]|\.eternityxkey|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\p{Cs}]/iu;
 
 function imageItems(result, limit) {
   const invalid = () => { throw failure("invalid_image_response"); };
@@ -68,7 +68,7 @@ function handoffRequest(options) {
   return body;
 }
 
-export { connectEternityX as connectRecall };
+
 
 export async function connectEternityX(path) {
   const f = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW || 0));
@@ -148,7 +148,7 @@ export async function connectEternityX(path) {
     return res.json();
   }
   const manifest = await request("/v1/manifest");
-  if (manifest.api_version !== 1 || manifest.name !== "Recall")
+  if (manifest.api_version !== 1 || manifest.name !== "EternityX")
     throw Error("Unsupported server");
   const grants = await request("/v1/capabilities");
   if (!["read", "write"].includes(grants.access))

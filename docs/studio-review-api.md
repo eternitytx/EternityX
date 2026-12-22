@@ -1,6 +1,6 @@
 # Studio 私人候选复核与撤销
 
-本地 Studio 使用 `/v1/studio/reviews`，网页 Studio 使用 `/studio/reviews`。下文用前端 `api("studio/reviews")` 的相对路径。需要有效的本人 Studio 私人权限，网页沿用同源、会话 Cookie 和 X-Recall-Session 检查。普通读写客户端不能处理候选。
+本地 Studio 使用 `/v1/studio/reviews`，网页 Studio 使用 `/studio/reviews`。下文用前端 `api("studio/reviews")` 的相对路径。需要有效的本人 Studio 私人权限，网页沿用同源、会话 Cookie 和 X-EternityX-Session 检查。普通读写客户端不能处理候选。
 
 ## 查看
 

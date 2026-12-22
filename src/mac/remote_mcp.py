@@ -27,7 +27,7 @@ def verify(profile):
     rpc("notifications/initialized", {})
     tools = rpc("tools/list", {}, 2)["tools"]
     names = {t["name"] for t in tools}
-    setup.need({"recall_capabilities", "recall_read", "recall_search"} <= names, "缺少基础工具")
+    setup.need({"eternityx_capabilities", "eternityx_read", "eternityx_search"} <= names, "缺少基础工具")
     return names
 
 
@@ -55,8 +55,8 @@ def codex(host, access, url, *, previous=None):
     config = host.home / "config.toml"
     text = host.get(config) or ""
     data = tomllib.loads(text)
-    current = data.get("mcp_servers", {}).get("recall")
-    helper = host.home / "recall-http-headers"
+    current = data.get("mcp_servers", {}).get("eternityx")
+    helper = host.home / "eternityx-http-headers"
     code = headers_script(access, url)
     prior = host.get(helper)
     setup.need(prior is None or prior == code, "已有不同的凭据助手")
@@ -64,13 +64,13 @@ def codex(host, access, url, *, previous=None):
                startup_timeout_sec=25, tool_timeout_sec=90)
     if current and current != new:
         setup.need(previous is not None and current == previous, "保留已有 MCP 连接")
-        pattern = r'(?ms)^[ \t]*\[mcp_servers\.recall\][ \t]*\n.*?(?=^\[|\Z)'
+        pattern = r'(?ms)^[ \t]*\[mcp_servers\.eternityx\][ \t]*\n.*?(?=^\[|\Z)'
         text, count = re.subn(pattern, "", text)
         setup.need(count == 1, "无法单独替换旧的 EternityX 配置")
     if current != new:
-        text += "\n[mcp_servers.recall]\n" + "".join(
+        text += "\n[mcp_servers.eternityx]\n" + "".join(
             f"{key} = {json.dumps(value, ensure_ascii=False)}\n" for key, value in new.items())
-        data.setdefault("mcp_servers", {})["recall"] = new
+        data.setdefault("mcp_servers", {})["eternityx"] = new
         setup.need(tomllib.loads(text) == data, "其他配置发生变化")
     if prior is None:
         host.put(helper, code, secret=True)
@@ -80,19 +80,19 @@ def codex(host, access, url, *, previous=None):
 
 
 def hermes_entry(profile):
-    # Native provider owns recall, automatic learning and offline delivery.
+    # Native provider owns eternityx, automatic learning and offline delivery.
     return dict(url=profile["url"].rstrip("/") + "/mcp",
                 headers={"Authorization": "Bearer " + profile["token"]},
-                tools={"include": ["recall_capabilities", "recall_propose"]})
+                tools={"include": ["eternityx_capabilities", "eternityx_propose"]})
 
 
 def hermes(tx, home, profile, old):
     path = home / "config.yaml"
-    config = dict(memory=dict(provider="recall"), plugins=dict(enabled=["recall"]),
-                  mcp_servers=dict(recall=hermes_entry(profile)))
+    config = dict(memory=dict(provider="eternityx"), plugins=dict(enabled=["eternityx"]),
+                  mcp_servers=dict(eternityx=hermes_entry(profile)))
     # JSON is a YAML subset. Only manage our own dedicated, isolated profile.
     prior = tx.get(path)
-    if prior not in (None, "memory:\n  provider: recall\n"):
-        expected = dict(config, mcp_servers=dict(recall=hermes_entry(old)))
+    if prior not in (None, "memory:\n  provider: eternityx\n"):
+        expected = dict(config, mcp_servers=dict(eternityx=hermes_entry(old)))
         setup.need(json.loads(prior) == expected, "保留自定义的 Hermes 配置")
     tx.put(path, setup.dump(config), secret=True)

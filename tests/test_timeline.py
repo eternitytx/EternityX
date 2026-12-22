@@ -156,6 +156,6 @@ class WebTimelineTests(unittest.TestCase):
         result = web.post("timeline", query)
         self.assertEqual(result.json()["items"][0]["body"], "原文")
         self.assertEqual(result.headers["cache-control"], "no-store")
-        web.headers.pop("X-Recall-Session")
+        web.headers.pop("X-EternityX-Session")
         self.assertEqual(web.post("timeline", query).status_code, 401)
         self.assertNotEqual(web.http.post(URL, json=query, headers={"X-API-Key": web.api}).status_code, 200)

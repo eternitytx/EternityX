@@ -13,7 +13,7 @@ import agent_queue as jobs
 import agent_tools as tools
 import keeper_state as state
 from adapters import ask_api
-from adapters.recall.ask import AskError
+from adapters.eternityx.ask import AskError
 from memory import new_id, stamp
 from studio_agent import Start
 from file_guard import local_scan

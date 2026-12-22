@@ -49,7 +49,7 @@ async function exercise(browser) {
       }
       return r.continue();
     });
-    await tab.addInitScript(key => sessionStorage.setItem("recall-session", key), keys[idx]);
+    await tab.addInitScript(key => sessionStorage.setItem("eternityx-session", key), keys[idx]);
     await tab.goto(base + "#home");
     await tab.locator("#wsDetails > summary").click();
     await tab.locator("#wsAutomation .au-mode").waitFor();
@@ -203,7 +203,7 @@ async function exercise(browser) {
       assert.match(await loc(".au-verification").innerText(), /无需重新提交.*不会因重发再次计费/);
       await shot("a-verification-queue");
       const [missing, outside, other] = await p.evaluate(data => {
-        const { home, queue } = window.recallAutomation;
+        const { home, queue } = window.eternityxAutomation;
         data.managed.recent[0].usage = {};
         const missing = home(data) + queue(data);
         data.managed.recent = [];

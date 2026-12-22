@@ -1,6 +1,6 @@
 # 离线演练恢复项目档案 v1
 
-只接受 [本机导出](dossier-export.md) 的 `recall-dossier/1`。仅复原指定空间内本人当前生效的私有项目记录。整库备份与历史修订另见[快照流程](operations.md)。
+只接受 [本机导出](dossier-export.md) 的 `eternityx-dossier/1`。仅复原指定空间内本人当前生效的私有项目记录。整库备份与历史修订另见[快照流程](operations.md)。
 
 ## 操作
 

@@ -4,7 +4,7 @@
 
 ## 定位学习事件为零的原因
 
-以当前用户身份在本机运行 `python3 -I -B -S src/adapters/recall/activity.py "$PROFILE"`。Hermes 使用安装插件中的 `activity.py`。参数只指向已有的私有配置文件。该命令只读本机计数，不发请求，不读历史消息、候选正文或队列载荷。配置不可用时只返回 unavailable。源码目录还可用 `python3 -B src/connect.py codex-check --config "$PROFILE" --cwd "$WORKSPACE"` 检查三个回调的注册与信任。后一项会查询本机 app-server，不运行对话，不替用户确认信任。
+以当前用户身份在本机运行 `python3 -I -B -S src/adapters/eternityx/activity.py "$PROFILE"`。Hermes 使用安装插件中的 `activity.py`。参数只指向已有的私有配置文件。该命令只读本机计数，不发请求，不读历史消息、候选正文或队列载荷。配置不可用时只返回 unavailable。源码目录还可用 `python3 -B src/connect.py codex-check --config "$PROFILE" --cwd "$WORKSPACE"` 检查三个回调的注册与信任。后一项会查询本机 app-server，不运行对话，不替用户确认信任。
 
 | 观察 | 含义与下一步 |
 |---|---|

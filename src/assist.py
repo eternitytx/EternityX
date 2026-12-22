@@ -29,8 +29,8 @@ class Assistant:
     @classmethod
     def config(cls, env=None):
         env = os.environ if env is None else env
-        url = env.get("RECALL_ASSIST_URL", "").rstrip("/")
-        model = env.get("RECALL_ASSIST_MODEL", "").strip()
+        url = env.get("ETERNITYX_ASSIST_URL", "").rstrip("/")
+        model = env.get("ETERNITYX_ASSIST_MODEL", "").strip()
         if not url or not model:
             return None
         parts = urlsplit(url)
@@ -46,11 +46,11 @@ class Assistant:
             or parts.query
         ):
             raise ValueError("请使用 HTTPS 或本机模型地址，凭证须单独配置。")
-        path = env.get("RECALL_ASSIST_KEY_FILE")
+        path = env.get("ETERNITYX_ASSIST_KEY_FILE")
         if path and (
             not isinstance(path, str)
-            or not re.fullmatch(r"recall-key://[a-f0-9]{32}", path)
-            and not re.fullmatch(r"[0-9a-f]{32}\.recallkey", Path(path).name)
+            or not re.fullmatch(r"eternityx-key://[a-f0-9]{32}", path)
+            and not re.fullmatch(r"[0-9a-f]{32}\.eternityxkey", Path(path).name)
         ):
             raise ValueError("仅支持 EternityX 加密引用")
         return cls(url, model, path if path else None)

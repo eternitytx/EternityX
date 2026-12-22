@@ -37,7 +37,7 @@ STAGES = {
     "accepted": "已验收",
 }
 CERTAINTY = {"reported": "自述", "confirmed": "人工确认"}
-FORMAT = "recall-dossier/1"
+FORMAT = "eternityx-dossier/1"
 
 
 class ReadOnlyStore(Store):
@@ -50,7 +50,7 @@ class ReadOnlyStore(Store):
     def db(self, write=False):
         if write:
             raise PermissionError()
-        uri = (self.root / "recall.sqlite").resolve(strict=True).as_uri() + "?mode=ro"
+        uri = (self.root / "eternityx.sqlite").resolve(strict=True).as_uri() + "?mode=ro"
         with closing(sqlite3.connect(uri, uri=True)) as db:
             db.row_factory = sqlite3.Row
             yield db

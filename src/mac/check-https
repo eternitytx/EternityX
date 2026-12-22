@@ -6,16 +6,16 @@ base=$(/usr/bin/python3 -IBS "${0:A:h:h}/deploy_config.py" origin)
 domain="${base#https://}"
 domain="${domain%%:*}"
 print -r -- "检查 $base  ·  不读取剪贴板，不发送凭证"
-dir=$(mktemp -d "${TMPDIR:-/tmp}/recall-https.XXXXXXXX") || exit 1
+dir=$(mktemp -d "${TMPDIR:-/tmp}/eternityx-https.XXXXXXXX") || exit 1
 trap 'rm -f -- "$dir/result" && rmdir -- "$dir"' EXIT
-recall_https_probe() {
+eternityx_https_probe() {
   local uri="$1" expected="$2" code label="$1"
   local -a options=()
   if [[ "${3:-}" == "bare-host" ]]; then
     options=(--http1.1 --header "Host: $domain")
     label="$uri（Host 省略端口）"
   elif [[ "$uri" == "/studio/status" ]]; then
-    options=(--header "X-Recall-Studio: 1")
+    options=(--header "X-EternityX-Studio: 1")
   fi
   code=$(/usr/bin/curl -q --noproxy '*' --proto '=https' --connect-timeout 5 --max-time 12 \
       "${options[@]}" -sS -o "$dir/result" -w '%{http_code}' "$base$uri") || {
@@ -36,35 +36,35 @@ recall_https_probe() {
   fi
   print -r -- "$label  $code"
 }
-recall_https_probe / 200
+eternityx_https_probe / 200
 grep -q 'EternityX Studio' "$dir/result" || { print "登录页不匹配"; exit 1; }
-recall_https_probe / 200 bare-host
+eternityx_https_probe / 200 bare-host
 grep -q 'EternityX Studio' "$dir/result" || { print "请检查代理传给 EternityX 的域名和端口"; exit 1; }
-recall_https_probe /day.png 200
-recall_https_probe /night.png 200
-recall_https_probe /app.js 200
-recall_https_probe /app.css 200
-recall_https_probe /base.css 200
-recall_https_probe /agent.js 200
-recall_https_probe /agent.css 200
-recall_https_probe /learning.js 200
-recall_https_probe /learning.css 200
-recall_https_probe /desk.js 200
-recall_https_probe /desk.css 200
-recall_https_probe /images.js 200
-recall_https_probe /images.css 200
-recall_https_probe /control.js 200
-recall_https_probe /control.css 200
-recall_https_probe /studio/status 200
+eternityx_https_probe /day.png 200
+eternityx_https_probe /night.png 200
+eternityx_https_probe /app.js 200
+eternityx_https_probe /app.css 200
+eternityx_https_probe /base.css 200
+eternityx_https_probe /agent.js 200
+eternityx_https_probe /agent.css 200
+eternityx_https_probe /learning.js 200
+eternityx_https_probe /learning.css 200
+eternityx_https_probe /desk.js 200
+eternityx_https_probe /desk.css 200
+eternityx_https_probe /images.js 200
+eternityx_https_probe /images.css 200
+eternityx_https_probe /control.js 200
+eternityx_https_probe /control.css 200
+eternityx_https_probe /studio/status 200
 case "$(tr -d '[:space:]' < "$dir/result")" in
   '{"mode":"verify"}') print "等待本人首次设置管理口令。" ;;
   '{"mode":"login"}') print "管理口令已设置，首次设置入口已关闭。" ;;
   *) print "无法确认管理口令的状态。"; exit 1 ;;
 esac
-recall_https_probe /studio/state 401
-recall_https_probe /health 200
-recall_https_probe /v1/capabilities 401
-recall_https_probe /openapi.json 401
-recall_https_probe /mcp 401
-recall_https_probe /v1/studio/state 404
+eternityx_https_probe /studio/state 401
+eternityx_https_probe /health 200
+eternityx_https_probe /v1/capabilities 401
+eternityx_https_probe /openapi.json 401
+eternityx_https_probe /mcp 401
+eternityx_https_probe /v1/studio/state 404
 print "登录页、证书、健康检查和匿名访问限制符合预期。此检查不验证有效密钥或外网可达性。"

@@ -183,7 +183,7 @@ class Review(unittest.TestCase):
         with self.store.db(True) as db:
             note = dict(db.execute("SELECT * FROM notes WHERE id=?", (uid,)).fetchone())
             note.update(status="archived", revision=2)
-            self.store._write_revision(db, dict(self.lab.admin, client="Recall 本地终审", id=""), note, None)
+            self.store._write_revision(db, dict(self.lab.admin, client="EternityX 本地终审", id=""), note, None)
             db.execute("INSERT INTO astra_dispositions VALUES(?,?,?,?,?,?,?,?,?)",
                        (*self.who, "draft", uid, 1, "restricted", "", "", 1))
             review_journal.start(db, self.who, uid, 2, new_id(), waiting=True)

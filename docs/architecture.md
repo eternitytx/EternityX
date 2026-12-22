@@ -1,6 +1,6 @@
-# EternityX 0.99 Beta 架构与文档索引
+# EternityX 1.0 Beta 架构与文档索引
 
-版本 `0.99.0-beta.1`。首次使用请按[快速开始](quickstart.md)建立独立实例。示例中的服务根地址为 `http://127.0.0.1:19745`。文档中的 Flash、Astra 和 SOTA 表示任务使用的模型角色，实际的服务地址、模型和授权范围由实例配置决定。
+版本 `1.0.0-beta.1`。首次使用请按[快速开始](quickstart.md)建立独立实例。示例中的服务根地址为 `http://127.0.0.1:19745`。文档中的 Flash、Astra 和 SOTA 表示任务使用的模型角色，实际的服务地址、模型和授权范围由实例配置决定。
 
 EternityX（恒忆）的记忆引擎 **EternityX Core** 负责校验读写权限、保存记忆版本和检索。用户在 **EternityX Studio** 中查看来源、管理设备并设置授权范围。启用自动整理后，**Astra** 在授权范围内规划任务、查找证据并作出审核决定。
 
@@ -10,7 +10,7 @@ EternityX（恒忆）的记忆引擎 **EternityX Core** 负责校验读写权限
 | --- | --- |
 | [核心服务](../src/) | [启动与 HTTP 路由](../src/eternityx.py)、[存储](../src/memory.py)、[MCP](../src/mcp_http.py) |
 | [Studio](../src/studio/) | [登录与主界面](../src/studio/app.js)、[工作区](../src/studio/workspace.js) |
-| [连接器](../src/adapters/) | [Codex 钩子](../src/adapters/codex_hook.py)、[Hermes 插件](../src/adapters/recall/)、[Node 示例](../examples/eternityx.mjs) |
+| [连接器](../src/adapters/) | [Codex 钩子](../src/adapters/codex_hook.py)、[Hermes 插件](../src/adapters/eternityx/)、[Node 示例](../examples/eternityx.mjs) |
 | [启动与发布](../scripts/) | [macOS 启动](../scripts/mac.sh)、[Docker 启动](../scripts/docker.sh)、[源码打包](../scripts/package_release.py) |
 | [测试](../tests/) | [本地验证流程](../CONTRIBUTING.md) |
 

@@ -6,15 +6,15 @@ from urllib.error import HTTPError, URLError
 
 from .client import _snippet
 
-NAME = "recall_ask"
-CONSULT = "recall_consult"
+NAME = "eternityx_ask"
+CONSULT = "eternityx_consult"
 CONSULT_TIMEOUT = 90
 DEPTHS = ("auto", "fast", "smart", "deep", "explore")
 OMITTED = object()
 CONSULT_DESCRIPTION = (
     "External cloud consultation may disclose the question and permitted excerpts and incur cost. "
     "Only call after the user explicitly approves this particular cloud request. "
-    "Never send personal, secret or local-only data. Otherwise use recall_ask. "
+    "Never send personal, secret or local-only data. Otherwise use eternityx_ask. "
     "Do not retry automatically. Cite sources and respect needs_review."
 )
 

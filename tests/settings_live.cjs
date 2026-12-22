@@ -21,7 +21,7 @@ if (output) fs.mkdirSync(output,{recursive:true});
     errors.push("unexpected request");
     return r.abort();
   });
-  await p.addInitScript(token=>sessionStorage.setItem("recall-session",token),key);
+  await p.addInitScript(token=>sessionStorage.setItem("eternityx-session",token),key);
   const loc = s=>p.locator(s);
   const btn = op=>loc('button[data-setting="'+op+'"]');
   const show = async id=>{

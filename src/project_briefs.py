@@ -156,7 +156,7 @@ def describe(db, who, data, providers):
 
 def _page(db, who, group, offset):
     """Advance over every authorized link without widening a single request."""
-    from adapters.recall.learning import permitted_turn
+    from adapters.eternityx.learning import permitted_turn
     import managed_evidence
 
     parts, refs = [], []

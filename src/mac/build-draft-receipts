@@ -7,6 +7,6 @@ import zipfile
 root = Path(__file__).resolve().parents[1]
 with zipfile.ZipFile(sys.argv[1], "x", compression=zipfile.ZIP_DEFLATED) as bundle:
     bundle.write(root / "mac/draft_receipts.py", "__main__.py")
-    for path in ("deploy_config.py", "adapters/__init__.py", "adapters/recall/__init__.py", "adapters/recall/client.py",
-                 "adapters/recall/evidence.py", "adapters/recall/learning.py", "adapters/recall/draft_context.py"):
+    for path in ("deploy_config.py", "adapters/__init__.py", "adapters/eternityx/__init__.py", "adapters/eternityx/client.py",
+                 "adapters/eternityx/evidence.py", "adapters/eternityx/learning.py", "adapters/eternityx/draft_context.py"):
         bundle.write(root / path, path)

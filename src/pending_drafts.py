@@ -1,11 +1,11 @@
-"""Explicit Codex review reads. No promotion, recall indexes, traces or model calls."""
+"""Explicit Codex review reads. No promotion, eternityx indexes, traces or model calls."""
 
 import hashlib
 import hmac
 import json
 import unicodedata
 
-from adapters.recall import drafts
+from adapters.eternityx import drafts
 from file_guard import known, local_scan
 from ranking import require_reader
 from review import normalized

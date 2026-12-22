@@ -3,11 +3,11 @@ const { chromium } = require("playwright"),
   assert = require("node:assert/strict"),
   cp = require("node:child_process"),
   fs = require("node:fs");
-const tmp = process.env.RECALL_EVIDENCE;
-if (!process.env.RECALL_HOME || !tmp)
-  throw new Error("Set an isolated RECALL_HOME and RECALL_EVIDENCE");
+const tmp = process.env.ETERNITYX_EVIDENCE;
+if (!process.env.ETERNITYX_HOME || !tmp)
+  throw new Error("Set an isolated ETERNITYX_HOME and ETERNITYX_EVIDENCE");
 const project = process.env.TEST_PROJECT || "studio-" + Date.now();
-const host = "http://127.0.0.1:" + process.env.RECALL_PORT;
+const host = "http://127.0.0.1:" + process.env.ETERNITYX_PORT;
 (async () => {
   const b = await chromium.launch({
     executablePath:
@@ -129,12 +129,12 @@ const host = "http://127.0.0.1:" + process.env.RECALL_PORT;
       await p.locator("#addClient [value=write]+span").click();
       await btn("生成专用凭证").click();
       const saving = p.waitForEvent("download");
-      await btn("下载 recall.json").click();
+      await btn("下载 eternityx.json").click();
       const download = await saving;
-      const dir = fs.mkdtempSync(process.env.RECALL_HOME + "/download-");
+      const dir = fs.mkdtempSync(process.env.ETERNITYX_HOME + "/download-");
       let grant;
       try {
-        const file = dir + "/recall.json";
+        const file = dir + "/eternityx.json";
         await download.saveAs(file);
         const config = JSON.parse(fs.readFileSync(file, "utf8"));
         assert.equal(config.capture, "off");
@@ -153,7 +153,7 @@ const host = "http://127.0.0.1:" + process.env.RECALL_PORT;
           "connect.py",
           "doctor",
           "--config",
-          dir + "/isolated/recall.json",
+          dir + "/isolated/eternityx.json",
         ]);
         assert.equal(
           fs.readFileSync(dir + "/isolated/mcp.json", "utf8").includes(grant),
@@ -225,8 +225,8 @@ const host = "http://127.0.0.1:" + process.env.RECALL_PORT;
       await p.locator("#found .item").first().click();
       await p.locator("aside h2").getByText("海星验收").waitFor();
       await btn("查看召回依据").click();
-      await p.locator("#recallTrace summary").click();
-      const trace = await p.locator("#recallTrace").innerText();
+      await p.locator("#eternityxTrace summary").click();
+      const trace = await p.locator("#eternityxTrace").innerText();
       for (const label of ["服务端返回", "模型是否采用均未知", "合并去重", "排序后保留", "向量评分"])
         assert(trace.includes(label));
       assert(!/NaN|undefined|当时使用的记忆/.test(trace));

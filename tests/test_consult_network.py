@@ -16,8 +16,8 @@ from urllib.error import URLError
 import httpx
 import uvicorn
 
-from adapters import Recall
-from adapters.recall import ask
+from adapters import EternityX
+from adapters.eternityx import ask
 from assist import Assistant
 from http_api import Network, NetworkAPI
 from memory import Store
@@ -51,7 +51,7 @@ class NetworkConsult(unittest.TestCase):
             scope = request.scope
             if scope["path"] in ("/mcp", "/v1/consult"):
                 self.origins.append((scope["path"], scope["server"], scope["client"],
-                                     scope.get("recall_network"), scope["recall_actor"]["id"]))
+                                     scope.get("eternityx_network"), scope["eternityx_actor"]["id"]))
             return await call_next(request)
 
         server = uvicorn.Server(uvicorn.Config(NetworkAPI(app, self.store, local, net),
@@ -76,7 +76,7 @@ class NetworkConsult(unittest.TestCase):
         args = dict(query="样本复核", depth="smart")
         if consent is not None:
             args["consent"] = consent
-        return self.remote.post("/mcp", headers={"X-Recall-Consult": "1"} if opt else {},
+        return self.remote.post("/mcp", headers={"X-EternityX-Consult": "1"} if opt else {},
             json=dict(jsonrpc="2.0", id=1, method="tools/call",
                       params=dict(name=ask.CONSULT, arguments=args)))
 
@@ -121,7 +121,7 @@ class NetworkConsult(unittest.TestCase):
                 path.write_text(json.dumps(dict(url=str(self.remote.base_url), token=self.token,
                                                 allow_consult=True)))
                 path.chmod(0o600)
-                future = pool.submit(Recall(path).consult, "样本复核", depth="smart", consent=True)
+                future = pool.submit(EternityX(path).consult, "样本复核", depth="smart", consent=True)
             else:
                 future = pool.submit(self.rpc)
             try:
@@ -168,7 +168,7 @@ class NetworkConsult(unittest.TestCase):
     def test_cloud_revocation_in_flight(self):
         self.revoke_in_flight(False)
 
-    @unittest.skipUnless(os.getenv("RECALL_TEST_PROJECT_HOSTS") == "1", "installed hosts")
+    @unittest.skipUnless(os.getenv("ETERNITYX_TEST_PROJECT_HOSTS") == "1", "installed hosts")
     def test_installed_network(self):
         self.desk("client.grant", id=self.uid, enabled=True)
         self.config = self.home / "fixture.json"
@@ -194,7 +194,7 @@ class ClientErrors(unittest.TestCase):
         for status, code in ((409, "consult_stale"), (429, "rate_limited"), (504, "consult_timeout")):
             self.assertEqual(str(ask.consult_error(status)), code)
         for exc in (TimeoutError("hidden"), URLError(TimeoutError("hidden"))):
-            with patch("adapters.recall.client.Recall") as client:
+            with patch("adapters.eternityx.client.EternityX") as client:
                 client.allow_consult = True
                 client.capabilities.return_value = dict(private=True, access="read")
                 client.request.side_effect = exc

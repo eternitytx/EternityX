@@ -87,7 +87,7 @@ def _explained(db, who, uid, reason):
         return reason
     import file_guard
     import review_evidence
-    from adapters.recall.drafts import safe
+    from adapters.eternityx.drafts import safe
     note = db.execute("""SELECT title,body,client FROM notes WHERE project=? AND owner=? AND id=?
             AND scope='private' AND NOT EXISTS(SELECT 1 FROM agent_private WHERE note=notes.id)""",
             (*who, uid)).fetchone()
@@ -121,7 +121,7 @@ def _details(db, who, uid, row):
     import file_guard
     import review_clauses
     import review_evidence
-    from adapters.recall.drafts import safe
+    from adapters.eternityx.drafts import safe
     supported, gaps = json.loads(row["reason"][3:])
     saved = db.execute("""SELECT r.record FROM notes n JOIN revisions r ON n.id=r.note AND r.revision=1
         WHERE n.project=? AND n.owner=? AND n.id=? AND n.scope='private'

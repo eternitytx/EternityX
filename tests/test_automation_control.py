@@ -20,8 +20,8 @@ import learn_store
 import learn_worker
 import managed_learning
 import memory_events
-from adapters import Recall
-from adapters.recall import activity
+from adapters import EternityX
+from adapters.eternityx import activity
 from memory import Store
 from eternityx import app_for
 
@@ -147,7 +147,7 @@ class SpaceControl(TestCase):
             )
         )
         path.chmod(0o600)
-        client = Recall(path)
+        client = EternityX(path)
         activity.record(client, "started", "skipped")
         header = activity.header(client)
         self.assertTrue(header)
@@ -158,7 +158,7 @@ class SpaceControl(TestCase):
             r = http.post(
                 "/v1/context",
                 json=dict(query="周报语言", limit=4),
-                headers={"X-Recall-Activity": value, "Authorization": "Bearer " + self.writer_key},
+                headers={"X-EternityX-Activity": value, "Authorization": "Bearer " + self.writer_key},
             )
             self.assertEqual(r.status_code, 200)
 

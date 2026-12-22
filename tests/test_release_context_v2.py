@@ -3,7 +3,7 @@
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from adapters.recall.client import Recall
+from adapters.eternityx.client import EternityX
 from test_retrieval_v2 import RetrievalFixture
 import automatic
 
@@ -29,7 +29,7 @@ class ReleaseContext(RetrievalFixture):
         client = SimpleNamespace(learning=False, request=request)
         for query in ("上线了吗", "那现在已经上线了吗？", "is it live?", "部署了吗"):
             with self.subTest(query=query):
-                text, count = Recall.automatic_context(client, query)
+                text, count = EternityX.automatic_context(client, query)
                 self.assertEqual(count, 2)
                 self.assertTrue(text.startswith(automatic.NOTICE + "尚无上线证据。\n"))
                 self.assertIn("测试通过", text)

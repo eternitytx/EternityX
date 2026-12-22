@@ -13,7 +13,7 @@ from contextvars import ContextVar
 
 
 def fingerprint(pepper, value):
-    return hashlib.blake2b(value, key=pepper, digest_size=32, person=b"Recall-guard-v1").hexdigest()
+    return hashlib.blake2b(value, key=pepper, digest_size=32, person=b"ETX-guard-v1").hexdigest()
 
 
 def protected_file(p):
@@ -32,7 +32,7 @@ def protected_file(p):
 
 
 def configured():
-    path = os.environ.get("RECALL_FILE_GUARD")
+    path = os.environ.get("ETERNITYX_FILE_GUARD")
     if not path:
         return None
     try:
@@ -45,7 +45,7 @@ def configured():
             raise ValueError()
         values = {}
         # Every current reference needs its matching rejection tag. Never open the encrypted file.
-        for ref in (root.parent.parent / "Recall" / "vault").glob("*.recallkey"):
+        for ref in (root.parent.parent / "EternityX" / "vault").glob("*.eternityxkey"):
             uid = ref.stem
             if not re.fullmatch("[0-9a-f]{32}", uid):
                 raise ValueError()
@@ -62,7 +62,7 @@ def configured():
         raise PermissionError("无法检查受保护的凭据，已停止处理输入") from None
 
 
-_scan = ContextVar("local_recall_guard", default=None)
+_scan = ContextVar("local_eternityx_guard", default=None)
 _clean = OrderedDict()
 _lock = threading.Lock()
 
@@ -94,7 +94,7 @@ def local_context_tag(text):
     if not local or local[1] is None:
         return None
     # Keep these entries in a separate hash domain from the raw credential scan.
-    return hashlib.blake2b(text.encode(), key=local[1], digest_size=32, person=b"Recall-auto-v1").digest()
+    return hashlib.blake2b(text.encode(), key=local[1], digest_size=32, person=b"ETX-auto-v1").digest()
 
 
 def known(text):

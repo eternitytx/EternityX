@@ -6,7 +6,7 @@ from urllib.error import HTTPError
 
 from .client import PROJECT_STAGES, _snippet, blocked, fingerprint
 
-NAME = "recall_propose_project"
+NAME = "eternityx_propose_project"
 DESCRIPTION = (
     "Only after the user explicitly approves this submission, set consent=true and submit "
     "one private reported project draft for review. Use a stable event_id, exact Git branch "

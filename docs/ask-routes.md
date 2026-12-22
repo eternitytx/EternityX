@@ -53,10 +53,10 @@
 
 ## 合成测试
 
-在已激活 Python 环境的源码根目录运行，`RECALL_MODEL` 指向本地 BGE 模型文件。第一组比较各档的引用，第二组加入干扰，第三组检查长文混排。命中包含待核对来源，评估时应单独检查误召回和实际展示的原文。
+在已激活 Python 环境的源码根目录运行，`ETERNITYX_MODEL` 指向本地 BGE 模型文件。第一组比较各档的引用，第二组加入干扰，第三组检查长文混排。命中包含待核对来源，评估时应单独检查误召回和实际展示的原文。
 
 ```sh
-PYTHONPATH=src:tests python -B tests/benchmark_ask_routes.py --model "$RECALL_MODEL"
-PYTHONPATH=src:tests python -B tests/benchmark_ask_routes.py --model "$RECALL_MODEL" --challenge
-PYTHONPATH=src:tests python -B tests/benchmark_ask_mix.py --model "$RECALL_MODEL" --modules agent_ask
+PYTHONPATH=src:tests python -B tests/benchmark_ask_routes.py --model "$ETERNITYX_MODEL"
+PYTHONPATH=src:tests python -B tests/benchmark_ask_routes.py --model "$ETERNITYX_MODEL" --challenge
+PYTHONPATH=src:tests python -B tests/benchmark_ask_mix.py --model "$ETERNITYX_MODEL" --modules agent_ask
 ```

@@ -21,10 +21,10 @@
 
 ## 管理客户端增量计划
 
-使用服务运行账户，确认 `RECALL_PROFILE` 指向该实例。在 Studio 确认客户端编号，给每个宿主单独签发具备私人读写权限的网络凭证，关闭自动共享。以下变量填客户端的 32 位编号。不要把 API 密钥放入命令行。在激活 Python 环境的源码根目录执行。
+使用服务运行账户，确认 `ETERNITYX_PROFILE` 指向该实例。在 Studio 确认客户端编号，给每个宿主单独签发具备私人读写权限的网络凭证，关闭自动共享。以下变量填客户端的 32 位编号。不要把 API 密钥放入命令行。在激活 Python 环境的源码根目录执行。
 
 ```sh
-: "${RECALL_PROFILE:?请先指定当前实例目录}"
+: "${ETERNITYX_PROFILE:?请先指定当前实例目录}"
 python -EsB src/agent_setup.py status "$CODEX_ID" "$HERMES_ID"
 python -EsB src/agent_setup.py preview "$CODEX_ID" "$HERMES_ID" --consult
 python -EsB src/agent_setup.py apply "$CODEX_ID" "$HERMES_ID" --consult --confirm "$FINGERPRINT"

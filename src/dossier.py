@@ -41,7 +41,7 @@ def validate(value, actor, scope, sensitive):
     except ValidationError:
         raise ValueError("项目记录字段无效") from None
     for key, text in record.items():
-        if re.search(r"[\x00-\x1f\x7f]|recall-key://|\.recallkey|/Users/|/home/", text, re.I):
+        if re.search(r"[\x00-\x1f\x7f]|eternityx-key://|\.eternityxkey|/Users/|/home/", text, re.I):
             raise ValueError("项目记录不接受控制字符、凭据引用或个人路径")
         record[key] = text.strip()
     if not record["topic"] or sensitive(" ".join(record.values())):
@@ -202,7 +202,7 @@ def _history_note(raw, revision, current, sensitive):
         json.loads(related)  # Validate before Store.public decodes the stored list.
     except (KeyError, TypeError, ValueError):
         return None
-    if sensitive(content) or re.search(r"recall-key://|\.recallkey", content, re.I):
+    if sensitive(content) or re.search(r"eternityx-key://|\.eternityxkey", content, re.I):
         return None
     origin = current["origin"] or ""
     if origin != note.get("origin") or not re.fullmatch(r"(?:ov-)?[0-9a-f]{16}", origin):

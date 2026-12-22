@@ -9,7 +9,7 @@ from .client import _snippet, blocked
 
 FIELDS = {"id", "title", "caption", "ocr", "labels", "width", "height", "matched", "score", "target"}
 LINK = re.compile(r"(?i)://|data:\s*(?:image|application)/|www\.|/Users/|/home/|"
-                  r"[a-z]:[\\/]Users[\\/]|\.recallkey|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]")
+                  r"[a-z]:[\\/]Users[\\/]|\.eternityxkey|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]")
 
 
 class ImageSearchError(RuntimeError):

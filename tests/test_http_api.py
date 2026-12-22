@@ -143,8 +143,8 @@ class TestNetwork(unittest.TestCase):
         )
         hdr = {
             **self.api,
-            "Host": "recall.example",
-            "Origin": "https://recall.example",
+            "Host": "eternityx.example",
+            "Origin": "https://eternityx.example",
             "X-Forwarded-Proto": "https",
             "X-Forwarded-For": "203.0.113.45",
         }
@@ -166,7 +166,7 @@ class TestNetwork(unittest.TestCase):
         for disallowed in ("studio", "/login", "Ticket", "Refine", "Grant"):
             self.assertNotIn(disallowed, schema.text)
         self.assertEqual(
-            set(schema.json()["components"]["securitySchemes"]), {"RecallBearer", "ApiKey"}
+            set(schema.json()["components"]["securitySchemes"]), {"EternityXBearer", "ApiKey"}
         )
         manifest = c.get("/v1/manifest", headers=self.api).json()
         for op in manifest["operations"].values():
@@ -265,12 +265,12 @@ class TestNetwork(unittest.TestCase):
         self.assertNotIn(second, json.dumps(state))
         self.assertNotIn(first, json.dumps(state))
 
-    @patch.dict("os.environ", RECALL_SSH_HOST="lab-host")
+    @patch.dict("os.environ", ETERNITYX_SSH_HOST="lab-host")
     def test_native_delivery_only_for_bound_http_key_and_no_auto_reissue(self):
         val = operator_key(self.vault, True)
         self.assertEqual(operator_key(self.vault), val)
         self.assertNotIn(val, (self.config / "http-client.json").read_bytes())
-        self.assertNotIn(val, (self.vault.root / "data/recall.sqlite").read_bytes())
+        self.assertNotIn(val, (self.vault.root / "data/eternityx.sqlite").read_bytes())
         actor = self.s.auth(val.decode(), network=True)
         self.assertFalse(actor["auto"])
         self.assertEqual(actor["access"], "write")
@@ -315,17 +315,17 @@ class TestNetwork(unittest.TestCase):
         self.assertRaises(PermissionError, Network.load, f)
 
     def test_sdk_private_http_opt_in(self):
-        from adapters import Recall
+        from adapters import EternityX
         from connect import provision
 
-        path = self.config / "recall.json"
+        path = self.config / "eternityx.json"
 
         def config(url, key=None, **extra):
             path.write_text(json.dumps(dict(url=url, token=key or self.private, **extra)))
             path.chmod(0o600)
             return path
 
-        self.assertRaises(ValueError, Recall, config(self.net.url))
+        self.assertRaises(ValueError, EternityX, config(self.net.url))
         for base in (
             "http://192.169.0.1",
             "http://192.168.9.9.example",
@@ -334,14 +334,14 @@ class TestNetwork(unittest.TestCase):
             "http://10.0.0.1?x=1",
             "http://10.0.0.1@host.example",
         ):
-            self.assertRaises(ValueError, Recall, config(base, allow_private_http=True))
-        self.assertRaises(ValueError, Recall, config(self.net.url, self.local, allow_private_http=True))
-        self.assertFalse(Recall(config("https://api.example.test")).private_http)
-        self.assertTrue(Recall(config(self.net.url, allow_private_http=True)).private_http)
+            self.assertRaises(ValueError, EternityX, config(base, allow_private_http=True))
+        self.assertRaises(ValueError, EternityX, config(self.net.url, self.local, allow_private_http=True))
+        self.assertFalse(EternityX(config("https://api.example.test")).private_http)
+        self.assertTrue(EternityX(config(self.net.url, allow_private_http=True)).private_http)
         out = provision(self.home / "external", path, "mcp")
-        self.assertTrue(Recall(out / "recall.json").private_http)
+        self.assertTrue(EternityX(out / "eternityx.json").private_http)
 
-    @patch.dict("os.environ", RECALL_SSH_HOST="lab-host")
+    @patch.dict("os.environ", ETERNITYX_SSH_HOST="lab-host")
     def test_native_cancellation_and_failure_never_touch_clipboard(self):
         from subprocess import CompletedProcess
 

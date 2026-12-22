@@ -68,14 +68,14 @@ CASES = (
         "不要让助手学习这些内容", "关闭自动记忆", "不要读取以往内容",
     )),
     ("16-en-veto", "veto", "", (
-        "Please don't use any old chats", "Do not put this in memory", "No recall on this turn",
+        "Please don't use any old chats", "Do not put this in memory", "No eternityx on this turn",
         "Please stop remembering these details", "Do not write these details to your long term memory",
         "Don't access earlier messages", "No logging please", "Do not save a copy",
         "Please keep it private", "This is off the record",
     )),
     ("17-mixed-veto", "veto", "", (
-        "这句话不要 save 到长期库", "请 skip 自动记忆", "No 自动检索", "不用 Recall 里的内容",
-        "请关闭 memory 功能", "不要 export 到 memory", "不要帮我记录到 recall",
+        "这句话不要 save 到长期库", "请 skip 自动记忆", "No 自动检索", "不用 EternityX 里的内容",
+        "请关闭 memory 功能", "不要 export 到 memory", "不要帮我记录到 eternityx",
         "Don't 提取记忆", "disable 这轮学习", "本轮 no context",
     )),
     ("18-sensitive", "veto", "", (

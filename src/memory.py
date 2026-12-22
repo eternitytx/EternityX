@@ -15,7 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
-from adapters.recall.client import blocked, safe_turn
+from adapters.eternityx.client import blocked, safe_turn
 from file_guard import local_scan
 from file_guard import known
 from ranking import VectorIndex, feature_cache, fragments, rank, require_reader, terms
@@ -145,7 +145,7 @@ class Store:
 
     @contextmanager
     def db(self, write=False):
-        db = sqlite3.connect(self.root / "recall.sqlite", timeout=8)
+        db = sqlite3.connect(self.root / "eternityx.sqlite", timeout=8)
         db.row_factory = sqlite3.Row
         try:
             db.execute("ATTACH DATABASE ? AS indexdb", (str(self.root / "vectors.sqlite"),))
@@ -307,13 +307,13 @@ class Store:
             "manifest": "/v1/manifest",
             "events_version": 1,
             "tools": [
-                "recall_capabilities",
-                "recall_read",
-                "recall_search",
-                "recall_handoff",
-                "recall_ask",
+                "eternityx_capabilities",
+                "eternityx_read",
+                "eternityx_search",
+                "eternityx_handoff",
+                "eternityx_ask",
             ]
-            + (["recall_propose", "recall_propose_project"] if c["access"] == "write" else []),
+            + (["eternityx_propose", "eternityx_propose_project"] if c["access"] == "write" else []),
         }
 
     def read(self, c, uid):
@@ -565,7 +565,7 @@ class Store:
             if not studio and not meta and status == "active" and pending_reason(title, body, kind):
                 status = "draft"
             if scope == "shared" and re.search(
-                r"(?i)recall-key://|\.recallkey", " ".join([title, body])
+                r"(?i)eternityx-key://|\.eternityxkey", " ".join([title, body])
             ):
                 raise PermissionError("密钥文件引用仅限私有记忆")
             if not studio and scope == "shared" and p.get("scope") != "auto":

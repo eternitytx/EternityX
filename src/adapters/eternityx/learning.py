@@ -23,7 +23,7 @@ _PRIVATE = re.compile(
     r"(?:^|[\s:：])/(?:[\w.-]+/)?[\w.-]+|"
     r"(?<![a-z])(?:api[ _-]?key|password|passwd|token|secret|bearer|cookies?|authorization|"
     r"private[ _-]?key|credential|confidential|local[ -]only)(?![a-z])|"
-    r"\.recallkey|(?:sk-|rka_|gh[pousr]_)[a-z0-9_-]{5,}|[a-z0-9_+/=-]{28,}"
+    r"\.eternityxkey|(?:sk-|rka_|gh[pousr]_)[a-z0-9_-]{5,}|[a-z0-9_+/=-]{28,}"
 )
 _REFUSAL = re.compile(
     r"(?i)(?:不(?:要|用|许|必|准|希望|允许|可以|需要|得|可)?|请勿|别|禁止|无需|停止|关闭|跳过|取消)"
@@ -49,11 +49,11 @@ _REFUSAL = re.compile(
 # script explicitly for requests such as "don't 写入" and "不要 save这轮".
 _MIXED_REFUSAL = re.compile(
     r"(?i)(?:不要|不许|禁止|无需|别|请勿|拒绝|不必|不再|禁用|关闭|停止|不想|不用|不)"
-    r"[^。!?,;]{0,16}?(?:save|saving|store|record|persist|remember|recall|memory|retrieve|sync|log|learning)(?![a-z])|"
+    r"[^。!?,;]{0,16}?(?:save|saving|store|record|persist|remember|recall|eternityx|memory|retrieve|sync|log|learning)(?![a-z])|"
     r"(?<![a-z])(?:do\s+not|don['’]?t|no|never|disable|without|skip|avoid|stop)(?![a-z])"
     r"[^。!?,;]{0,16}?(?:记忆|记住|记录|记下|提炼|检索|保存|入库|召回|同步|写入|存档|上传|学习|留存|"
     r"旧(?:聊|会话|对话|消息)|历史|过往|以前的?对话)|"
-    r"(?<![a-z])(?:recall|memory|learning)[ _-]*(?:off|disabled|关闭|关掉|停用|禁用)(?![a-z])"
+    r"(?<![a-z])(?:recall|eternityx|memory|learning)[ _-]*(?:off|disabled|关闭|关掉|停用|禁用)(?![a-z])"
 )
 # Process privacy, retention and history restrictions before splitting into
 # sentences. Keep the scope of an opt-out even if a later sentence is a fact.
@@ -75,14 +75,14 @@ _LOCAL_BOUNDARY = re.compile(
     r"(?:local|offline|on[ _-]?device|on[ _-]?premises?)[ _-]*only|"
     r"(?:stay|keep|remain)(?: [a-z]+){0,5} (?:between us|to yourself|local|on this device)|"
     r"between (?:you and me|us)|for your eyes only|for this (?:session|conversation|chat) only|"
-    r"(?:memory|recall|history|sync|cloud|upload|learning|logging|rag|ltm)[ _-]*(?:off|disabled))"
+    r"(?:memory|recall|eternityx|history|sync|cloud|upload|learning|logging|rag|ltm)[ _-]*(?:off|disabled))"
     r"(?![a-z])|(?:^|[\s【\[])(?:local|offline)(?:$|[】\]])"
 )
 _NO_TRANSFER = re.compile(
     r"(?i)(?:(?<![a-z])(?:no|never|do[ _-]*not|don['’]?t|without|avoid|disable|stop|skip|deny|forbid)"
     r"(?:[ _-]+[a-z]+){0,6}?[ _-]*|(?:不(?:要|许|用|必|得|准|允许)?|别|勿|禁止|关闭|拒绝)[^。!?,;]{0,12})"
     r"(?:uploads?|uploading|cloud|sync(?:ing)?|send(?:ing)?|shar(?:e|ing)|transfer|export|external|"
-    r"history|chats?|context|look[ _-]?up|recall|retriev(?:al|e|ing)|rag|ltm|memory|memori[sz]e|"
+    r"history|chats?|context|look[ _-]?up|recall|eternityx|retriev(?:al|e|ing)|rag|ltm|memory|memori[sz]e|"
     r"memory[ _-]?write|db|remember|persist|sav(?:e|ing)|stor(?:e|age|ing)|logs?|logging|record(?:ing)?)"
     r"(?![a-z])"
 )
@@ -205,7 +205,7 @@ _ACKNOWLEDGED = re.compile(
     r"(?:i )?(?:received|read|got|understood) (?:this|that|it|your (?:message|reply|answer))"
 )
 # A search term may name a slot without asserting a value. It remains a
-# valid recall query, but cannot itself become a fact or authorize Stop.
+# valid retrieval query, but cannot itself become a fact or authorize Stop.
 _TOPIC_ONLY = re.compile(
     r"(?i)(?:我的?|用户的?)?(?:默认|首选|惯用|常用|偏好|使用|喜欢|沟通|回答|回复|工作|个人|长期|日常){1,3}"
     r"(?:的)?(?:语言|习惯|风格|偏好|要求|格式|主题|设备|颜色|顺序|长度|方式|设置|工具|地点|选项)?|"

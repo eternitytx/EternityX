@@ -14,7 +14,7 @@ import httpx
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from adapters import Recall
+from adapters import EternityX
 sys.path.insert(0, str(ROOT))
 from scripts.prepare_model import verify
 
@@ -23,7 +23,7 @@ from scripts.prepare_model import verify
 def running(env, client):
     instance = secrets.token_hex(16)
     server = subprocess.Popen([sys.executable, "-B", "src/eternityx.py", "serve"],
-                              cwd=ROOT, env=dict(env, RECALL_INSTANCE=instance))
+                              cwd=ROOT, env=dict(env, ETERNITYX_INSTANCE=instance))
     try:
         for _ in range(300):
             if server.poll() is not None:
@@ -55,9 +55,9 @@ def smoke(home, model):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
-    env = dict(PATH=os.defpath, HOME=str(home), RECALL_PROFILE=str(home / "Test profile"),
-               RECALL_PORT=str(port), RECALL_MODEL=str(model), RECALL_OWNER="test-owner",
-               RECALL_PROJECT="Sample", PYTHONDONTWRITEBYTECODE="1")
+    env = dict(PATH=os.defpath, HOME=str(home), ETERNITYX_PROFILE=str(home / "Test profile"),
+               ETERNITYX_PORT=str(port), ETERNITYX_MODEL=str(model), ETERNITYX_OWNER="test-owner",
+               ETERNITYX_PROJECT="Sample", PYTHONDONTWRITEBYTECODE="1")
 
     def cli(*args):
         return subprocess.check_output([sys.executable, "-B", "src/eternityx.py", *args],
@@ -77,15 +77,15 @@ def smoke(home, model):
             assert second["revision"] == first["revision"] + 1
             for user in ("test-owner", "other"):
                 cli("issue", "--private", "--user", user, "--out", str(home / user))
-        env.update(RECALL_OWNER="other", RECALL_PROJECT="Other")
+        env.update(ETERNITYX_OWNER="other", ETERNITYX_PROJECT="Other")
         with running(env, client):
-            cfg = json.loads((home / "Test profile/Recall/config/studio.json").read_text())
+            cfg = json.loads((home / "Test profile/EternityX/config/studio.json").read_text())
             assert cfg == {"user": "test-owner", "project": "Sample"}
-            reader = Recall(home / "test-owner")
+            reader = EternityX(home / "test-owner")
             hits = reader.search("松林项目什么时候验收")
             assert hits and hits[0]["id"] == first["id"]
             assert reader.read(first["id"])["body"] == note["body"]
-            assert Recall(home / "other").search("松林项目") == []
+            assert EternityX(home / "other").search("松林项目") == []
         print("OK", health["version"], health["dimensions"], "dimensions, revision", second["revision"])
 
 

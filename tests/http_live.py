@@ -39,15 +39,15 @@ async def mcp(url, key, header):
                 await client.initialize()
                 names = {tool.name for tool in (await client.list_tools()).tools}
                 assert names == {
-                    "recall_search",
-                    "recall_handoff",
-                    "recall_ask",
-                    "recall_capabilities",
-                    "recall_read",
-                    "recall_propose",
-                    "recall_propose_project",
+                    "eternityx_search",
+                    "eternityx_handoff",
+                    "eternityx_ask",
+                    "eternityx_capabilities",
+                    "eternityx_read",
+                    "eternityx_propose",
+                    "eternityx_propose_project",
                 }
-                response = await client.call_tool("recall_search", arguments=dict(query="测试项目"))
+                response = await client.call_tool("eternityx_search", arguments=dict(query="测试项目"))
                 assert (
                     not response.isError
                     and json.loads(response.content[0].text)["items"][0]["body"] == "隔离测试示例"
@@ -120,10 +120,10 @@ def run(home, evidence):
                 evidence.mkdir(mode=0o700, parents=True, exist_ok=False)
                 env = {
                     **os.environ,
-                    "RECALL_DEMO_ORIGIN": origin,
-                    "RECALL_DEMO_URL": url,
-                    "RECALL_DEMO_HOME": str(home),
-                    "RECALL_EVIDENCE": str(evidence),
+                    "ETERNITYX_DEMO_ORIGIN": origin,
+                    "ETERNITYX_DEMO_URL": url,
+                    "ETERNITYX_DEMO_HOME": str(home),
+                    "ETERNITYX_EVIDENCE": str(evidence),
                 }
                 subprocess.run(["node", "tests/http_ui.cjs"], cwd=ROOT, env=env, timeout=90, check=True)
     finally:
@@ -145,5 +145,5 @@ if __name__ == "__main__":
     if args.fixture:
         serve_lab(Path(args.fixture[0]), int(args.fixture[1]), int(args.fixture[2]))
     else:
-        with tempfile.TemporaryDirectory(dir=args.scratch, prefix="recall-network-") as td:
+        with tempfile.TemporaryDirectory(dir=args.scratch, prefix="eternityx-network-") as td:
             run(Path(td).resolve(), args.ui.resolve() if args.ui else None)

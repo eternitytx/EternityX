@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { connectRecall } from "../examples/eternityx.mjs";
+import { connectEternityX } from "../examples/eternityx.mjs";
 
-const api = await connectRecall(process.argv[2]);
+const api = await connectEternityX(process.argv[2]);
 const topic = "青枫";
 for (const fields of [
   { topic: "" }, { topic: "枫".repeat(81) }, { branch: "树".repeat(121) },

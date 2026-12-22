@@ -1,0 +1,10 @@
+#!/bin/zsh
+set -eu
+umask 077
+unset PYTHONHOME PYTHONPATH ETERNITYX_ASSIST_URL ETERNITYX_ASSIST_MODEL ETERNITYX_ASSIST_KEY_FILE
+default="$HOME/Library/Application Support/EternityX"
+export ETERNITYX_PROFILE="${ETERNITYX_PROFILE-$default}"
+[[ "$ETERNITYX_PROFILE" = /* && "$ETERNITYX_PROFILE" != "/" ]] || exit 2
+root="$ETERNITYX_PROFILE/EternityX"
+export ETERNITYX_FILE_GUARD="$ETERNITYX_PROFILE/.eternityx-keys/reject"
+exec "$root/runtime/bin/python" -EsB "$root/current/vault.py" "$@"

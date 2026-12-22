@@ -1,5 +1,5 @@
 const navigate = require("./navigation.cjs");
-// Synthetic, intercepted pages only. No running Recall, stored credentials or model needed.
+// Synthetic, intercepted pages only. No running EternityX, stored credentials or model needed.
 const { chromium } = require("playwright"),
   assert = require("node:assert/strict"),
   fs = require("node:fs"),
@@ -107,7 +107,7 @@ async function test(browser, theme, mode, width) {
     status: "ready",
     labels: ["蓝色", "山"],
   });
-  await page.addInitScript(() => sessionStorage.setItem("recall-session", "synthetic"));
+  await page.addInitScript(() => sessionStorage.setItem("eternityx-session", "synthetic"));
   await page.route("**/*", async (route) => {
     const req = route.request(),
       uri = new URL(req.url()).pathname;
@@ -479,7 +479,7 @@ async function test(browser, theme, mode, width) {
     await cmd("refresh").click();
     await loc("#images").waitFor({ state: "detached" });
     assert.equal(await loc("#app img, #modal img").count(), 0);
-    if (!web) assert.equal(await page.evaluate(() => sessionStorage.getItem("recall-session")), null);
+    if (!web) assert.equal(await page.evaluate(() => sessionStorage.getItem("eternityx-session")), null);
     assert.deepEqual(errors, []);
     console.log(tag, "passed");
   } catch (e) {

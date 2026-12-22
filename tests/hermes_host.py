@@ -13,27 +13,27 @@ from plugins.memory import load_memory_provider
 home = pathlib.Path(sys.argv[1]).resolve()
 print("isolated home", pathlib.Path(get_hermes_home()).resolve() == home)
 assert pathlib.Path(get_hermes_home()).resolve() == home
-p = load_memory_provider("recall", register_skills=False)
+p = load_memory_provider("eternityx", register_skills=False)
 assert p is not None and p.is_available(), "plugin unavailable"
 mgr = MemoryManager()
 mgr.add_provider(p)
 mgr.initialize_all("test-session", hermes_home=str(home), platform="cli", agent_context="primary")
 mgr.on_turn_start(1, "青枫排期")
-handoff_enabled = os.environ.get("RECALL_TEST_HANDOFF") == "1"
+handoff_enabled = os.environ.get("ETERNITYX_TEST_HANDOFF") == "1"
 if handoff_enabled:
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
     from host_handoff import QUERY, verify
 
-    assert "recall_handoff" in {s["function"]["name"] for s in p.get_tool_schemas()}
-    verify(json.loads(p.handle_tool_call("recall_handoff", QUERY, session_id="test-session")))
+    assert "eternityx_handoff" in {s["function"]["name"] for s in p.get_tool_schemas()}
+    verify(json.loads(p.handle_tool_call("eternityx_handoff", QUERY, session_id="test-session")))
 materials = json.loads(
     p.handle_tool_call(
-        "recall_search", dict(query="青枫样本", target="library"), session_id="test-session"
+        "eternityx_search", dict(query="青枫样本", target="library"), session_id="test-session"
     )
 )
 manual = json.loads(
     p.handle_tool_call(
-        "recall_read",
+        "eternityx_read",
         dict(memory_id=materials["items"][0]["id"], target="library"),
         session_id="test-session",
     )
@@ -51,7 +51,7 @@ with patch.object(p.api, "request") as send:
     p.sync_turn("记住：不可写入", "占位", turn_author={"id": "someone"})
     p.on_turn_start(3, "机器人", author_is_bot=True)
     if handoff_enabled:
-        assert "error" in json.loads(p.handle_tool_call("recall_handoff", QUERY))
+        assert "error" in json.loads(p.handle_tool_call("eternityx_handoff", QUERY))
     p.sync_turn("记住：不可写入", "占位")
     p.on_turn_start(4, "本地")
     assert p.prefetch("项目", session_id="other") == ""
@@ -66,7 +66,7 @@ with patch.object(p.api, "request") as send:
     p.on_turn_start(6, "其他", author_id="another")
     assert not p.ready
     if handoff_enabled:
-        assert "error" in json.loads(p.handle_tool_call("recall_handoff", QUERY))
+        assert "error" in json.loads(p.handle_tool_call("eternityx_handoff", QUERY))
     send.assert_not_called()
 mgr.shutdown_all()
 print("Hermes native provider prefetch/sync OK")

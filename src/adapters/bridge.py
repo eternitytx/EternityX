@@ -7,9 +7,9 @@ from pathlib import Path
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from adapters import HandoffError, Recall
-from adapters.recall import ask, images
-from adapters.recall.client import safe_turn
+from adapters import HandoffError, EternityX
+from adapters.eternityx import ask, images
+from adapters.eternityx.client import safe_turn
 
 
 _ENVELOPE = {
@@ -78,7 +78,7 @@ def handle(api, p):
             except ask.AskError as exc:
                 return {"error": str(exc)}
         if event == "propose_project":
-            from adapters.recall.project import DraftError
+            from adapters.eternityx.project import DraftError
 
             try:
                 return api.propose_project(**fields, consent=True)
@@ -127,7 +127,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", required=True)
     opts = parser.parse_args()
-    api = Recall(opts.config)
+    api = EternityX(opts.config)
     for line in sys.stdin:
         try:
             if len(line) > 32768:

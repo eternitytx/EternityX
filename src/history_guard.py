@@ -10,8 +10,8 @@ import unicodedata
 import agent_routing
 import agent_tools
 import automatic
-from adapters.recall import learning
-from adapters.recall.client import _RECOVERY_SECRET
+from adapters.eternityx import learning
+from adapters.eternityx.client import _RECOVERY_SECRET
 from atlas import CREDENTIAL, NETWORK, PATH
 
 _LIMIT = 8192

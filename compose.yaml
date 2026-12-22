@@ -1,20 +1,20 @@
-name: recall-beta
+name: eternityx
 services:
-  recall:
+  eternityx:
     build: .
     environment:
-      RECALL_PORT: "${RECALL_BETA_PORT:-19745}"
-      RECALL_FLASH_URL: "${RECALL_FLASH_URL:-}"
-      RECALL_FLASH_MODEL: "${RECALL_FLASH_MODEL:-}"
-      RECALL_ASTRA_URL: "${RECALL_ASTRA_URL:-}"
-      RECALL_ASTRA_MODEL: "${RECALL_ASTRA_MODEL:-}"
-      RECALL_REDACT_NAMES: "${RECALL_REDACT_NAMES:-}"
-      RECALL_OWNER: "${RECALL_OWNER:-}"
-      RECALL_PROJECT: "${RECALL_PROJECT:-}"
+      ETERNITYX_PORT: "${ETERNITYX_BETA_PORT:-19745}"
+      ETERNITYX_FLASH_URL: "${ETERNITYX_FLASH_URL:-}"
+      ETERNITYX_FLASH_MODEL: "${ETERNITYX_FLASH_MODEL:-}"
+      ETERNITYX_ASTRA_URL: "${ETERNITYX_ASTRA_URL:-}"
+      ETERNITYX_ASTRA_MODEL: "${ETERNITYX_ASTRA_MODEL:-}"
+      ETERNITYX_REDACT_NAMES: "${ETERNITYX_REDACT_NAMES:-}"
+      ETERNITYX_OWNER: "${ETERNITYX_OWNER:-}"
+      ETERNITYX_PROJECT: "${ETERNITYX_PROJECT:-}"
     ports:
-      - "127.0.0.1:${RECALL_BETA_PORT:-19745}:${RECALL_BETA_PORT:-19745}"
+      - "127.0.0.1:${ETERNITYX_BETA_PORT:-19745}:${ETERNITYX_BETA_PORT:-19745}"
     volumes:
-      - recall-data:/data
+      - eternityx-data:/data
     init: true
     read_only: true
     tmpfs:
@@ -23,4 +23,4 @@ services:
     security_opt:
       - no-new-privileges:true
 volumes:
-  recall-data:
+  eternityx-data:

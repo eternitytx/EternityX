@@ -22,7 +22,7 @@ const kits = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
       await p.goto(origin+"/#clients");
       await p.click("#member-open");
       const file = (name,body) => ({name,mimeType:"text/plain",buffer:Buffer.from(body)});
-      await p.setInputFiles("#kit-files",[file("Recall.key",key),file("activation.code",code)]);
+      await p.setInputFiles("#kit-files",[file("EternityX.key",key),file("activation.code",code)]);
       await p.fill("#password",password);
       await p.fill("#confirmation",password);
       await p.click("#signin [type=submit]");

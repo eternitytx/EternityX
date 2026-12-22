@@ -2,7 +2,7 @@
 
 ## 入口和资源
 
-登录后从主工具栏「图片检索」、历史资料库或 `#images` 打开。内部入口为 `window.recallImages()`。由集成端在 HTTP 与 HTTPS 静态资源清单中提供 `/images.js` 和 `/images.css`。沿用同源脚本、样式和请求，图片只需 CSP 的 `img-src 'self' data:`。预览用内存中的数据 URL，不需要外站、blob: 或新增内联脚本权限。
+登录后从主工具栏「图片检索」、历史资料库或 `#images` 打开。内部入口为 `window.eternityxImages()`。由集成端在 HTTP 与 HTTPS 静态资源清单中提供 `/images.js` 和 `/images.css`。沿用同源脚本、样式和请求，图片只需 CSP 的 `img-src 'self' data:`。预览用内存中的数据 URL，不需要外站、blob: 或新增内联脚本权限。
 
 本机 HTTP 的 localhost、127.0.0.1、[::1] 支持 `#images:<一次性登录码>`。读取时立即清除 fragment，结束当前标签页旧会话，走现有本地登录接口，成功后打开图片库。浏览器只沿用 Studio 原有会话存储，不记录一次性码。HTTPS 不处理此登录方式。登录码只用于身份交换，归属待核以服务端 review 为准。
 

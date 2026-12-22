@@ -10,8 +10,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from adapters import Recall
-from adapters.recall import delivery
+from adapters import EternityX
+from adapters.eternityx import delivery
 from connect import provision
 
 
@@ -22,19 +22,19 @@ ROUTE = "agent:main:qqbot:dm:sample"
 
 class HermesGuard(unittest.TestCase):
     def setUp(self):
-        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="recall-hermes-guard-"))).resolve()
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="eternityx-hermes-guard-"))).resolve()
         source = self.root / "synthetic.json"
         source.write_text(json.dumps(dict(url="http://127.0.0.1:1", token="fixture",
                                           platform_authors={"qqbot": "member", "local": "uid:fixture"})))
         source.chmod(0o600)
         self.home = provision(self.root / "hermes", source, "hermes", capture="off", learning=True)
-        self.send = self.enterContext(patch.object(Recall, "request", return_value={"text": "fixture", "items": [{}]}))
+        self.send = self.enterContext(patch.object(EternityX, "request", return_value={"text": "fixture", "items": [{}]}))
         self.sync = self.enterContext(patch.object(delivery, "hermes", return_value=True))
 
     def init(self, platform="cli", session="synthetic", **fields):
         with patch.dict(sys.modules, {"agent.memory_provider": SimpleNamespace(MemoryProvider=object)}):
-            from adapters.recall.provider import RecallProvider
-        p = RecallProvider()
+            from adapters.eternityx.provider import EternityXProvider
+        p = EternityXProvider()
         p.initialize(session, hermes_home=self.home, platform=platform, **fields)
         return p
 
@@ -43,7 +43,7 @@ class HermesGuard(unittest.TestCase):
         self.assertFalse(p.ready)
         self.assertFalse(p.prefetch(FACT))
         self.assertIsNone(p.sync_turn(FACT, ANSWER, session_id=p.session))
-        self.assertIn("error", json.loads(p.handle_tool_call("recall_search", {"query": FACT})))
+        self.assertIn("error", json.loads(p.handle_tool_call("eternityx_search", {"query": FACT})))
         self.send.assert_not_called()
         self.sync.assert_not_called()
 
@@ -95,7 +95,7 @@ class HermesGuard(unittest.TestCase):
         self.assertTrue(p.ready)
         self.assertEqual(p.prefetch("旧的检索", session_id=p.session), "")
         for caller in ("", "agent:main:qqbot:dm:other", "agent:main:qqbot:group:sample"):
-            call = p.handle_tool_call("recall_search", {"query": FACT}, caller_gsk=caller)
+            call = p.handle_tool_call("eternityx_search", {"query": FACT}, caller_gsk=caller)
             self.assertIn("error", json.loads(call))
         self.send.assert_not_called()
         self.assertTrue(p.prefetch(FACT, session_id=p.session))
@@ -119,14 +119,14 @@ class HermesGuard(unittest.TestCase):
             self.assertTrue(p.ready)
             self.assertIsNone(p.sync_turn(FACT, ANSWER, turn_author={"name": "unverified"}))
         self.sync.assert_not_called()
-        path = self.home / "recall.json"
+        path = self.home / "eternityx.json"
         path.write_text(json.dumps(dict(json.loads(path.read_text()), learning=False)))
         self.denied(p)
 
-    @unittest.skipUnless(os.environ.get("RECALL_TEST_PROJECT_HOSTS") == "1", "installed Hermes")
+    @unittest.skipUnless(os.environ.get("ETERNITYX_TEST_PROJECT_HOSTS") == "1", "installed Hermes")
     def test_installed_per_turn_flags_and_pending_sync(self):
         script = Path(__file__).with_name("hermes_turn_guard.py").resolve()
         env = dict(HOME=str(self.root), HERMES_HOME=str(self.home), TMPDIR=str(self.root),
-                   LANG="en_US.UTF-8", PATH=os.environ["PATH"], PYTHONPATH=os.environ["RECALL_HERMES_SOURCE"])
-        subprocess.run([os.environ["RECALL_HERMES_PYTHON"], "-B", str(script)], cwd=self.root,
+                   LANG="en_US.UTF-8", PATH=os.environ["PATH"], PYTHONPATH=os.environ["ETERNITYX_HERMES_SOURCE"])
+        subprocess.run([os.environ["ETERNITYX_HERMES_PYTHON"], "-B", str(script)], cwd=self.root,
                        check=True, env=env, timeout=20)

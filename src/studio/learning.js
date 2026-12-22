@@ -2,7 +2,7 @@
 
 // This view owns no credentials. The server chooses the user, project and
 // available actions. Only the currently mounted request may update the page.
-window.recallLearning = function ({ panel, scroll, message, live, target = {} }) {
+window.eternityxLearning = function ({ panel, scroll, message, live, target = {} }) {
   const root = document.createElement("section");
   root.id = "learning";
   root.setAttribute("aria-label", "自动记忆");
@@ -32,9 +32,9 @@ window.recallLearning = function ({ panel, scroll, message, live, target = {} })
   const date = v => v && Number.isFinite(Date.parse(v)) ?
     new Date(v).toLocaleString("zh-CN", { hourCycle: "h23" }) : "时间未知";
   const channel = v => Object.hasOwn(channels, v) ? channels[v] : "未指定";
-  const computer = c => window.recallDevices.computer(c) || "设备未标注";
-  const program = c => window.recallDevices.program(c) || channel(c.channel);
-  const agent = c => window.recallDevices.agent(c) || "Agent 未标注";
+  const computer = c => window.eternityxDevices.computer(c) || "设备未标注";
+  const program = c => window.eternityxDevices.program(c) || channel(c.channel);
+  const agent = c => window.eternityxDevices.agent(c) || "Agent 未标注";
   const sourceLine = c => [computer(c), program(c), agent(c)].map(esc).join(" · ");
   const origin = v => v === "user" ? "用户陈述" : v === "assistant" ? "助手建议" : "来源未标注";
   const modelName = v => v === "rules" ? "本地规则" : v === "flash" ? "Flash" : "未标注";
@@ -96,7 +96,7 @@ window.recallLearning = function ({ panel, scroll, message, live, target = {} })
     try {
       const [result, policy] = await Promise.all([
         request({ op: "overview", lane, offset, limit: 20 }, id),
-        window.recallAutomation?.optional(() => current(id)),
+        window.eternityxAutomation?.optional(() => current(id)),
       ]);
       if (!current(id)) return;
       if (!valid(result)) throw Error();
@@ -171,7 +171,7 @@ window.recallLearning = function ({ panel, scroll, message, live, target = {} })
   function render() {
     const { queue, usage } = data;
     const wait = queue.oldest_seconds > 0 ? `，最早已等待 ${count(queue.oldest_seconds)} 秒` : "";
-    const heading = window.recallAutomation?.modeBar(automation) || action("自动记忆设置","route settings","SlidersHorizontal","action");
+    const heading = window.eternityxAutomation?.modeBar(automation) || action("自动记忆设置","route settings","SlidersHorizontal","action");
     root.innerHTML = `
       <div class="lm-record-head lm-heading"><h2>今日自动记忆</h2>
         <span>排队 ${count(queue.queued)} 条，处理中 ${count(queue.running)} 条，失败 ${count(queue.failed)} 条${wait}</span>
@@ -415,7 +415,7 @@ window.recallLearning = function ({ panel, scroll, message, live, target = {} })
         ${distribution("按 Agent", agent)}
       </div>
       <section>${target ? "" : "<h3>私人读写凭证</h3>"}
-        ${window.recallDevices.sectioned(target ? [target] : data.clients, (c, index, grouped) => {
+        ${window.eternityxDevices.sectioned(target ? [target] : data.clients, (c, index, grouped) => {
           const k = target ? data.clients.indexOf(target) : index;
           const known = c.device || c.host || c.computer;
           return `<div class="lm-client" data-connection="${c.id}" tabindex="-1">
@@ -575,7 +575,7 @@ window.recallLearning = function ({ panel, scroll, message, live, target = {} })
     review: ["先审核", "除明确要求记住的内容外，其他候选先交给你审核。"],
     explicit: ["仅明确要求", "只处理你明确要求记住的内容。"],
   };
-  const apiView = window.recallLearning;
+  const apiView = window.eternityxLearning;
   const percent = value => Number((value * 100).toFixed(6));
   const count = n => Number.isSafeInteger(n) && n >= 0 ? n.toLocaleString("zh-CN") : "未知";
   const legacy = d => d.mode === "legacy" || d.suspended && d.resume_mode === "legacy";
@@ -618,7 +618,7 @@ window.recallLearning = function ({ panel, scroll, message, live, target = {} })
       `<label><input type="radio" name="${name}" value="${key}" ${checked ? "checked" : ""} ${disabled ? "disabled" : ""}>${label}</label>`;
     const custom = legacy(d);
     const ready = writable && d.mode !== "paused";
-    return window.recallSettings.row("settingsWriting", "自动入库策略", apiView.policySummary(d), `<section class="lm-policy">
+    return window.eternityxSettings.row("settingsWriting", "自动入库策略", apiView.policySummary(d), `<section class="lm-policy">
       <div class="au-setting-row"><div><h3>空间采集</h3><small>${source}</small></div>
         <div class="au-actions">${action("管理连接","route clients","Monitor","action")}
         ${writable && (enabled || ready) ? `<button type="button" data-setting="learning_capture">${enabled ? "关闭空间采集" : "开启空间采集"}</button>` : ""}</div>

@@ -17,7 +17,7 @@ from mcp.client.stdio import stdio_client
 from mcp.client.streamable_http import streamable_http_client
 
 from adapters.bridge import handle
-from adapters.recall import images
+from adapters.eternityx import images
 from connect import provision
 from eternityx import app_for
 from test_project_draft import HostLab, ROOT
@@ -122,18 +122,18 @@ class ImageTests(HostLab):
         await session.initialize()
         tools = {t.name: t for t in (await session.list_tools()).tools}
         self.assertEqual(len(tools), count)
-        for name in ("recall_search", "recall_read"):
+        for name in ("eternityx_search", "eternityx_read"):
             targets = tools[name].inputSchema["properties"]["target"]["enum"]
-            self.assertEqual("images" in targets, name == "recall_search")
+            self.assertEqual("images" in targets, name == "eternityx_search")
         self.calls.clear()
-        read = await session.call_tool("recall_read", dict(target="images", memory_id=ROW["id"]))
+        read = await session.call_tool("eternityx_read", dict(target="images", memory_id=ROW["id"]))
         self.assertTrue(read.isError)
         for change in BAD:
-            result = await session.call_tool("recall_search", dict(ARGS, **change))
+            result = await session.call_tool("eternityx_search", dict(ARGS, **change))
             self.assertTrue(result.isError)
             self.assertNotIn("hidden", str(result))
         self.assertFalse(self.calls)
-        result = await session.call_tool("recall_search", ARGS)
+        result = await session.call_tool("eternityx_search", ARGS)
         if allowed:
             self.assertFalse(result.isError, result)
             self.assertEqual(json.loads(result.content[0].text), {"items": [ROW]})
@@ -144,24 +144,24 @@ class ImageTests(HostLab):
 
     def test_provider(self):
         with patch.dict(sys.modules, {"agent.memory_provider": SimpleNamespace(MemoryProvider=object)}):
-            from adapters.recall.provider import RecallProvider
-        provider = RecallProvider()
-        self.config.rename(self.home / "recall.json")
+            from adapters.eternityx.provider import EternityXProvider
+        provider = EternityXProvider()
+        self.config.rename(self.home / "eternityx.json")
         provider.initialize("s", hermes_home=self.home, platform="cli")
         provider.on_turn_start(1, "风车", author_is_bot=True)
-        self.assertIn("error", json.loads(provider.handle_tool_call("recall_search", ARGS)))
+        self.assertIn("error", json.loads(provider.handle_tool_call("eternityx_search", ARGS)))
         provider.on_turn_start(2, "风车")
         for kw in (dict(session_id="other"), dict(author_id="other"), dict(agent_id="child")):
-            self.assertIn("error", json.loads(provider.handle_tool_call("recall_search", ARGS, **kw)))
+            self.assertIn("error", json.loads(provider.handle_tool_call("eternityx_search", ARGS, **kw)))
         self.assertFalse(self.calls)
-        self.assertEqual(json.loads(provider.handle_tool_call("recall_search", ARGS)), {"items": [ROW]})
+        self.assertEqual(json.loads(provider.handle_tool_call("eternityx_search", ARGS)), {"items": [ROW]})
 
     @unittest.skipUnless(shutil.which("node"), "requires Node")
     def test_node(self):
         subprocess.run(["node", "tests/node_images.mjs", str(self.config)], cwd=ROOT,
                        check=True, timeout=15)
 
-    @unittest.skipUnless(os.getenv("RECALL_TEST_PROJECT_HOSTS") == "1", "installed hosts")
+    @unittest.skipUnless(os.getenv("ETERNITYX_TEST_PROJECT_HOSTS") == "1", "installed hosts")
     def test_hosts(self):
         for host in ("codex", "hermes"):
             home = provision(self.home / host, self.config, host)
@@ -170,13 +170,13 @@ class ImageTests(HostLab):
             env[host.upper() + "_HOME"] = str(home)
             python = sys.executable
             if host == "hermes":
-                env["PYTHONPATH"] = os.environ["RECALL_HERMES_SOURCE"]
-                python = os.environ["RECALL_HERMES_PYTHON"]
+                env["PYTHONPATH"] = os.environ["ETERNITYX_HERMES_SOURCE"]
+                python = os.environ["ETERNITYX_HERMES_PYTHON"]
             code = f"""
 import sys, json
 sys.path.insert(0, {str(ROOT / 'tests')!r})
 import project_host as h
-h.TOOL = "recall_search"
+h.TOOL = "eternityx_search"
 assert h.{host}(json.load(sys.stdin)) == {{"items": [{ROW!r}]}}
 """
             subprocess.run([python, "-B", "-c", code], input=json.dumps(ARGS), text=True,

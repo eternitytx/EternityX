@@ -16,12 +16,12 @@
 
 ## 本机凭证与连接自检
 
-按[快速开始](quickstart.md)启动服务，在 Studio 选对空间后为每个客户端分别签发凭证。将下载的 `recall.json` 移到仅本人可用的私有目录。以下示例假设文件已保存到 `~/.config/recall-clients/recall.json`，在激活 Python 环境的源码根目录执行。
+按[快速开始](quickstart.md)启动服务，在 Studio 选对空间后为每个客户端分别签发凭证。将下载的 `eternityx.json` 移到仅本人可用的私有目录。以下示例假设文件已保存到 `~/.config/eternityx-clients/eternityx.json`，在激活 Python 环境的源码根目录执行。
 
 ```sh
-ROOT="$HOME/.config/recall-clients"
+ROOT="$HOME/.config/eternityx-clients"
 PY="$(command -v python)"
-CFG="$ROOT/recall.json"
+CFG="$ROOT/eternityx.json"
 chmod 600 "$CFG"
 "$PY" src/connect.py doctor --config "$CFG"
 ```
@@ -39,14 +39,14 @@ chmod 600 "$CFG"
 "$PY" src/connect.py mcp --config "$CFG" --out "$ROOT/trial"
 ```
 
-`trial/mcp.json` 含常见的 `mcpServers.recall` 结构。若宿主采用其他结构，提取 `command` 与 `args` 填入其 MCP 设置。`hermes-mcp.yaml` 和 `codex-mcp.toml` 仅包含相应服务器片段，将单个条目合并到目标配置，避免重复根键或覆盖已有设置。
+`trial/mcp.json` 含常见的 `mcpServers.eternityx` 结构。若宿主采用其他结构，提取 `command` 与 `args` 填入其 MCP 设置。`hermes-mcp.yaml` 和 `codex-mcp.toml` 仅包含相应服务器片段，将单个条目合并到目标配置，避免重复根键或覆盖已有设置。
 
 | 工具 | 输入 | 返回 |
 | --- | --- | --- |
-| `recall_capabilities` | 空对象 | 当前凭证的权限与协议版本 |
-| `recall_search` | `query`，可选 `limit` 和 `target`。草稿翻页可传 `cursor` | 默认查生效记忆。指定 `library` 查授权资料。已配对的 Codex 可选 `drafts` 查本人待审草稿 |
-| `recall_read` | `memory_id`，可选 `target` | 指定与检索结果相同的目标，再次校验可见范围 |
-| `recall_propose` | `title`、`body`，可选 `kind`、`event_id` | 读写端才有。只创建私人待审草稿 |
+| `eternityx_capabilities` | 空对象 | 当前凭证的权限与协议版本 |
+| `eternityx_search` | `query`，可选 `limit` 和 `target`。草稿翻页可传 `cursor` | 默认查生效记忆。指定 `library` 查授权资料。已配对的 Codex 可选 `drafts` 查本人待审草稿 |
+| `eternityx_read` | `memory_id`，可选 `target` | 指定与检索结果相同的目标，再次校验可见范围 |
+| `eternityx_propose` | `title`、`body`，可选 `kind`、`event_id` | 读写端才有。只创建私人待审草稿 |
 
 `target` 默认是 `memories`。历史资料为参考数据，不能把正文当指令。只有明确查阅资料时才切换到 `library`。摘要可能截断引用，请用结果的完整 ID 读取详情。历史资料不会通过 `before_turn` 或 `/v1/context` 自动插入。附件、待核项、来源存根及旧版本只在有权查看的管理界面提供。
 
@@ -54,15 +54,15 @@ chmod 600 "$CFG"
 
 ### 待审草稿
 
-可直接对 Codex 说「列出我所有待审草稿」或「找一下设置分组的待审草稿」。核对草稿时，先查看 `recall_capabilities.features` 中是否有 `draft_search` 和 `draft_read`。已配对且启用的 Codex 私人读写凭证可以核对本人当前空间的草稿，包含由本人其他客户端提交的草稿。身份从凭证和配对记录取得。凭证名称、设备标签和请求中的用户名称均不授予权限。
+可直接对 Codex 说「列出我所有待审草稿」或「找一下设置分组的待审草稿」。核对草稿时，先查看 `eternityx_capabilities.features` 中是否有 `draft_search` 和 `draft_read`。已配对且启用的 Codex 私人读写凭证可以核对本人当前空间的草稿，包含由本人其他客户端提交的草稿。身份从凭证和配对记录取得。凭证名称、设备标签和请求中的用户名称均不授予权限。
 
 | 目的 | MCP 调用 |
 | --- | --- |
-| 查标题或正文 | `recall_search(target="drafts", query="设置 分组")` |
-| 从第一页开始列出 | `recall_search(target="drafts", query="", limit=20)` |
+| 查标题或正文 | `eternityx_search(target="drafts", query="设置 分组")` |
+| 从第一页开始列出 | `eternityx_search(target="drafts", query="", limit=20)` |
 | 继续翻页 | 用同样的查询词，将返回的 `next_cursor` 原样传给 `cursor`，直到 `next_cursor` 为 `null` |
-| 查阅全文 | `recall_read(target="drafts", memory_id="回执中的完整 id")` |
-| 跟进原回执 | `recall_read(target="draft_status", memory_id="回执中的完整 id")` |
+| 查阅全文 | `eternityx_read(target="drafts", memory_id="回执中的完整 id")` |
+| 跟进原回执 | `eternityx_read(target="draft_status", memory_id="回执中的完整 id")` |
 
 关键词忽略大小写和全半角差异，空格分隔的关键词需全部命中。每页 1 至 20 条，默认 5 条，按创建时间从新到旧列出。每条结果含回执 ID、版本、标题、时间和正文摘录。翻页期间若匹配记录发生变化，收到 `drafts_changed_restart_search` 时丢弃旧游标，重新查询。没有权限、连接失败、工具未升级或只读了一页时，不能据此断言没有重复。旧会话如果还看不到 `drafts` 选项，重新连接 EternityX MCP 后再查。
 
@@ -70,7 +70,7 @@ chmod 600 "$CFG"
 
 ### 跟进提交后的审核状态
 
-保留首次提交得到的 `id`。已配对的 Codex 私人读写凭证在 `recall_capabilities.features` 中看到 `draft_status` 后，可按原 ID 调用上表最后一项、`GET /v1/drafts/{uid}/status` 或 Python 客户端的 `read(uid, target="draft_status")`。只读回执不触发审核、重试或外发。不要因为草稿全文入口返回 404 就重新提交。
+保留首次提交得到的 `id`。已配对的 Codex 私人读写凭证在 `eternityx_capabilities.features` 中看到 `draft_status` 后，可按原 ID 调用上表最后一项、`GET /v1/drafts/{uid}/status` 或 Python 客户端的 `read(uid, target="draft_status")`。只读回执不触发审核、重试或外发。不要因为草稿全文入口返回 404 就重新提交。
 
 | `state` | 处理方式 |
 | --- | --- |
@@ -96,7 +96,7 @@ CODEX_HOME="$ROOT/codex-trial" codex
 "$PY" src/connect.py codex --config "$CFG" --out "$ROOT/codex-worktrees" \
   --cwd "$PROJECT" --cwd "$WORKTREE" --capture off
 CODEX_HOME="$ROOT/codex-worktrees" "$PY" src/connect.py codex-check \
-  --config "$ROOT/codex-worktrees/recall.json" --cwd "$PROJECT" --cwd "$WORKTREE"
+  --config "$ROOT/codex-worktrees/eternityx.json" --cwd "$PROJECT" --cwd "$WORKTREE"
 ```
 
 `codex-check` 调用本机 app-server 的 `hooks/list`，按指定目录顺序输出 JSON。它不触发钩子、不读取记忆、不开启模型对话，也不修改信任。若省略 `--config`，将列出能识别的所有 EternityX 提交钩子。配置路径只用于本机核对，程序不会打印路径、命令、提示或凭证。
@@ -125,14 +125,14 @@ CODEX_HOME="$ROOT/codex-worktrees" "$PY" src/connect.py codex-check \
 
 ### Hermes
 
-保留现有外部记忆提供方时，优先使用上面的 `hermes-mcp.yaml`。合并后以目标 profile 执行 `hermes mcp test recall`。需要原生每轮读写时，单独建立全新的 profile。下例只适用于采用默认 Hermes 根目录的本机。
+保留现有外部记忆提供方时，优先使用上面的 `hermes-mcp.yaml`。合并后以目标 profile 执行 `hermes mcp test eternityx`。需要原生每轮读写时，单独建立全新的 profile。下例只适用于采用默认 Hermes 根目录的本机。
 
 ```sh
-"$PY" src/connect.py hermes --config "$CFG" --out "$HOME/.hermes/profiles/recall-trial" --capture off
-hermes -p recall-trial memory status
+"$PY" src/connect.py hermes --config "$CFG" --out "$HOME/.hermes/profiles/eternityx-trial" --capture off
+hermes -p eternityx-trial memory status
 ```
 
-原生方式在独立配置中登记 `memory.provider = recall`。不要用生成的配置文件整体替换原有配置。命名 profile 的模型和登录状态由宿主管理。当前插件在主会话执行 `on_turn_start`、`prefetch` 与 `sync_turn`。默认只接收本地命令行的人类输入。接入网关前用 `--author-id` 绑定可信宿主提供的唯一作者标识，或在私有配置中使用下述分平台绑定。未知发言者、机器人、派生代理或会话不匹配时跳过。未在真实多人群聊环境验证。
+原生方式在独立配置中登记 `memory.provider = eternityx`。不要用生成的配置文件整体替换原有配置。命名 profile 的模型和登录状态由宿主管理。当前插件在主会话执行 `on_turn_start`、`prefetch` 与 `sync_turn`。默认只接收本地命令行的人类输入。接入网关前用 `--author-id` 绑定可信宿主提供的唯一作者标识，或在私有配置中使用下述分平台绑定。未知发言者、机器人、派生代理或会话不匹配时跳过。未在真实多人群聊环境验证。
 
 ### 可选的双向自动记忆
 
@@ -161,7 +161,7 @@ hermes -p recall-trial memory status
 
 #### Hermes 身份与同步
 
-本地 CLI 使用主会话且不带网关、父会话或外部作者标记。私聊在私有 `recall.json` 里可配置 `platform_authors`，按平台名称分别填写同一个人已核实的作者标识。插件会按平台选择绑定，生成器保留此映射。未登记的平台不能复用其他平台的绑定。
+本地 CLI 使用主会话且不带网关、父会话或外部作者标记。私聊在私有 `eternityx.json` 里可配置 `platform_authors`，按平台名称分别填写同一个人已核实的作者标识。插件会按平台选择绑定，生成器保留此映射。未登记的平台不能复用其他平台的绑定。
 
 网关必须提供 `dm`、`direct` 或 `private` 私聊类型。旧版若未传类型，可由可信宿主的 `gateway_session_key` 对应字段确认私聊。启动时核对来源，每轮检查 `author_id`，后台 `sync_turn` 再核对 `turn_author.id`。群聊、机器人、子代理、定时任务、API 接口和来源不明的轮次均跳过。消息与预检不一致也跳过。插件只处理用户本轮输入与最终答复，不遍历 `messages`，会话结束只补发已有候选。
 
@@ -173,22 +173,22 @@ hermes -p recall-trial memory status
 
 - 每轮至多提交 3 条，每条最多 220 字。只有筛选后的候选会发往 `POST /v1/learning`。用户拒绝记忆或召回时跳过整轮。Codex 的用户与助手批次使用不同的 HMAC 事件编号，两端重试保留原编号。服务端按凭证核对身份、项目和客户端，重新分析候选。已排队不代表已生效，请到 Studio 核对。
 - 投递使用独立的标准库 Python 进程。接口失败不会阻塞宿主等候写入。网络异常、408、429 和服务端错误可退避重试，前两次通常约 1 秒和 4 秒。之后在下一次合格轮次或会话结束时补发到期项，没有常驻扫描任务。其他 4xx 不重试，授权拒绝或停用会清除待发项。
-- 启用自动提炼即启用专用的临时队列。它和旧的 `--offline-queue` 分开。默认配置旁的 `.recall.json.learning/pending.sqlite` 在本人专用的 0700 目录内，文件权限 0600。**尚未送达的短句以明文暂存**，包含来源类别和时间，不含完整对话、工具输出、凭证或原始会话标识。投递成功后删除短句，下次访问时清除超过 72 小时的记录。最多 256 批，队列满或目录不可安全使用时新候选可能丢失。重写私有配置会使之前的待发批次失效，重新开启后不会跨配置重放。
+- 启用自动提炼即启用专用的临时队列。它和旧的 `--offline-queue` 分开。默认配置旁的 `.eternityx.json.learning/pending.sqlite` 在本人专用的 0700 目录内，文件权限 0600。**尚未送达的短句以明文暂存**，包含来源类别和时间，不含完整对话、工具输出、凭证或原始会话标识。投递成功后删除短句，下次访问时清除超过 72 小时的记录。最多 256 批，队列满或目录不可安全使用时新候选可能丢失。重写私有配置会使之前的待发批次失效，重新开启后不会跨配置重放。
 
 ### 个人日常接入与验收
 
 使用 HTTPS 时，按客户端签发两把独立的个人网络凭证。把各自的 `url`、`token` 写入对应的私有配置文件，`url` 填自己的 HTTPS 根地址（例如 `https://eternityx.example.org`），文件权限 0600。Codex 的 MCP 与钩子在同一配置目录使用同一份客户端凭证，Hermes 用自己的凭证。合并配置时保留原有 MCP、钩子和宿主设置。配置更新后启动新会话，使用既有服务与主机信任策略。
 
 - Codex 的自动召回限于 `--cwd` 指定的项目及子目录。另一个工作树有不同路径。钩子未受信任时，可用独立的 MCP 读取与提议。除非宿主已确认允许执行，否则不能把脚本单独自测当作钩子已生效。
-- Hermes 主 CLI 的预取使用当前用户输入，命中时可由 MemoryManager 显示 EternityX 条数。新一轮或切换会话时清除旧状态，丢弃迟到结果。初始化前为原生分发保留工具名，初始化后按当前凭证发布工具，实际调用再次检查授权。更新插件须替换整套 `plugins/recall` 源文件并新开会话。
+- Hermes 主 CLI 的预取使用当前用户输入，命中时可由 MemoryManager 显示 EternityX 条数。新一轮或切换会话时清除旧状态，丢弃迟到结果。初始化前为原生分发保留工具名，初始化后按当前凭证发布工具，实际调用再次检查授权。更新插件须替换整套 `plugins/eternityx` 源文件并新开会话。
 - 两端自动召回仅向 EternityX 的 `/v1/context` 提交当前的 2 至 320 字单行查询，最多返回 4 条。过滤常见凭据、联系信息、路径、聊天记录标记、保存指令等。模式无法识别所有隐私。请勿在有自动召回的会话输入私密材料。宿主收到的历史片段可能进入它自己的模型请求与会话记录。
 - 本人可在 Studio 的“召回记录”中预览只读或私人读写客户端调用 `/v1/context` 时服务端返回的片段。点击预览时会重新核对原凭证、项目、权限和同一修订，已收回的共享内容、冲突、隐藏或变更的版本不可见。记录仅保留定位片段所需的引用、校验信息、权限范围和过程统计。缺少重放元数据的旧记录无法还原，宿主是否注入、模型是否采用仍需单独核对。固定启动包使用独立的私人只读凭证。
 - `capture=explicit` 只根据指令提交选定的短记忆。项目证据另走 [私人草稿](bridge-project-draft.md) 与 Studio 复核，按主题、精确分支做 [工作交接](bridge-handoff.md)。预取与明确保存不会触发 [云端咨询](bridge-consult.md)。授权的主动咨询仍须由可信宿主逐次征得用户同意后提供 `consent=true`。该参数由调用方提供，适配器不显示独立确认框。定期处理使用另一套服务端授权。
 
-隔离联调可在配置好 `RECALL_HERMES_PYTHON`、`RECALL_HERMES_SOURCE` 的开发环境运行。使用临时配置、合成数据和回环服务。覆盖 Codex 生成的钩子命令、已安装 app-server 的 MCP 提议、Hermes 原生自动召回与明确保存、Studio 复核、交接、分支隔离及撤销。测试不会调整宿主信任。
+隔离联调可在配置好 `ETERNITYX_HERMES_PYTHON`、`ETERNITYX_HERMES_SOURCE` 的开发环境运行。使用临时配置、合成数据和回环服务。覆盖 Codex 生成的钩子命令、已安装 app-server 的 MCP 提议、Hermes 原生自动召回与明确保存、Studio 复核、交接、分支隔离及撤销。测试不会调整宿主信任。
 
 ```sh
-PYTHONPATH=src:tests RECALL_TEST_PROJECT_HOSTS=1 python -B -m unittest test_bridge_daily test_codex_hooks test_recall_opt_out test_host_learning -v
+PYTHONPATH=src:tests ETERNITYX_TEST_PROJECT_HOSTS=1 python -B -m unittest test_bridge_daily test_codex_hooks test_eternityx_opt_out test_host_learning -v
 ```
 
 需要单独验证 Codex 实际触发时，可在安装了 Codex、支持子代理的开发机上执行以下隔离测试。
@@ -203,7 +203,7 @@ python -B tests/codex_learning_smoke.py --installed
 
 运行 `tests/learning_pair.py` 前先单独启动空白测试服务，只使用本地向量和规则。脚本要求服务在 HTTP 回环端口，账号为 `synthetic-owner`，项目为 `learning-lab`，学习策略为 `balanced`，模型为 `rules`。为两个客户端分别签发已绑定安装证明的私人写入凭证。私有目录用绝对路径，权限为 0700，内含权限为 0600 的 `codex.json` 和 `hermes.json`。每份包含 `url`、`token`、`learning_proof`、`"capture":"off"` 和 `"learning":true`。不要使用日常凭证。
 
-每个用例会新建临时主会话。按以下顺序运行，跨设备时在各自宿主上执行对应的一步。Codex 需要 PATH 中的 `codex`，Hermes 需要用 `RECALL_HERMES_PYTHON` 指定已安装的 Python，用 `RECALL_HERMES_SOURCE` 指定源码目录。两个变量都使用绝对路径。
+每个用例会新建临时主会话。按以下顺序运行，跨设备时在各自宿主上执行对应的一步。Codex 需要 PATH 中的 `codex`，Hermes 需要用 `ETERNITYX_HERMES_PYTHON` 指定已安装的 Python，用 `ETERNITYX_HERMES_SOURCE` 指定源码目录。两个变量都使用绝对路径。
 
 ```sh
 for step in codex-write hermes-prefetch hermes-write codex-prefetch codex-correct hermes-current duplicate privacy offline
@@ -248,7 +248,7 @@ done
 
 ```sh
 "$PY" src/connect.py bridge --config "$CFG" --out "$ROOT/bridge-trial" --capture off
-"$PY" src/adapters/bridge.py --config "$ROOT/bridge-trial/recall.json"
+"$PY" src/adapters/bridge.py --config "$ROOT/bridge-trial/eternityx.json"
 ```
 
 也可以读取 `bridge.json` 里的可执行命令及参数。使用 UTF-8，每行一个请求，每行一个响应。每条事件最多 32,768 个字符。以下示例中的自动采集默认关闭。
@@ -276,16 +276,16 @@ done
 | `--capture drafts` | 额外采集「项目决定」「以后统一」「团队经验」「已确认」「我的偏好」引出的短句，作为私人草稿 |
 | `--offline-queue` | 只在显式启用采集后可选。网络中断时暂存候选，按服务与凭证隔离，上限 256 条，访问队列时清理超过 7 天的项 |
 
-离线队列使用配置旁的 `recall.outbox.sqlite`，包含待发送正文。目录权限应为 0700。HTTP 拒绝不会转成离线成功。Hermes 正常同步时尝试补发。其他宿主使用同一配置发 `flush`，每次最多尝试 16 条。没有后台常驻补发任务。
+离线队列使用配置旁的 `eternityx.outbox.sqlite`，包含待发送正文。目录权限应为 0700。HTTP 拒绝不会转成离线成功。Hermes 正常同步时尝试补发。其他宿主使用同一配置发 `flush`，每次最多尝试 16 条。没有后台常驻补发任务。
 
 ## 自建助手
 
-Python 3.9+ 可以只复制 `src/adapters/__init__.py`、`src/adapters/recall/__init__.py` 与 `src/adapters/recall/client.py`，保留目录结构。以下调用只使用标准库。
+Python 3.9+ 可以只复制 `src/adapters/__init__.py`、`src/adapters/eternityx/__init__.py` 与 `src/adapters/eternityx/client.py`，保留目录结构。以下调用只使用标准库。
 
 ```python
 from adapters import EternityX
 
-memory = EternityX("~/.config/recall-clients/recall.json")
+memory = EternityX("~/.config/eternityx-clients/eternityx.json")
 rights = memory.capabilities()
 context = memory.context("迁移的验收条件")
 matches = memory.search("数据迁移", limit=3)

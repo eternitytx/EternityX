@@ -366,7 +366,7 @@ def enroll(store, actor, cmd):
         ).fetchone()):
             raise PermissionError("请从本人管理界面核对已有授权。")
         bind(db, who, actor["id"], True, row["channel"], row["device"])
-        pin(db, who, actor["id"], digest("recall-learning-v1:" + cmd.invitation))
+        pin(db, who, actor["id"], digest("eternityx-learning-v1:" + cmd.invitation))
         if not pref["enabled"]:
             db.execute("UPDATE learn_settings SET enabled=1,since=? WHERE project=? AND owner=?",
                        (int(time.time()), *who))
@@ -405,7 +405,7 @@ def safe(text):
 
 
 def classified(origin, snippet):
-    from adapters.recall.learning import analyze
+    from adapters.eternityx.learning import analyze
 
     if not safe(snippet):
         return None
@@ -427,7 +427,7 @@ def branch_of(row):
     title, sep, branch = row["title"].partition(BRANCH_MARK)
     if not sep:
         return ""
-    from adapters.recall.learning import safe_branch
+    from adapters.eternityx.learning import safe_branch
     import project_evidence
 
     if title and safe_branch(branch) and project_evidence.branch_of(row) == branch:
@@ -450,7 +450,7 @@ def scoped(fact, origin, snippet, branch):
         return None
     if not branch:
         return fact
-    from adapters.recall.learning import branch_compatible, branch_stage
+    from adapters.eternityx.learning import branch_compatible, branch_stage
 
     if not branch_stage(origin, snippet):
         return fact
@@ -469,7 +469,7 @@ def branch_enabled(db, who, client, channel):
 
 def offer_context(db, who, uid, query, items):
     """One five-minute reference per paired client. Never store a prompt or excerpt."""
-    from adapters.recall.learning import context_target
+    from adapters.eternityx.learning import context_target
 
     db.execute("DELETE FROM learn_context_refs WHERE client=? AND event=''", (uid,))
     if len(items) != 1:
@@ -479,7 +479,7 @@ def offer_context(db, who, uid, query, items):
     if row.get("kind") != "decision" or branch is None:
         return
     if branch:
-        from adapters.recall.learning import branch_compatible
+        from adapters.eternityx.learning import branch_compatible
 
         if not branch_compatible(query, branch):
             return
@@ -495,7 +495,7 @@ def offer_context(db, who, uid, query, items):
 def correction(db, who, reference, snippet, *, branch=""):
     """Resolve an omitted subject only from a single still-live personal decision."""
     import memory_events
-    from adapters.recall.learning import context_correction
+    from adapters.eternityx.learning import context_correction
 
     event = memory_events.lookup(db, who, reference["note"], reference["revision"])
     if not event or event["source"] != "learning" or not memory_events.source_live(db, who, event):
@@ -515,7 +515,7 @@ def correction(db, who, reference, snippet, *, branch=""):
 
 def enqueue(queue, actor, delivery, proof=None):
     # Do not invoke the encoder or model on the request thread.
-    from adapters.recall.learning import permitted_turn
+    from adapters.eternityx.learning import permitted_turn
     import automation_policy as policy
 
     with queue.store.db(True) as db, local_scan():
@@ -530,7 +530,7 @@ def enqueue(queue, actor, delivery, proof=None):
                 or branch and (not bound or not branch_enabled(db, who, client, delivery.channel))):
             return dict(status="disabled", accepted=0)
         if branch:
-            from adapters.recall.learning import safe_branch
+            from adapters.eternityx.learning import safe_branch
 
             if not safe_branch(branch) or not safe(branch):
                 return dict(status="ignored", accepted=0)

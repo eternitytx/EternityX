@@ -12,7 +12,7 @@ import time
 import unicodedata
 import uuid
 
-from adapters.recall import learning
+from adapters.eternityx import learning
 from agent_routing import _DANGER
 import archive_files as files
 import agent_tools
@@ -665,7 +665,7 @@ class ManagedArchive:
                     return {"ok": ok}
         except Exception:
             self._coverage.clear()
-            # A broken disk or a busy store must not take down normal Recall use.
+            # A broken disk or a busy store must not take down normal EternityX use.
             try:
                 with self.store.db(True) as db:
                     db.execute("UPDATE managed_archive SET pending=1,error=1 WHERE error=0")

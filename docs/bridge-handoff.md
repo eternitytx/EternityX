@@ -9,7 +9,7 @@ Python 使用原有连接配置。无效参数抛出 `ValueError` 或 `TypeError
 ```python
 from adapters import EternityX
 
-api = EternityX("recall.json")
+api = EternityX("eternityx.json")
 result = api.handoff("青枫", branch="feature/check", limit=6, budget=1800)
 ```
 
@@ -24,7 +24,7 @@ Node 20+ 可直接导入独立示例，无需 Python。查询失败时读取异�
 ```js
 import { connectEternityX } from "./examples/eternityx.mjs";
 
-const api = await connectEternityX("recall.json");
+const api = await connectEternityX("eternityx.json");
 const result = await api.handoff({ topic: "青枫", branch: "feature/check" });
 ```
 
@@ -43,10 +43,10 @@ JSONL 失败返回 `{"error":"错误码"}`。无效输入为 `invalid_event`，H
 Codex 的 stdio MCP、通用 stdio 或 Streamable HTTP MCP 和 Hermes 原生 provider 提供同名只读工具。只有本人明确要求交接时才调用。宿主负责核实本次意图，MCP 凭证只能证明访问权限。
 
 ```json
-{"name":"recall_handoff","arguments":{"topic":"桦木交接","branch":"feature/lab","focus":"演练核验","limit":1,"budget":512}}
+{"name":"eternityx_handoff","arguments":{"topic":"桦木交接","branch":"feature/lab","focus":"演练核验","limit":1,"budget":512}}
 ```
 
-通过 MCP 的 tools/list 或 Hermes 的 get_tool_schemas 发现工具。新版服务的 GET /v1/capabilities 在 tools 中也列出 recall_handoff。工具可见不代表有私人读取权限，授权以每次请求的校验为准。src/connect.py doctor 会检查服务已声明的交接工具在两种 MCP 传输中都存在。参数范围和成功结果见上文。MCP 同时提供结构化对象和 JSON 文本。Hermes 的 handle_tool_call 返回 JSON 字符串。
+通过 MCP 的 tools/list 或 Hermes 的 get_tool_schemas 发现工具。新版服务的 GET /v1/capabilities 在 tools 中也列出 eternityx_handoff。工具可见不代表有私人读取权限，授权以每次请求的校验为准。src/connect.py doctor 会检查服务已声明的交接工具在两种 MCP 传输中都存在。参数范围和成功结果见上文。MCP 同时提供结构化对象和 JSON 文本。Hermes 的 handle_tool_call 返回 JSON 字符串。
 
 - stdio 和原生 provider 查询前重新检查凭证的个人读取权限，再通过已有 HTTP 客户端请求交接。Streamable HTTP 使用当前请求的身份在服务内调用同一检索模块。任何入口均不能传入作者、用户、项目空间或权限作为工具参数。
 - Hermes 原生工具仅在主代理已通过本轮作者检查的会话内使用。切换会话后须重新通过检查。已有安装若使用复制的插件目录，需更新插件代码后才能发现此工具。无需改变用户提示钩子的信任状态。
@@ -62,4 +62,4 @@ PYTHONPATH=src:tests python -B -m unittest discover -s tests -p test_mcp_handoff
 python -B tests/integration.py --model "$MODEL" --scratch "$TMPDIR" --handoff --installed
 ```
 
---handoff 只在临时实验中创建两条同主题、不同分支的合成记录，并向子进程传递 RECALL_TEST_HANDOFF=1。目标分支只有测试记录，另一分支有上线记录。验证目标分支返回 unknown、空分支无结果、无个人权限的读取凭证被拒绝。默认覆盖通用 stdio 和 Streamable HTTP。加 --installed 后，实验还会通过本机 Codex app-server 和 Hermes 原生 provider 调用工具，无需模型对话。
+--handoff 只在临时实验中创建两条同主题、不同分支的合成记录，并向子进程传递 ETERNITYX_TEST_HANDOFF=1。目标分支只有测试记录，另一分支有上线记录。验证目标分支返回 unknown、空分支无结果、无个人权限的读取凭证被拒绝。默认覆盖通用 stdio 和 Streamable HTTP。加 --installed 后，实验还会通过本机 Codex app-server 和 Hermes 原生 provider 调用工具，无需模型对话。

@@ -85,7 +85,7 @@ def search(
     if sealed:
         if not admin:
             raise PermissionError("仅限管理界面查看全部密钥引用")
-        sql += " AND (instr(body,'recall-key://') OR instr(title,'recall-key://'))"
+        sql += " AND (instr(body,'eternityx-key://') OR instr(title,'eternityx-key://'))"
     if category:
         sql += " AND category=?"
         args += (category,)
@@ -137,7 +137,7 @@ def search(
             r["excerpt"] = (
                 ("…" if pos else "") + text[pos : pos + 255] + ("…" if pos + 255 < len(text) else "")
             )
-            r["has_reference"] = "recall-key://" in text or "recall-key://" in r["title"]
+            r["has_reference"] = "eternityx-key://" in text or "eternityx-key://" in r["title"]
             r["target"] = "library"
             items.append(r)
         result = {"items": items, "page": page, "total": total, "limit": limit}
@@ -156,7 +156,7 @@ def describe(row, admin):
             ids = sorted(
                 set(
                     re.findall(
-                        r"recall-key://([a-f0-9]{32})(?![a-zA-Z0-9])",
+                        r"eternityx-key://([a-f0-9]{32})(?![a-zA-Z0-9])",
                         result["title"] + "\n" + result["body"],
                     )
                 )
@@ -164,8 +164,8 @@ def describe(row, admin):
             held = "凭据归属待核，禁止调用" in result["flags"]
             result["references"] = [
                 {
-                    "ref": "recall-key://" + uid,
-                    "file": str(runtime_config.root() / "vault" / (uid + ".recallkey")),
+                    "ref": "eternityx-key://" + uid,
+                    "file": str(runtime_config.root() / "vault" / (uid + ".eternityxkey")),
                     "locked": held,
                 }
                 for uid in ids

@@ -13,7 +13,7 @@ from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
-from adapters import Recall
+from adapters import EternityX
 from adapters.codex_check import check, summary
 from adapters.codex_hook import run
 from connect import provision
@@ -31,7 +31,7 @@ class CodexHooks(unittest.TestCase):
         self.main.mkdir()
         self.child.mkdir(parents=True)
         self.home = provision(self.base / "codex", self.source, "codex", [self.main, self.branch], capture="off")
-        self.config = self.home / "recall.json"
+        self.config = self.home / "eternityx.json"
         rules = json.loads((self.home / "hooks.json").read_text())["hooks"]
         self.command = rules["UserPromptSubmit"][0]["hooks"][0]["command"]
         self.payload = dict(
@@ -51,8 +51,8 @@ class CodexHooks(unittest.TestCase):
         with self.assertRaises(ValueError):
             provision(self.base / "bad", self.source, "codex", [self.main, self.base / "missing"])
         (self.main / "outside").symlink_to(self.base)
-        with patch.object(Recall, "submit", side_effect=AssertionError), patch.object(
-            Recall, "request", return_value=self.reply
+        with patch.object(EternityX, "submit", side_effect=AssertionError), patch.object(
+            EternityX, "request", return_value=self.reply
         ) as request:
             self.assertTrue(self.invoke())
             self.assertTrue(self.invoke(cwd=str(self.main), turn_id="other"))
@@ -70,7 +70,7 @@ class CodexHooks(unittest.TestCase):
         settings = json.loads(self.config.read_text())
         for replacement in ({"capture": "drafts"}, {"cwd": str(self.child)}, {"cwds": "bad"}, {"cwds": []}):
             self.config.write_text(json.dumps({**settings, **replacement}))
-            with patch.object(Recall, "request", side_effect=AssertionError):
+            with patch.object(EternityX, "request", side_effect=AssertionError):
                 self.assertFalse(self.invoke(turn_id="malformed"))
 
     def test_replaced_workspace_cannot_redirect_user_prompts(self):
@@ -78,11 +78,11 @@ class CodexHooks(unittest.TestCase):
         other = self.base / "unrelated"
         other.mkdir()
         self.main.symlink_to(other)
-        with patch.object(Recall, "request", side_effect=AssertionError):
+        with patch.object(EternityX, "request", side_effect=AssertionError):
             self.assertFalse(self.invoke(cwd=str(other)))
 
     def test_one_request_per_concurrent_turn_no_raw_memory_in_marker(self):
-        with patch.object(Recall, "request", return_value=self.reply) as request:
+        with patch.object(EternityX, "request", return_value=self.reply) as request:
             with concurrent.futures.ThreadPoolExecutor(max_workers=8) as executor:
                 results = list(executor.map(lambda _: self.invoke(), range(12)))
             self.assertEqual(sum(map(bool, results)), 1)
@@ -98,13 +98,13 @@ class CodexHooks(unittest.TestCase):
             self.assertTrue(self.invoke())
 
     def test_timeout_does_not_block_or_expose_errors(self):
-        with patch.object(Recall, "request", side_effect=TimeoutError("private reason")):
+        with patch.object(EternityX, "request", side_effect=TimeoutError("private reason")):
             self.assertEqual(self.invoke(), {})
         marker = self.config.with_suffix(".turns.sqlite")
         marker.unlink()
         marker.symlink_to(self.source)
         previous = self.source.read_bytes()
-        with patch.object(Recall, "request", side_effect=AssertionError):
+        with patch.object(EternityX, "request", side_effect=AssertionError):
             self.assertFalse(self.invoke())
         self.assertEqual(self.source.read_bytes(), previous)
 
@@ -135,7 +135,7 @@ class CodexHooks(unittest.TestCase):
             self.assertNotIn(str(cwd), str(result))
             self.assertNotIn("hidden", str(result))
 
-    @unittest.skipUnless(os.getenv("RECALL_TEST_PROJECT_HOSTS") == "1", "installed Codex")
+    @unittest.skipUnless(os.getenv("ETERNITYX_TEST_PROJECT_HOSTS") == "1", "installed Codex")
     def test_real_codex_discovers_untrusted_hook_without_running_or_trusting_it(self):
         env = {"HOME": str(self.base), "CODEX_HOME": str(self.home), "TMPDIR": str(self.base)}
         original = (self.home / "config.toml").read_bytes()

@@ -8,7 +8,7 @@ from datetime import datetime
 import re
 from zoneinfo import ZoneInfo
 
-from adapters.recall.client import blocked
+from adapters.eternityx.client import blocked
 
 SHANGHAI = ZoneInfo("Asia/Shanghai")
 PROVIDERS = ("flash", "astra")

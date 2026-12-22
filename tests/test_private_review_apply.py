@@ -40,7 +40,7 @@ class ApplyVote(TestCase):
 
     def local_archive(self, row):
         with self.store.db(True) as db:
-            actor = dict(project="sample", user="owner", access="studio", private=1, client="Recall 本地终审")
+            actor = dict(project="sample", user="owner", access="studio", private=1, client="EternityX 本地终审")
             note = dict(row, revision=2, status="archived", updated=stamp())
             self.store._write_revision(db, actor, note, None)
             db.execute("INSERT INTO astra_dispositions VALUES(?,?,?,?,?,?,?,?,?)",

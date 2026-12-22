@@ -206,12 +206,12 @@ const branches = (() => {
   function leave(reset = false) {
     observer?.disconnect();
     observer = undefined;
-    window.recallNetwork?.detach();
-    if (reset || loadedFor !== store || state === "failed" || window.recallNetwork?.failed)
+    window.eternityxNetwork?.detach();
+    if (reset || loadedFor !== store || state === "failed" || window.eternityxNetwork?.failed)
       invalidate(reset);
   }
   function invalidate(reset = false) {
-    window.recallNetwork?.reset(reset);
+    window.eternityxNetwork?.reset(reset);
     loadedFor = request = tree = treeSnapshot = current = undefined;
     snapshot = empty;
     state = selectedKey = "";
@@ -221,7 +221,7 @@ const branches = (() => {
     offset = 0;
   }
   function resume() {
-    if (state === "failed" || window.recallNetwork?.failed) invalidate();
+    if (state === "failed" || window.eternityxNetwork?.failed) invalidate();
     return !!store && loadedFor === store;
   }
   function focus(key = "") {
@@ -272,9 +272,9 @@ const branches = (() => {
       treeSnapshot = snapshot;
       treeUntil = until;
     }
-    if(window.recallNetwork?.enabled) {
+    if(window.eternityxNetwork?.enabled) {
       observer?.disconnect();
-      window.recallNetwork.prepare(tree,snapshot,state,relationLabel);
+      window.eternityxNetwork.prepare(tree,snapshot,state,relationLabel);
     }
     const leaf = tree.leaves.get(idx);
     let parent = tree.nodes.get(parentKey);

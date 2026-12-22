@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from adapters.recall import activity
+from adapters.eternityx import activity
 import lookup_policy
 import retrieval_paths
 import retrieval_policy
@@ -117,7 +117,7 @@ class Paths(unittest.TestCase):
         for signed in (False, True):
             headers = {"Authorization": "Bearer " + self.case.api.token}
             if signed:
-                headers["X-Recall-Turn"] = activity.turn_header(self.case.api, ("codex", "main", "1"), body)
+                headers["X-EternityX-Turn"] = activity.turn_header(self.case.api, ("codex", "main", "1"), body)
             res = self.case.lab.http.post("/v1/context", json=body, headers=headers)
             res.raise_for_status()
             expected = second if signed and lower >= .55 else first

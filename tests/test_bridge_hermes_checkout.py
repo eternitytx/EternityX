@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
-from adapters.recall import activity, checkout, delivery
+from adapters.eternityx import activity, checkout, delivery
 from test_bridge_branch import context
 
 
@@ -23,7 +23,7 @@ class LocalCheckout(TestCase):
         self.head.write_text("ref: refs/heads/feature/A\n")
         self.enterContext(chdir(self.root))
         self.enterContext(patch.object(delivery, "wake"))
-        self.cfg = self.base / "recall.json"
+        self.cfg = self.base / "eternityx.json"
         self.options = dict(url="http://127.0.0.1:1", token="fixture", cwds=[str(self.root)],
                             learning=True, learning_proof=secrets.token_hex(32))
         self.plan = "我确认春水项目先在甲机试运行。"
@@ -33,10 +33,10 @@ class LocalCheckout(TestCase):
 
     def provider(self, **kwargs):
         with patch.dict(sys.modules, {"agent.memory_provider": SimpleNamespace(MemoryProvider=object)}):
-            from adapters.recall.provider import RecallProvider
+            from adapters.eternityx.provider import EternityXProvider
         self.cfg.write_text(json.dumps(self.options))
         self.cfg.chmod(0o600)
-        p = RecallProvider()
+        p = EternityXProvider()
         p.initialize("synthetic", hermes_home=self.base, platform=kwargs.pop("platform", "cli"), **kwargs)
         return p
 

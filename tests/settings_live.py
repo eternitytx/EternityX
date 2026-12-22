@@ -71,7 +71,7 @@ def seed(store):
     def legacy(label):
         return store.auth(store.issue(who[1], who[0], label, "write", True, network=True), network=True)
     a, b = (legacy("移动工作机") for _ in range(2))
-    general = legacy("Recall HTTP API")
+    general = legacy("EternityX HTTP API")
     legacy(device)  # A name collision with no verified placement.
     store.search(a, "印刷", 1)
     with tempfile.TemporaryDirectory() as tmp:
@@ -97,7 +97,7 @@ def seed(store):
 def run():
     with (
         tempfile.TemporaryDirectory() as lab, socket.socket() as sock,
-        patch.dict(os.environ, {"HOME":lab, "RECALL_FILE_GUARD":""}),
+        patch.dict(os.environ, {"HOME":lab, "ETERNITYX_FILE_GUARD":""}),
         patch.object(Assistant, "config", return_value=None),
         patch.object(agent_models, "complete", side_effect=AssertionError("unexpected model call")) as calls,
     ):
@@ -126,6 +126,6 @@ def run():
 
 if __name__ == "__main__":
     for variable in list(os.environ):
-        if variable.startswith("RECALL_"):
+        if variable.startswith("ETERNITYX_"):
             del os.environ[variable]
     run()

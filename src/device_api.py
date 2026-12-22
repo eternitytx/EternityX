@@ -60,7 +60,7 @@ class Connect(records.Strict):
 KIT = (
     "device_setup.py", "mac/codex_setup.py", "mac/remote_mcp.py", "adapters/__init__.py",
     "adapters/device_mcp.py", "adapters/codex_hook.py",
-    *("adapters/recall/" + name for name in (
+    *("adapters/eternityx/" + name for name in (
         "__init__.py", "activity.py", "ask.py", "checkout.py", "client.py", "delivery.py",
         "drafts.py", "draft_context.py", "evidence.py", "images.py", "learning.py", "project.py", "provider.py",
         "turn_consent.py", "plugin.yaml",

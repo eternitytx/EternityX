@@ -118,12 +118,12 @@ def evaluate(home, model, total):
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument(
-        "--model", type=Path, default=os.getenv("RECALL_MODEL"), required=not os.getenv("RECALL_MODEL")
+        "--model", type=Path, default=os.getenv("ETERNITYX_MODEL"), required=not os.getenv("ETERNITYX_MODEL")
     )
     p.add_argument("--rows", type=int, default=len(CORPUS))
     p.add_argument("--scratch", type=Path)
     a = p.parse_args()
     if a.rows < len(CORPUS):
         p.error(f"at least {len(CORPUS)} rows")
-    with tempfile.TemporaryDirectory(dir=a.scratch, prefix="recall-benchmark-") as tmp:
+    with tempfile.TemporaryDirectory(dir=a.scratch, prefix="eternityx-benchmark-") as tmp:
         print(json.dumps(evaluate(Path(tmp), a.model, a.rows), ensure_ascii=False, indent=2))

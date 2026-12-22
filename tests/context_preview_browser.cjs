@@ -24,7 +24,7 @@ async function exercise(browser) {
   page.setDefaultTimeout(8500);
   page.on("pageerror", e => errors.push(e.message));
   await page.route("**/*", r => r.request().url().startsWith(base) ? r.continue() : r.abort());
-  await page.addInitScript(value => sessionStorage.setItem("recall-session", value), token);
+  await page.addInitScript(value => sessionStorage.setItem("eternityx-session", value), token);
   await page.goto(base + "#calls");
   const open = page.getByRole("button", { name: "预览当时的召回片段" });
   const modal = page.locator("#contextPreview");

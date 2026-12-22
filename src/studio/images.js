@@ -111,7 +111,7 @@
       canvas.width = canvas.height = 0;
     }
   }
-  window.recallImages = function () {
+  window.eternityxImages = function () {
     if (!store || !token) return;
     const identity = token,
       { project, user } = store;

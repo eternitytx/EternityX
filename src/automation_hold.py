@@ -119,7 +119,7 @@ def set_paused(db, who, *, daily, paused):
 # Validate *existing* evidence against the stored, currently valid grants.
 # Scope is local to one call, one read snapshot and one owner. It can never
 # bypass an actual revocation, private flag, policy change or dispatch gate.
-_review = ContextVar("existing_recall_evidence", default=None)
+_review = ContextVar("existing_eternityx_evidence", default=None)
 
 
 @contextmanager

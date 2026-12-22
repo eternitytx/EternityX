@@ -69,7 +69,7 @@ class TopicTest(unittest.TestCase):
         self.add("专项终审", "历史质检任务", lane="prior")
         self.add("专项终审", "历史质检任务", date="2026-08-01")
         self.add("专项首轮审核", "历史质检任务", lane="review")
-        self.add("首轮审核", "历史质检任务", body="recall-key://" + "1"*32)
+        self.add("首轮审核", "历史质检任务", body="eternityx-key://" + "1"*32)
         args = dict(query="专项", category="历史质检任务", month="2026-07",
                     topic="质检与复盘", subtopic="首轮审核", lane="library", limit=8)
         data = self.search(**args)

@@ -10,7 +10,7 @@ import managed_evidence
 import memory_events
 import private_review_apply
 import review_evidence
-from adapters.recall import draft_context
+from adapters.eternityx import draft_context
 from ranking import normalize
 from review_tools import _probes
 

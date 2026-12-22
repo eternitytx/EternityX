@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import test_bridge_branch as codex
 import test_bridge_hermes_checkout as hermes
-from adapters.recall import learning
+from adapters.eternityx import learning
 
 
 class DailyLanguage(TestCase):
@@ -26,7 +26,7 @@ class DailyLanguage(TestCase):
              [("assistant", "propose", "青枫项目改完了,三项回归都过了")]),
             ("青枫项目构建失败，复测两次仍失败。", "", [("user", "propose", "青枫项目构建失败,复测两次仍失败")]),
         )
-        with patch.object(codex.Recall, "request", return_value=codex.context()):
+        with patch.object(codex.EternityX, "request", return_value=codex.context()):
             for index, (query, answer, expected) in enumerate(cases):
                 with self.subTest(query=query):
                     lab.event(str(index), query)
@@ -81,7 +81,7 @@ class DailyLanguage(TestCase):
 
     def test_two_personal_patterns_are_review_only_in_delivery(self):
         lab = self.fixture(codex.BranchBridge)
-        with patch.object(codex.Recall, "request", return_value=codex.context()):
+        with patch.object(codex.EternityX, "request", return_value=codex.context()):
             for index, text in enumerate(("以后给我发进度时都带上版本号。", "每次给我寄样品的时候，都附上检测日期。",
                                           "我手头的收据一般先拍照再按月份归档。", "我拿到的照片通常先编号，再按批次整理。")):
                 with self.subTest(text=text):

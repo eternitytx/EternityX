@@ -10,7 +10,7 @@ if __name__ == "__main__":
     tests = Path(__file__).resolve().parent
     sys.path[:0] = [str(tests.parent), str(tests)]
 
-from adapters.recall.learning import analyze, eligible_turn, extract, extract_assistant, permitted_turn
+from adapters.eternityx.learning import analyze, eligible_turn, extract, extract_assistant, permitted_turn
 from learning_cases import CASES
 from learning_conversational_cases import CASES as CONVERSATIONAL
 
@@ -68,7 +68,7 @@ def evaluate(cases):
     return {
         "counts": {key: counts[key] for key in ("total", "tp", "fp", "tn", "fn", "exact")},
         "precision": tp / (tp + fp) if tp + fp else None,
-        "recall": tp / (tp + fn),
+        "eternityx": tp / (tp + fn),
         "groups": dict(groups),
         "failures": failures,
     }

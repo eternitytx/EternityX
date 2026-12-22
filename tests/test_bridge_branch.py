@@ -12,9 +12,9 @@ from unittest import TestCase
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from adapters import Recall, codex_hook
-from adapters.recall import activity, delivery, learning
-from adapters.recall.client import _START_NOTICE
+from adapters import EternityX, codex_hook
+from adapters.eternityx import activity, delivery, learning
+from adapters.eternityx.client import _START_NOTICE
 
 
 def context(*items):
@@ -33,12 +33,12 @@ class BranchBridge(TestCase):
         self.select("feature/A")
         self.here = self.project / "nested"
         self.here.mkdir()
-        self.profile = home / "recall.json"
+        self.profile = home / "eternityx.json"
         self.profile.write_text(json.dumps(dict(url="http://127.0.0.1:1", token="fake-credential",
             learning=True, learning_proof=secrets.token_hex(32), learning_identity="codex_desktop",
             codex_home=str(home), cwds=[str(self.project)])))
         self.profile.chmod(0o600)
-        self.api = Recall(self.profile)
+        self.api = EternityX(self.profile)
         self.enterContext(patch.dict(os.environ, {"CODEX_HOME": str(home), "GIT_DIR": "/ignored"}))
         with closing(sqlite3.connect(home / "state_5.sqlite")) as db, db:
             db.execute("CREATE TABLE threads(id,source,thread_source,agent_path,attached_thread_parent_id,originator)")
@@ -62,7 +62,7 @@ class BranchBridge(TestCase):
 
     def test_checkout_and_legacy_fallback(self):
         query = "继续春水"
-        with patch.object(Recall, "request", return_value=context(self.decision)) as rpc:
+        with patch.object(EternityX, "request", return_value=context(self.decision)) as rpc:
             self.assertIn("甲机", str(self.event("first", query)))
             rpc.assert_called_once_with("context", dict(query=query, limit=4, branch="feature/A"), timeout=1.8)
             for i, value in enumerate(("feature/B", "feature/token-private", "fake-credential", "secret",
@@ -84,7 +84,7 @@ class BranchBridge(TestCase):
                 self.assertTrue(self.event("unknown", query, session_id="missing-metadata"))
                 rpc.assert_called_once_with("context", dict(query=query, limit=4), timeout=1.8)
         bad = HTTPError("http://127.0.0.1", 422, "", {}, BytesIO(b"ignored"))
-        with patch.object(Recall, "request", side_effect=[bad, context(self.decision, self.preference)]) as rpc:
+        with patch.object(EternityX, "request", side_effect=[bad, context(self.decision, self.preference)]) as rpc:
             text = self.event("legacy", query)["hookSpecificOutput"]["additionalContext"]
             self.assertIn("中文", text)
             self.assertNotIn("甲机", text)
@@ -92,7 +92,7 @@ class BranchBridge(TestCase):
             self.assertEqual(rpc.call_count, 2)
             self.assertEqual(rpc.call_args.args[1], dict(query=query, limit=4))
             self.assertLess(rpc.call_args.kwargs["timeout"], 1.8)
-        with patch.object(Recall, "request", side_effect=HTTPError("", 403, "", {}, None)) as rpc:
+        with patch.object(EternityX, "request", side_effect=HTTPError("", 403, "", {}, None)) as rpc:
             self.assertFalse(self.event("denied", query))
             self.assertEqual(rpc.call_count, 1)
 
@@ -112,7 +112,7 @@ class BranchBridge(TestCase):
             self.select("fix/C")
             return context(self.decision)
 
-        with patch.object(Recall, "request", side_effect=switched):
+        with patch.object(EternityX, "request", side_effect=switched):
             self.assertFalse(self.event("changed", "继续春水"))
         for invalid in ("a" * 40, "ref: refs/tags/latest", "ref: refs/heads/feature/A\nsecret"):
             self.head.write_text(invalid)
@@ -149,7 +149,7 @@ class BranchBridge(TestCase):
     def test_replay_keeps_source_and_filters_uncertain_progress_only(self):
         plan, preference = "我确认春水项目先在甲机试运行。", "默认用中文输出周报。"
         mixed = plan + preference
-        with patch.object(Recall, "request", return_value=context()):
+        with patch.object(EternityX, "request", return_value=context()):
             self.event("mixed", mixed)
             self.event("mixed")
             with patch.object(self.api, "request", side_effect=TimeoutError):
@@ -197,7 +197,7 @@ class BranchBridge(TestCase):
             item = dict(self.decision)
             if name != "missing":
                 item["title"] += " · 分支 feature/A"
-            with patch.object(Recall, "request", return_value=context(item)):
+            with patch.object(EternityX, "request", return_value=context(item)):
                 self.assertTrue(self.event(name + "-read", "继续春水"))
                 if name == "different":
                     self.select("feature/B")
@@ -214,7 +214,7 @@ class BranchBridge(TestCase):
             if not proof:
                 current.pop("learning_proof")
             self.profile.write_text(json.dumps(current))
-            with patch.object(Recall, "request", return_value=context(self.preference)) as rpc:
+            with patch.object(EternityX, "request", return_value=context(self.preference)) as rpc:
                 self.assertTrue(self.event(f"plain-{enabled}-{proof}", "继续春水"))
                 rpc.assert_called_once_with("context", dict(query="继续春水", limit=4), timeout=1.8)
 
@@ -223,7 +223,7 @@ class BranchBridge(TestCase):
 
         record = dict(self.decision, title=self.decision["title"] + " · 分支 feature/A",
                       client="fixture", excerpt=self.decision["content"], _release_note="尚无上线证据")
-        with patch.object(Recall, "request", return_value=automatic.render_context([record])):
+        with patch.object(EternityX, "request", return_value=automatic.render_context([record])):
             self.assertTrue(self.event("read", "继续春水"))
             self.event("edit", "试运行改在乙机，甲机方案作废。")
             self.event("edit")

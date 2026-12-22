@@ -83,11 +83,11 @@ def hermes(case):
     require(
         home.parent == Path(os.environ["HOME"]) and Path(get_hermes_home()).resolve() == home, "profile"
     )
-    provider = load_memory_provider("recall", register_skills=False)
+    provider = load_memory_provider("eternityx", register_skills=False)
     require(
         provider
         and provider.is_available()
-        and Path(inspect.getfile(type(provider))).resolve() == home / "plugins/recall/provider.py",
+        and Path(inspect.getfile(type(provider))).resolve() == home / "plugins/eternityx/provider.py",
         "plugin",
     )
     manager = MemoryManager()
@@ -145,7 +145,7 @@ def run(profile, case):
     channel = case.split("-", 1)[0]
     api = pair.preflight(profile, channel)
     with (
-        tempfile.TemporaryDirectory(prefix="recall-synthetic-") as tmp,
+        tempfile.TemporaryDirectory(prefix="eternityx-synthetic-") as tmp,
         ThreadingHTTPServer(("127.0.0.1", 0), Probe) as server,
     ):
         root = Path(tmp).resolve()
@@ -163,12 +163,12 @@ def run(profile, case):
             PYTHONDONTWRITEBYTECODE="1",
         )
         if channel == "hermes":
-            python = os.environ["RECALL_HERMES_PYTHON"]
-            source = os.environ["RECALL_HERMES_SOURCE"]
+            python = os.environ["ETERNITYX_HERMES_PYTHON"]
+            source = os.environ["ETERNITYX_HERMES_SOURCE"]
             require(
                 Path(python).is_absolute() and Path(source).is_absolute() and ":" not in source, "runtime"
             )
-            env.update(RECALL_HERMES_PYTHON=python, PYTHONPATH=source, HERMES_HOME=str(root / "hermes"))
+            env.update(ETERNITYX_HERMES_PYTHON=python, PYTHONPATH=source, HERMES_HOME=str(root / "hermes"))
         server.fixture, server.proof, server.channel = api.token, api.learning_proof, channel
         server.counts, server.observed = [], dict(items=0)
         thread = threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True)
@@ -176,7 +176,7 @@ def run(profile, case):
         try:
             with patch.dict(os.environ, env, clear=True):
                 home = pair.copy_profile(root, cwd, server)
-                path = home / "recall.json"
+                path = home / "eternityx.json"
                 path.write_text(json.dumps({**json.loads(path.read_text()), "url": api.url}))
                 if channel == "codex":
                     with turns.client(cwd, server, disposable_desktop=True) as send:
@@ -211,7 +211,7 @@ def run(profile, case):
                         text=True,
                         timeout=30,
                     )
-                    # Expose only known assertion codes, never host stderr or recalled text.
+                    # Expose only known assertion codes, never host stderr or retrieved text.
                     if proc.returncode and case == "hermes-release":
                         for code in ("missing_unknown_release", "missing_or_duplicate_test_evidence",
                                      "wrong_test_source", "conflicting_release", "followup_not_ready",

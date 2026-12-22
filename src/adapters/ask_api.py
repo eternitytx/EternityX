@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_serializer, model_validator
 
-from .recall import ask
+from .eternityx import ask
 from file_guard import local_scan
 
 

@@ -12,8 +12,8 @@ from starlette.responses import JSONResponse
 import library
 import pending_drafts
 from adapters import HandoffError, ask_api
-from adapters.recall import ask, images
-from adapters.protocol import INSTRUCTIONS, RecallMCP, register_tools
+from adapters.eternityx import ask, images
+from adapters.protocol import INSTRUCTIONS, EternityXMCP, register_tools
 
 
 class McpEndpoint:
@@ -24,7 +24,7 @@ class McpEndpoint:
         self.origin = f"http://127.0.0.1:{port}"
         # Keep the SDK tool cache separate for each grant and explicit host opt-in.
         for grant, enabled in product(("read", "write"), (False, True)):
-            server = RecallMCP(
+            server = EternityXMCP(
                 "EternityX",
                 host="127.0.0.1",
                 port=port,
@@ -51,7 +51,7 @@ class McpEndpoint:
         # ASGI transport is in-process, never follows a host-supplied URL or redirect.
         request = context.request_context.request
         scope = request.scope
-        if not scope.get("recall_consult") or not scope["recall_actor"]["private"]:
+        if not scope.get("eternityx_consult") or not scope["eternityx_actor"]["private"]:
             raise ask.AskError("unauthorized")
         body = ask.consult_payload(**arguments)
 
@@ -60,11 +60,11 @@ class McpEndpoint:
         async def recheck():
             try:
                 current = await run_in_threadpool(
-                    self.store.auth, authorization[7:], network=bool(scope.get("recall_network"))
+                    self.store.auth, authorization[7:], network=bool(scope.get("eternityx_network"))
                 )
             except PermissionError:
                 raise ask.AskError("unauthorized") from None
-            original = scope["recall_actor"]
+            original = scope["eternityx_actor"]
             if not current["private"] or any(
                 current[k] != original[k] for k in ("id", "user", "project", "access")
             ):
@@ -73,11 +73,11 @@ class McpEndpoint:
 
         async def forward(inner, receive, send):
             # Preserve the validated socket identity, never forwarded/proxy headers.
-            inner.update(scope["recall_origin"])
+            inner.update(scope["eternityx_origin"])
             current = await recheck()
-            if scope.get("recall_network"):
-                inner.update(recall_network=True, recall_actor=current)
-            await scope["recall_parent"](inner, receive, send)
+            if scope.get("eternityx_network"):
+                inner.update(eternityx_network=True, eternityx_actor=current)
+            await scope["eternityx_parent"](inner, receive, send)
 
         try:
             async with asyncio.timeout(ask.CONSULT_TIMEOUT), httpx.AsyncClient(
@@ -95,11 +95,11 @@ class McpEndpoint:
         return ask.checked(response.json(), body)
 
     def draft_access(self, context):
-        actor = context.request_context.request.scope["recall_actor"]
+        actor = context.request_context.request.scope["eternityx_actor"]
         return self.store.capabilities(actor)["features"]
 
     def backend(self, context):
-        actor = context.request_context.request.scope["recall_actor"]
+        actor = context.request_context.request.scope["eternityx_actor"]
 
         def route(path, body=None):
             if path == "capabilities":
@@ -154,8 +154,8 @@ class McpEndpoint:
             if (len(headers.getlist("authorization")) != 1 or "x-api-key" in headers
                     or not h.startswith("Bearer ")):
                 raise PermissionError()
-            c = await run_in_threadpool(self.store.auth, h[7:], network=bool(scope.get("recall_network")))
-            if scope.get("recall_network") and scope["recall_actor"]["id"] != c["id"]:
+            c = await run_in_threadpool(self.store.auth, h[7:], network=bool(scope.get("eternityx_network")))
+            if scope.get("eternityx_network") and scope["eternityx_actor"]["id"] != c["id"]:
                 raise PermissionError()
             if c["access"] not in ("read", "write"):
                 raise PermissionError()
@@ -165,13 +165,13 @@ class McpEndpoint:
                 status_code=401,
                 headers={"WWW-Authenticate": "Bearer"},
             )(scope, receive, send)
-        enabled = bool(c["private"]) and headers.getlist("x-recall-consult") == ["1"]
+        enabled = bool(c["private"]) and headers.getlist("x-eternityx-consult") == ["1"]
         # Starlette mutates app, path and route during dispatch. Leave the outer
         # request untouched and scope the opt-in to this one authenticated call.
-        inner = dict(scope, recall_actor=c, path="/mcp", recall_consult=enabled)
+        inner = dict(scope, eternityx_actor=c, path="/mcp", eternityx_consult=enabled)
         if enabled:
-            inner["recall_parent"] = scope["app"]
-            inner["recall_origin"] = {
+            inner["eternityx_parent"] = scope["app"]
+            inner["eternityx_origin"] = {
                 key: scope[key] for key in ("server", "client", "scheme") if key in scope
             }
         await self.apps[c["access"], enabled](inner, receive, send)

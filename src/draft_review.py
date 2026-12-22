@@ -6,7 +6,7 @@ import re
 import time
 from datetime import datetime
 
-from adapters.recall import draft_context
+from adapters.eternityx import draft_context
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS draft_access(
@@ -288,7 +288,7 @@ def reopen_archive(db, who, queue, proof, turns, previous):
 
 def _boundary_reason(title, summary):
     # Explain an existing denial locally. Never send blocked text to get an explanation.
-    from adapters.recall import learning
+    from adapters.eternityx import learning
     for label, field in (("标题", title), ("摘要", summary)):
         if learning.permitted_turn(field):
             continue
@@ -416,7 +416,7 @@ def assess(db, who, queue, row, turns=None):
 
 
 def verdict(item):
-    from adapters.recall.client import blocked
+    from adapters.eternityx.client import blocked
 
     if item == {"decision": "approve", "reason": ""}:
         return "approve", ""
@@ -674,7 +674,7 @@ def operator():
         import os
         from file_guard import local_scan
 
-        if not os.environ.get("RECALL_FILE_GUARD"):
+        if not os.environ.get("ETERNITYX_FILE_GUARD"):
             raise PermissionError("missing guard")
         store.encoder = Encoder(base / "models/bge-small-zh-v1.5-f16.gguf")
         with store.db() as db:

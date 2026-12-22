@@ -23,12 +23,12 @@ import runtime_config
 
 BASE = Path(__file__).resolve().parent
 SUPPORT = Path.home() / "Library/Application Support"
-BRIDGE = SUPPORT / "Recall Beta Bridge"
+BRIDGE = SUPPORT / "EternityX Bridge"
 ROOT = runtime_config.root()
 DATA = ROOT / "data"
 RUN = ROOT / "run"
-HOST = os.environ.get("RECALL_SSH_HOST", "")
-DESTINATION = hashlib.sha256((HOST + "\0" + os.environ.get("RECALL_REMOTE_PROFILE", "")).encode()).hexdigest()[:12]
+HOST = os.environ.get("ETERNITYX_SSH_HOST", "")
+DESTINATION = hashlib.sha256((HOST + "\0" + os.environ.get("ETERNITYX_REMOTE_PROFILE", "")).encode()).hexdigest()[:12]
 CONTROL = BRIDGE / f"{DESTINATION}.sock"
 PID = RUN / "server.json"
 # Use separate local and server ports for SSH forwarding.
@@ -89,7 +89,7 @@ def verified(info):
     status = request("/health")
     if (
         not info.get("instance")
-        or status.get("service") != "Recall"
+        or status.get("service") != "EternityX"
         or status.get("instance") != info["instance"]
         or status.get("dimensions") != 512
     ):
@@ -127,11 +127,11 @@ def assist_options(root):
         or not all(isinstance(v, str) and v.strip() for v in data.values())
     ):
         raise RuntimeError("请在 assist.json 中填写 url、model 和可选的 key_file 加密引用")
-    config = {"RECALL_ASSIST_URL": data["url"], "RECALL_ASSIST_MODEL": data["model"]}
+    config = {"ETERNITYX_ASSIST_URL": data["url"], "ETERNITYX_ASSIST_MODEL": data["model"]}
     if (root / "assist.key").exists():
         raise RuntimeError("不自动读取旧的明文 assist.key，请改用 key_file 加密文件")
     if "key_file" in data:
-        config["RECALL_ASSIST_KEY_FILE"] = data["key_file"]
+        config["ETERNITYX_ASSIST_KEY_FILE"] = data["key_file"]
     from assist import Assistant
 
     if not Assistant.config(config):
@@ -169,7 +169,7 @@ def server_action(action):
             raise RuntimeError("有其他版本的 EternityX 正在运行，请先关闭旧版")
         user, project = identity(ROOT)
         secure_dir(DATA)
-        if not (DATA / "recall.sqlite").is_file():
+        if not (DATA / "eternityx.sqlite").is_file():
             raise RuntimeError("未找到已校验的数据库")
         if action in ("ticket", "images-ticket"):
             if not running:
@@ -200,23 +200,23 @@ def server_action(action):
             k: v
             for k, v in os.environ.items()
             if k in ("PATH", "HOME", "LANG", "USER", "TMPDIR", "SHELL",
-                      "RECALL_FLASH_URL", "RECALL_FLASH_MODEL", "RECALL_ASTRA_URL", "RECALL_ASTRA_MODEL")
+                      "ETERNITYX_FLASH_URL", "ETERNITYX_FLASH_MODEL", "ETERNITYX_ASTRA_URL", "ETERNITYX_ASTRA_MODEL")
         }
         instance = secrets.token_hex(12)
         env.update(assist_options(ROOT / "config"))
         config = ROOT / "config/http.json"
         if config.exists():
-            env["RECALL_HTTP_CONFIG"] = str(config)
+            env["ETERNITYX_HTTP_CONFIG"] = str(config)
         env.update(
-            RECALL_PROFILE=str(runtime_config.profile()),
-            RECALL_HOME=str(DATA),
-            RECALL_PORT=str(PORT),
-            RECALL_FORWARD_PORT=str(FORWARD_PORT),
-            RECALL_INSTANCE=instance,
-            RECALL_MODEL=str(ROOT / "models" / MODEL),
-            RECALL_FILE_GUARD=str(runtime_config.profile() / ".recall-keys" / "reject"),
+            ETERNITYX_PROFILE=str(runtime_config.profile()),
+            ETERNITYX_HOME=str(DATA),
+            ETERNITYX_PORT=str(PORT),
+            ETERNITYX_FORWARD_PORT=str(FORWARD_PORT),
+            ETERNITYX_INSTANCE=instance,
+            ETERNITYX_MODEL=str(ROOT / "models" / MODEL),
+            ETERNITYX_FILE_GUARD=str(runtime_config.profile() / ".eternityx-keys" / "reject"),
         )
-        with (RUN / "recall.log").open("ab") as log:
+        with (RUN / "eternityx.log").open("ab") as log:
             proc = subprocess.Popen(
                 [sys.executable, "-B", str(BASE / "eternityx.py"), "serve"],
                 env=env,
@@ -251,7 +251,7 @@ def server_action(action):
             time.sleep(0.1)
         if proc.poll() is None:
             proc.terminate()
-        raise RuntimeError("远程服务未能就绪，请检查配置目录下的 Recall/run/recall.log")
+        raise RuntimeError("远程服务未能就绪，请检查配置目录下的 EternityX/run/eternityx.log")
 
 
 def _pinned_address(diagnostic):

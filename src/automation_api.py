@@ -297,11 +297,11 @@ def change(db, queue, actor, who, cmd):
 
 def observe(store, actor, request, *, query=None, items=()):
     """Optional signed host counters. Never fail a normal request or persist the header."""
-    values = request.headers.getlist("x-recall-activity")
+    values = request.headers.getlist("x-eternityx-activity")
     if len(values) != 1 or len(values[0]) > 320:
         return
     try:
-        from adapters.recall.delivery import decode_activity
+        from adapters.eternityx.delivery import decode_activity
 
         with store.db() as db:
             db.execute("PRAGMA busy_timeout=8")

@@ -19,7 +19,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from file_guard import fingerprint
 
 ID = re.compile(r"[0-9a-f]{32}")
-REF = re.compile(r"recall-key://([0-9a-f]{32})(?![a-zA-Z0-9])")
+REF = re.compile(r"eternityx-key://([0-9a-f]{32})(?![a-zA-Z0-9])")
 SLOT = "{keyfile}"
 MAX_VALUE = 4096
 
@@ -75,22 +75,22 @@ def check_value(value):
 class Vault:
     def __init__(self, base=None, *, initialize=False):
         home = runtime_config.profile() if base is None else Path(base)
-        self.root = secure_dir(home / "Recall", initialize)
+        self.root = secure_dir(home / "EternityX", initialize)
         self.directory = secure_dir(self.root / "vault", initialize)
-        self.private = secure_dir(home / ".recall-keys", initialize)
+        self.private = secure_dir(home / ".eternityx-keys", initialize)
         master = self.private / "vault-v1.key"
         if initialize and not master.exists():
-            if any(self.directory.glob("*.recallkey")):
+            if any(self.directory.glob("*.eternityxkey")):
                 raise PermissionError("已有密文，需先恢复对应解密钥匙")
             exclusive(master, secrets.token_bytes(32))
         key = read_private(master)
         if len(key) != 32:
             raise ValueError("解密钥匙校验失败")
-        self._mac = hmac.digest(key, b"Recall/v1/keyed-identifiers", "sha256")
-        self._aead = AESGCM(hmac.digest(key, b"Recall/v1/encryption", "sha256"))
+        self._mac = hmac.digest(key, b"EternityX/v1/keyed-identifiers", "sha256")
+        self._aead = AESGCM(hmac.digest(key, b"EternityX/v1/encryption", "sha256"))
         marker = self.private / "vault-v1.check"
-        tag = self.tag(b"Recall/v1/check").encode()
-        if initialize and not marker.exists() and not any(self.directory.glob("*.recallkey")):
+        tag = self.tag(b"EternityX/v1/check").encode()
+        if initialize and not marker.exists() and not any(self.directory.glob("*.eternityxkey")):
             exclusive(marker, tag)
         if not hmac.compare_digest(read_private(marker), tag):
             raise PermissionError("解密钥匙不匹配")
@@ -105,15 +105,15 @@ class Vault:
     def resolve(self, ref):
         ref = str(ref)
         if m := REF.fullmatch(ref):
-            return self.directory / (m[1] + ".recallkey")
+            return self.directory / (m[1] + ".eternityxkey")
         p = Path(ref).expanduser()
-        if p.parent != self.directory or p.suffix != ".recallkey" or not ID.fullmatch(p.stem):
-            raise ValueError("仅接受本库的加密文件或 recall-key 引用")
+        if p.parent != self.directory or p.suffix != ".eternityxkey" or not ID.fullmatch(p.stem):
+            raise ValueError("仅接受本库的加密文件或 eternityx-key 引用")
         return p
 
     def seal(self, owner, project, value, locked=False):
         uid = self.identify(owner, project, value, locked)
-        p = self.resolve("recall-key://" + uid)
+        p = self.resolve("eternityx-key://" + uid)
         head = dict(v=1, id=uid)
         payload = dict(
             owner=owner, project=project, locked=bool(locked), value=base64.b64encode(value).decode()
@@ -144,7 +144,7 @@ class Vault:
         root = secure_dir(self.private / "reject", True)
         if not (root / "check.key").exists() and not any(root.glob("*.reject")):
             exclusive(root / "check.key", secrets.token_bytes(32))
-        for f in self.directory.glob("*.recallkey"):
+        for f in self.directory.glob("*.eternityxkey"):
             _, value = self._open(f)
             self._register(f.stem, value)
 
@@ -201,7 +201,7 @@ class Vault:
         """This is the only network purpose. Pin the complete endpoint and model."""
         from assist import Assistant
 
-        checked = Assistant.config({"RECALL_ASSIST_URL": url, "RECALL_ASSIST_MODEL": model})
+        checked = Assistant.config({"ETERNITYX_ASSIST_URL": url, "ETERNITYX_ASSIST_MODEL": model})
         if not checked or (checked.url, checked.model) != (url, model):
             raise ValueError("模型配置无效")
         p = self.resolve(ref)
@@ -346,7 +346,7 @@ def main():
             raise PermissionError("禁止在控制台明文输入")
         raw = sys.stdin.buffer.read(MAX_VALUE + 1) if args.pipe else prompt(args.dialog)
         p = vault.seal(args.owner, args.project, raw)
-        print(f"recall-key://{p.stem}\n{p}")
+        print(f"eternityx-key://{p.stem}\n{p}")
         return 0
     if args.action == "check":
         info = vault.check(args.ref)

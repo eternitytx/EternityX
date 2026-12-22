@@ -1,6 +1,6 @@
 # 自动记忆的本地提炼规则
 
-`src/adapters/recall/learning.py` 在客户端选择最少量的原文证据，服务端用同一套规则重新判断。规则依赖 Python 标准库和同包的客户端过滤函数。提炼过程不读取历史会话、不调用模型，也不自行写库。当前身份、客户端、项目、开关和事件去重均由宿主与服务端核验，文本不能赋予权限。
+`src/adapters/eternityx/learning.py` 在客户端选择最少量的原文证据，服务端用同一套规则重新判断。规则依赖 Python 标准库和同包的客户端过滤函数。提炼过程不读取历史会话、不调用模型，也不自行写库。当前身份、客户端、项目、开关和事件去重均由宿主与服务端核验，文本不能赋予权限。
 
 ## 一轮对话的处理顺序
 
@@ -47,7 +47,7 @@ python3 -I -B -S - <<'PY'
 import os, sys, unittest
 sys.path[:0] = [os.path.join(os.getcwd(), "src"), os.path.join(os.getcwd(), "tests")]
 unittest.main(module=None, argv=[
-    "run", "test_learning_boundaries", "test_learning_rules", "test_recall_opt_out"
+    "run", "test_learning_boundaries", "test_learning_rules", "test_eternityx_opt_out"
 ])
 PY
 ```

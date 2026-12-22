@@ -7,7 +7,7 @@ from collections import defaultdict
 from typing import NamedTuple
 import re
 
-from adapters.recall import learning
+from adapters.eternityx import learning
 import astra_full
 import atlas
 import brain_filing

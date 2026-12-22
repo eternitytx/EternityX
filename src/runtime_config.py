@@ -8,32 +8,31 @@ from urllib.parse import urlsplit
 
 def profile():
     support = Path.home() / "Library/Application Support"
-    legacy = support / "Recall Beta"
-    default = legacy if os.path.lexists(legacy) else support / "EternityX"
-    folder = Path(os.getenv("RECALL_PROFILE", default)).expanduser()
+    default = support / "EternityX"
+    folder = Path(os.getenv("ETERNITYX_PROFILE", default)).expanduser()
     if not folder.is_absolute() or ".." in folder.parts:
-        raise ValueError("RECALL_PROFILE 必须使用绝对路径")
+        raise ValueError("ETERNITYX_PROFILE 必须使用绝对路径")
     return folder
 
 
 def root():
-    return profile() / "Recall"
+    return profile() / "EternityX"
 
 
 def endpoint(role, default):
-    value = (os.getenv(f"RECALL_{role}_URL") or default).strip().rstrip("/")
+    value = (os.getenv(f"ETERNITYX_{role}_URL") or default).strip().rstrip("/")
     parsed = urlsplit(value)
     if (not parsed.hostname or parsed.port == 0 or "\\" in value or parsed.scheme != "https" or parsed.username is not None
             or parsed.password is not None or parsed.query or parsed.fragment
             or any(c.isspace() or not c.isprintable() for c in value)):
-        raise ValueError(f"RECALL_{role}_URL 需要不含凭据或查询参数的 HTTPS 地址")
+        raise ValueError(f"ETERNITYX_{role}_URL 需要不含凭据或查询参数的 HTTPS 地址")
     return value
 
 
 def model(role, default):
-    name = os.getenv(f"RECALL_{role}_MODEL") or default
+    name = os.getenv(f"ETERNITYX_{role}_MODEL") or default
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._:/@+-]{0,127}", name):
-        raise ValueError(f"RECALL_{role}_MODEL 无效")
+        raise ValueError(f"ETERNITYX_{role}_MODEL 无效")
     return name
 
 
@@ -46,7 +45,7 @@ if FLASH_URL == ASTRA_URL or FLASH_MODEL == ASTRA_MODEL:
 
 
 def prepare(user, project):
-    """Initialize only the selected operator profile, never another DB under RECALL_HOME."""
+    """Initialize only the selected operator profile, never another DB under ETERNITYX_HOME."""
     from local_keys import identity
     from vault import Vault, canonical, exclusive, secure_dir
 
@@ -64,5 +63,5 @@ def prepare(user, project):
     owner = identity(root())
     vault = Vault(initialize=True)
     vault.guards()
-    os.environ["RECALL_FILE_GUARD"] = str(vault.private / "reject")
+    os.environ["ETERNITYX_FILE_GUARD"] = str(vault.private / "reject")
     return owner

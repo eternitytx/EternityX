@@ -15,13 +15,13 @@ from fastapi.testclient import TestClient
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-from adapters.recall.client import handoff_schema
+from adapters.eternityx.client import handoff_schema
 from memory import Store
 from eternityx import app_for
 from test_bridge_handoff import FOCUSED, FOUND, ROOT, TOKEN, Service
 from test_store import Stub
 
-TOOL = "recall_handoff"
+TOOL = "eternityx_handoff"
 INVALID = [{}] + [dict(FOCUSED, **fields) for fields in (
     {"topic": " "}, {"topic": ["hidden"]}, {"owner": "hidden"},
     {"branch": "/Users/hidden/data"}, {"focus": "token=hidden"},
@@ -43,7 +43,7 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(server.server_close)
         self.addCleanup(thread.join)
         self.addCleanup(server.shutdown)
-        self.config = self.home / "recall.json"
+        self.config = self.home / "eternityx.json"
         self.config.write_text(json.dumps(dict(
             url=f"http://127.0.0.1:{server.server_port}", token=TOKEN, author_id="member",
         )))
@@ -57,7 +57,7 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
         async with stdio_client(cmd) as (read, write), ClientSession(read, write) as client:
             await client.initialize()
             tools = {t.name: t for t in (await client.list_tools()).tools}
-            self.assertNotIn("recall_propose", tools)
+            self.assertNotIn("eternityx_propose", tools)
             self.assertTrue(tools[TOOL].annotations.readOnlyHint)
             self.assertEqual(tools[TOOL].inputSchema, handoff_schema())
             for args in INVALID:
@@ -81,8 +81,8 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
 
     def test_provider(self):
         with patch.dict(sys.modules, {"agent.memory_provider": SimpleNamespace(MemoryProvider=object)}):
-            from adapters.recall.provider import RecallProvider
-        provider = RecallProvider()
+            from adapters.eternityx.provider import EternityXProvider
+        provider = EternityXProvider()
         provider.initialize("s", hermes_home=self.home, platform="chat")
         schemas = {s["function"]["name"]: s["function"] for s in provider.get_tool_schemas()}
         self.assertEqual(schemas[TOOL]["parameters"], handoff_schema())

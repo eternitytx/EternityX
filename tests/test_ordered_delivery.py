@@ -18,10 +18,10 @@ from unittest.mock import patch
 
 import codex_learning_smoke as smoke
 import codex_turns as turns
-from adapters import Recall
+from adapters import EternityX
 from adapters.codex_hook import run
-from adapters.recall import delivery
-from adapters.recall.client import _START_NOTICE
+from adapters.eternityx import delivery
+from adapters.eternityx.client import _START_NOTICE
 from connect import provision
 import learn_store
 import learn_worker
@@ -35,16 +35,16 @@ SAVE = "记住：我的默认语言是中文。"
 class OrderedDelivery(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
-        self.cfg = self.root / "recall.json"
+        self.cfg = self.root / "eternityx.json"
         self.cfg.write_text(json.dumps(dict(url="http://127.0.0.1:1", token="fixture", learning=True,
                                             capture="off", cwd=str(self.root))))
         self.cfg.chmod(0o600)
-        self.api = Recall(self.cfg)
+        self.api = EternityX(self.cfg)
         self.now = int(time.time())
         self.enterContext(patch.object(delivery, "time", SimpleNamespace(time=lambda: self.now)))
         self.launch = delivery.wake
         self.wake = self.enterContext(patch.object(delivery, "wake"))
-        self.request = self.enterContext(patch.object(Recall, "request", return_value={"text": "", "items": []}))
+        self.request = self.enterContext(patch.object(EternityX, "request", return_value={"text": "", "items": []}))
 
     def add(self, label, message=SAVE):
         delivery.prompt(self.api, "main", label, str(self.root), message)
@@ -167,7 +167,7 @@ class OrderedDelivery(unittest.TestCase):
         self.add("after")
         self.cfg.write_text(json.dumps(dict(json.loads(self.cfg.read_text()), learning=False)))
         delivery.flush(self.api)
-        delivery.discard_disabled(Recall(self.cfg))
+        delivery.discard_disabled(EternityX(self.cfg))
         self.request.assert_not_called()
         self.assertEqual(self.jobs(), [])
 
@@ -194,10 +194,10 @@ class OrderedDelivery(unittest.TestCase):
 
     def test_hermes_match_and_veto_and_coalesced_process_start(self):
         with patch.dict(sys.modules, {"agent.memory_provider": SimpleNamespace(MemoryProvider=object)}):
-            from adapters.recall.provider import RecallProvider
+            from adapters.eternityx.provider import EternityXProvider
         self.add("waiting")
         self.wake.reset_mock()
-        p = RecallProvider()
+        p = EternityXProvider()
         p.initialize("main", platform="cli", hermes_home=self.root)
         p.on_turn_start(1, "禁止召回。" + LOOKUP)
         p.prefetch(LOOKUP)
@@ -238,12 +238,12 @@ class RecoveryReceiver(turns.Receiver):
         self.wfile.write(json.dumps(result).encode())
 
 
-@unittest.skipUnless(os.environ.get("RECALL_TEST_PROJECT_HOSTS") == "1", "installed Hermes and Codex")
+@unittest.skipUnless(os.environ.get("ETERNITYX_TEST_PROJECT_HOSTS") == "1", "installed Hermes and Codex")
 class RealHostRecovery(unittest.TestCase):
     def test_real_hosts_resume_after_a_read(self):
         helper = Path(__file__).with_name("learning_pair_hermes.py").resolve()
-        python, source = os.environ["RECALL_HERMES_PYTHON"], os.environ["RECALL_HERMES_SOURCE"]
-        with tempfile.TemporaryDirectory(prefix="recall-synthetic-") as tmp, \
+        python, source = os.environ["ETERNITYX_HERMES_PYTHON"], os.environ["ETERNITYX_HERMES_SOURCE"]
+        with tempfile.TemporaryDirectory(prefix="eternityx-synthetic-") as tmp, \
                 ThreadingHTTPServer(("127.0.0.1", 0), RecoveryReceiver) as server:
             root = Path(tmp).resolve()
             cwd = root / "project"
@@ -259,7 +259,7 @@ class RealHostRecovery(unittest.TestCase):
                     smoke.prepare(root, cwd, server)
                     home = provision(root / "hermes", root / "synthetic.json", "hermes", learning=True, capture="off")
                     for channel in ("codex", "hermes"):
-                        api = Recall(root / channel / "recall.json")
+                        api = EternityX(root / channel / "eternityx.json")
                         with patch.object(delivery, "wake"):
                             if channel == "codex":
                                 delivery.prompt(api, "old", "waiting", str(cwd), SAVE)

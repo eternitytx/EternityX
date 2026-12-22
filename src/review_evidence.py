@@ -6,7 +6,7 @@ actual model and rechecks this complete result immediately before applying it.
 import json
 import re
 
-from adapters.recall import draft_context
+from adapters.eternityx import draft_context
 
 
 def _safe_field(value):

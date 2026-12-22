@@ -18,7 +18,7 @@ class PrivateLayout(TestCase):
         self.meta = dict(member="tester", project="lab", client="Mac", display="合成人物", probe="合成记录")
         self.key = 'rka_' + secrets.token_urlsafe(33)
         self.code = secrets.token_hex(32)
-        for name, value in [('identity.json', json.dumps(self.meta)), ('Recall.key', self.key),
+        for name, value in [('identity.json', json.dumps(self.meta)), ('EternityX.key', self.key),
                             ('activation.code', self.code), ('another.json', 'unrelated')]:
             builder.atomic(self.input / name, value)
 
@@ -27,7 +27,7 @@ class PrivateLayout(TestCase):
         builder.bundle(self.input, self.out, "https://studio.example.invalid")
         for path in self.out.rglob('*'):
             self.assertNotEqual(path.name, 'another.json')
-            if path.is_file() and path.name not in ('Recall.key', 'activation.code'):
+            if path.is_file() and path.name not in ('EternityX.key', 'activation.code'):
                 data = path.read_text()
                 self.assertNotIn(self.key, data)
                 self.assertNotIn(self.code, data)

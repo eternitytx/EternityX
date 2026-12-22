@@ -53,7 +53,7 @@ class MergedHistory(unittest.TestCase):
         with lab.store.db(True) as db:
             n = dict(db.execute("SELECT * FROM notes WHERE id=?", (extra["id"],)).fetchone())
             n.update(status="archived", revision=2, updated=stamp())
-            lab.store._write_revision(db, dict(lab.admin, client="Recall 本地终审", id=""), n, None)
+            lab.store._write_revision(db, dict(lab.admin, client="EternityX 本地终审", id=""), n, None)
             db.execute("INSERT INTO astra_dispositions VALUES(?,?,?,?,?,?,?,?,?)",
                        (*lab.who, "draft", extra["id"], 1, "restricted", "", "", time.time_ns()))
             self.assertEqual(private_review.enroll(db, lab.who, lab.queue, [extra["id"]]), {extra["id"]})

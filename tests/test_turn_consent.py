@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from adapters.recall.turn_consent import allowed, pause
+from adapters.eternityx.turn_consent import allowed, pause
 
 
 PAUSE = "这整个会话都不要记忆"
@@ -118,7 +118,7 @@ class Consent(unittest.TestCase):
 import json,sys
 from types import SimpleNamespace
 sys.path.insert(0,sys.argv[1])
-from adapters.recall.turn_consent import allowed
+from adapters.eternityx.turn_consent import allowed
 path,scope,session,text=json.load(sys.stdin)
 print(allowed(SimpleNamespace(path=path,scope=scope), 'codex', session, text))
 """

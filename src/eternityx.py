@@ -13,7 +13,7 @@ import dossier
 import handoff
 import project_discovery
 from adapters import ask_api
-from adapters.recall.ask import AskError
+from adapters.eternityx.ask import AskError
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -28,7 +28,7 @@ import spaces
 from file_guard import configured
 import library
 import pending_drafts
-from adapters.recall.drafts import DraftError
+from adapters.eternityx.drafts import DraftError
 from assist import Assistant
 import studio_agent
 import session_context
@@ -43,9 +43,9 @@ from memory import Encoder, Store
 from snapshots import backup, restore
 
 HERE = Path(__file__).resolve().parent
-HOME = Path(os.environ.get("RECALL_HOME", runtime_config.root() / "data"))
-MODEL = Path(os.environ.get("RECALL_MODEL", runtime_config.profile() / "models/bge-small-zh-v1.5-f16.gguf"))
-PORT = int(os.environ.get("RECALL_PORT", 19745))
+HOME = Path(os.environ.get("ETERNITYX_HOME", runtime_config.root() / "data"))
+MODEL = Path(os.environ.get("ETERNITYX_MODEL", runtime_config.profile() / "models/bge-small-zh-v1.5-f16.gguf"))
+PORT = int(os.environ.get("ETERNITYX_PORT", 19745))
 
 
 class Strict(BaseModel):
@@ -156,7 +156,7 @@ def app_for(store, port, network=None, *, agent_providers=None):
     async def local(req: Request, next_handler):
         host = req.headers.get("host", "")
         hosts = {f"127.0.0.1:{port}", f"localhost:{port}", "testserver"}
-        forward = os.getenv("RECALL_FORWARD_PORT", "")
+        forward = os.getenv("ETERNITYX_FORWARD_PORT", "")
         if forward.isascii() and forward.isdecimal() and len(forward) <= 5 and 1024 <= int(forward) <= 65535:
             hosts.update({f"127.0.0.1:{forward}", f"localhost:{forward}"})
         if host not in hosts or req.headers.get("origin", "http://" + host) != "http://" + host:
@@ -178,7 +178,7 @@ def app_for(store, port, network=None, *, agent_providers=None):
                 "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
             }
         )
-        if req.scope.get("recall_web"):
+        if req.scope.get("eternityx_web"):
             r.headers.update(web_portal.WEB_HEADERS)
         return r
 
@@ -190,7 +190,7 @@ def app_for(store, port, network=None, *, agent_providers=None):
     async def denied(req, exc):
         return JSONResponse({"detail": str(exc)}, 403)
 
-    bearer = HTTPBearer(auto_error=False, scheme_name="RecallBearer")
+    bearer = HTTPBearer(auto_error=False, scheme_name="EternityXBearer")
 
     @app.exception_handler(RequestValidationError)
     async def validation(req, exc):
@@ -198,8 +198,8 @@ def app_for(store, port, network=None, *, agent_providers=None):
         return JSONResponse({"detail": "请检查字段名称、类型、内容长度和取值范围"}, 422)
 
     def actor(request: Request, authorization: HTTPAuthorizationCredentials | None = Depends(bearer)):
-        if request.scope.get("recall_network") or request.scope.get("recall_web"):
-            return request.scope["recall_actor"]
+        if request.scope.get("eternityx_network") or request.scope.get("eternityx_web"):
+            return request.scope["eternityx_actor"]
         if not authorization or authorization.scheme.lower() != "bearer":
             raise HTTPException(401, "需要凭证", headers={"WWW-Authenticate": "Bearer"})
         return store.auth(authorization.credentials)
@@ -212,20 +212,20 @@ def app_for(store, port, network=None, *, agent_providers=None):
     @app.get("/health")
     def health():
         return {
-            "service": "Recall", "title": "EternityX",
+            "service": "EternityX", "title": "EternityX",
             "version": http_api.VERSION,
             "dimensions": store.encoder.dims,
-            "instance": os.getenv("RECALL_INSTANCE", ""),
+            "instance": os.getenv("ETERNITYX_INSTANCE", ""),
         }
 
     @app.get("/v1/manifest")
     def manifest(request: Request):
         return {
-            "name": "Recall", "title": "EternityX",
+            "name": "EternityX", "title": "EternityX",
             "api_version": 1,
             "auth": "bearer",
             "api_key_headers": ["Authorization: Bearer", "X-API-Key"]
-            if request.scope.get("recall_network")
+            if request.scope.get("eternityx_network")
             else ["Authorization: Bearer"],
             "discovery": "/v1/capabilities",
             "openapi": "/openapi.json",
@@ -249,7 +249,7 @@ def app_for(store, port, network=None, *, agent_providers=None):
                 "consult": "POST /v1/consult",
                 "handoff": "POST /v1/handoff",
             },
-            "local": {"mcp": "stdio", "events": "recall-events/1"},
+            "local": {"mcp": "stdio", "events": "eternityx-events/1"},
             "max_request_bytes": 65536,
         }
 
@@ -278,7 +278,7 @@ def app_for(store, port, network=None, *, agent_providers=None):
     def logout(request: Request, c=Depends(admin)):
         with store.db(True) as db:
             db.execute("DELETE FROM clients WHERE id=?", (c["id"],))
-        if request.scope.get("recall_web"):
+        if request.scope.get("eternityx_web"):
             return web_portal.signed_out()
         return {"ok": True}
 
@@ -335,7 +335,7 @@ def app_for(store, port, network=None, *, agent_providers=None):
         import time
 
         started = time.monotonic()
-        headers = request.headers.getlist("x-recall-turn")
+        headers = request.headers.getlist("x-eternityx-turn")
         receipt = {"signed": headers[0]} if len(headers) == 1 and len(headers[0]) <= 240 else None
         result = store.context(c, p.query, min(4, p.limit), branch=p.branch, receipt=receipt)
         result = automatic_lookup.refine(queue, c, p.query, p.branch, min(4, p.limit), result, receipt, started)
@@ -413,7 +413,7 @@ def app_for(store, port, network=None, *, agent_providers=None):
         return Response(
             data,
             media_type=mime,
-            headers={"Content-Disposition": f'attachment; filename="recall-{uid}.{ext}"'},
+            headers={"Content-Disposition": f'attachment; filename="eternityx-{uid}.{ext}"'},
         )
 
     @app.get("/v1/studio/provenance/{uid}")
@@ -430,7 +430,7 @@ def app_for(store, port, network=None, *, agent_providers=None):
 
     @app.post("/v1/studio/switch")
     def workspace(request: Request, p: Switch, c=Depends(admin)):
-        web = request.scope.get("recall_web")
+        web = request.scope.get("eternityx_web")
         result = spaces.switch(store, c, p.project, p.create, web=bool(web))
         if web:
             return web_portal.session_response(web, store, result["token"])
@@ -516,7 +516,7 @@ def app_for(store, port, network=None, *, agent_providers=None):
                 return web_accounts.local_eligible(db, network.web.owner, c)
 
             with store.db() as db:
-                if request.scope.get("recall_web") or request.scope.get("recall_network") or not eligible(db):
+                if request.scope.get("eternityx_web") or request.scope.get("eternityx_network") or not eligible(db):
                     raise PermissionError("请从本人尚未开通登录的本机私人空间操作。")
             try:
                 record, code = web_accounts.save(store, c["user"], c["project"], p.model_dump(), None, eligible)
@@ -536,7 +536,7 @@ def app_for(store, port, network=None, *, agent_providers=None):
 
     @app.post("/v1/studio/clients")
     def grant(request: Request, p: Grant, c=Depends(admin)):
-        if request.scope.get("recall_web") and not p.network:
+        if request.scope.get("eternityx_web") and not p.network:
             raise PermissionError("外网管理仅签发 HTTP API 密钥")
         if p.network and not network:
             raise ValueError("尚未启用网络 API")
@@ -587,9 +587,9 @@ def open_studio(store, user, project, port, launch=True):
             if response.status != 200:
                 raise RuntimeError("未找到 EternityX")
             health = json.loads(response.read(65536))
-    if not isinstance(health, dict) or health.get("service") != "Recall":
+    if not isinstance(health, dict) or health.get("service") != "EternityX":
         raise RuntimeError("未找到 EternityX")
-    expected = os.environ.get("RECALL_INSTANCE")
+    expected = os.environ.get("ETERNITYX_INSTANCE")
     if expected and health.get("instance") != expected:
         raise RuntimeError("本机 EternityX 实例已变化，请重新打开")
     ticket = store.issue(user, project, "Studio", "ticket", True, False, 120)
@@ -606,9 +606,9 @@ def main():
         "command",
         choices=["serve", "open", "ticket", "issue", "backup", "export", "restore", "reindex"],
     )
-    operator = os.environ.get("RECALL_OPERATOR")
-    user = os.getenv("RECALL_OWNER") or "owner"
-    project = os.getenv("RECALL_PROJECT") or "EternityX"
+    operator = os.environ.get("ETERNITYX_OPERATOR")
+    user = os.getenv("ETERNITYX_OWNER") or "owner"
+    project = os.getenv("ETERNITYX_PROJECT") or "EternityX"
     if not operator and HOME == runtime_config.root() / "data" and (runtime_config.root() / "config/studio.json").is_file():
         operator = runtime_config.root()
     if operator:
@@ -630,18 +630,18 @@ def main():
         return
     if a.command == "serve":
         if not MODEL.is_file():
-            p.error("请用 RECALL_MODEL 指定本地 BGE GGUF 文件")
+            p.error("请用 ETERNITYX_MODEL 指定本地 BGE GGUF 文件")
         if HOME == runtime_config.root() / "data":
             runtime_config.prepare(a.user, a.project)
         store = Store(HOME, Encoder(MODEL))
-        net_file = os.environ.get("RECALL_HTTP_CONFIG")
+        net_file = os.environ.get("ETERNITYX_HTTP_CONFIG")
         if net_file:
             network = http_api.Network.load(net_file)
             http_api.serve(app_for(store, PORT, network), store, PORT, network)
         else:
             uvicorn.run(
                 app_for(store, PORT),
-                host="0.0.0.0" if os.getenv("RECALL_CONTAINER") == "1" else "127.0.0.1",
+                host="0.0.0.0" if os.getenv("ETERNITYX_CONTAINER") == "1" else "127.0.0.1",
                 port=PORT,
                 proxy_headers=False,
                 access_log=False,

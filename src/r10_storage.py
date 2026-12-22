@@ -12,7 +12,7 @@ from r10_storage_chain import destination, folder, require
 
 def _source(store):
     root = folder(store.root)
-    main = (root / "recall.sqlite").lstat()
+    main = (root / "eternityx.sqlite").lstat()
     require(stat.S_ISREG(main.st_mode) and main.st_nlink == 1)
     return root, [str(root), main.st_dev, main.st_ino]
 

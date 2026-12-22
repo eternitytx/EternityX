@@ -14,7 +14,7 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 
-FORMAT = b"Recall/R10/portable/1/"
+FORMAT = b"EternityX/R10/portable/1/"
 LIMIT = 128 * 1024**2
 
 

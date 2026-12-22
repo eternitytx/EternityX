@@ -6,21 +6,20 @@ import subprocess
 import sys
 from pathlib import Path
 
-LABEL = "org.recallstudio.beta.recovery"
+LABEL = "org.eternityxstudio.beta.recovery"
 
 
 def definition(home):
     support = home / "Library/Application Support"
-    legacy = support / "Recall Beta"
-    default = legacy if os.path.lexists(legacy) else support / "EternityX"
-    root = Path(os.environ.get("RECALL_PROFILE", default))
+    default = support / "EternityX"
+    root = Path(os.environ.get("ETERNITYX_PROFILE", default))
     if not root.is_absolute() or root == Path("/"):
-        raise ValueError("请将 RECALL_PROFILE 设置为独立的个人目录")
+        raise ValueError("请将 ETERNITYX_PROFILE 设置为独立的个人目录")
     return plistlib.dumps(
         dict(
             Label=LABEL,
-            EnvironmentVariables={"RECALL_PROFILE": str(root)},
-            ProgramArguments=[str(root / "Recall/current/mac/service"), "ensure"],
+            EnvironmentVariables={"ETERNITYX_PROFILE": str(root)},
+            ProgramArguments=[str(root / "EternityX/current/mac/service"), "ensure"],
             RunAtLoad=True,
             StartInterval=60,
             AbandonProcessGroup=True,

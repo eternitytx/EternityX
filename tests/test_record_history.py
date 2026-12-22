@@ -125,7 +125,7 @@ class HistoryTests(unittest.TestCase):
             raw = db.execute("SELECT record FROM revisions WHERE revision=1").fetchone()[0]
         for change in (dict(owner="bob"), dict(project="two"), dict(scope="shared"),
                        dict(id="0" * 32), dict(revision=9), dict(body="password: demo"),
-                       dict(title="recall-key://example")):
+                       dict(title="eternityx-key://example")):
             with self.store.db(True) as db:
                 altered = dict(json.loads(raw), **change)
                 db.execute("UPDATE revisions SET record=? WHERE revision=1", (json.dumps(altered),))
@@ -152,7 +152,7 @@ class WebHistoryTests(unittest.TestCase):
         web.login()
         result = web.http.get(path, headers=web.headers)
         self.assertEqual(result.json()["items"], [dict(note, record=META)])
-        stale = dict(web.headers, **{"X-Recall-Session": "wrong"})
+        stale = dict(web.headers, **{"X-EternityX-Session": "wrong"})
         self.assertEqual(web.http.get(path, headers=stale).status_code, 401)
         for route in ("/v1" + path, "/v1/record-history/" + note["id"]):
             response = web.http.get(route, headers={"X-API-Key": web.api})

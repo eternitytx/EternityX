@@ -11,7 +11,7 @@ from web_access import binding, checked_password, derive, verify_password
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS studio_accounts(
     user TEXT PRIMARY KEY, home TEXT NOT NULL, salt TEXT NOT NULL, digest TEXT NOT NULL,
-    recovery TEXT NOT NULL, updated TEXT NOT NULL
+    recovery TEXT NOT NULL, updated TEXT NOT NULL, context TEXT NOT NULL, identity TEXT NOT NULL
 );
 CREATE TRIGGER IF NOT EXISTS studio_member_removed AFTER DELETE ON members BEGIN
     DELETE FROM studio_accounts WHERE user=OLD.user AND home=OLD.project;
@@ -56,7 +56,8 @@ def account(db, user):
     row = db.execute("""SELECT a.* FROM studio_accounts a JOIN members m
         ON m.user=a.user AND m.project=a.home AND m.role='owner' WHERE a.user=?""", (user,)).fetchone()
     if row:
-        return dict(row, identity=binding(user, row["home"]))
+        require(HEX.fullmatch(row["context"]) and row["identity"] == binding(user, row["home"], row["context"]))
+        return dict(row)
 
 
 def label(record):
@@ -82,7 +83,7 @@ def login(store, owner, user, password):
         record = account(db, user)
     if not record:
         # Do the same work for an unknown login without disclosing member names.
-        verify_password(dict(identity="0"*64, salt="0"*32, digest="0"*64), password)
+        verify_password(dict(context="0"*64, salt="0"*32, digest="0"*64), password)
         raise PermissionError()
     verify_password(record, password)
     return record
@@ -100,7 +101,7 @@ def identify(db, access, data):
           AND (c.expires=0 OR c.expires>?)""",
         (time.time(), data["fingerprint"], access.owner, time.time())).fetchone()
     require(row)
-    message = ("Recall Studio member v1\n" + access.origin + "\n" + data["nonce"] + "\n" +
+    message = ("EternityX Studio member v1\n" + access.origin + "\n" + data["nonce"] + "\n" +
                data["fingerprint"] + "\n" + digest(data["password"])).encode()
     require(any(secret and hmac.compare_digest(
         hmac.digest(bytes.fromhex(secret), message, "sha256").hex(), data[field])
@@ -138,7 +139,8 @@ def save(store, user, home, data, original, verify):
     password = checked_password(data["password"], data["confirm"])
     require(not password.startswith("rkr_"))
     salt = secrets.token_hex(16)
-    hashed = derive(password, salt, binding(user, home))
+    context = secrets.token_hex(32)
+    hashed = derive(password, salt, context)
     code = "rkr_" + secrets.token_urlsafe(32)
     with store.db(True) as db:
         require(verify(db) and db.execute(
@@ -146,8 +148,8 @@ def save(store, user, home, data, original, verify):
         ).fetchone() and account(db, user) == original)
         if original:
             db.execute("DELETE FROM studio_accounts WHERE user=?", (user,))
-        db.execute("INSERT INTO studio_accounts VALUES(?,?,?,?,?,?)",
-                   (user, home, salt, hashed, digest(code), stamp()))
+        db.execute("INSERT INTO studio_accounts VALUES(?,?,?,?,?,?,?,?)",
+                   (user, home, salt, hashed, digest(code), stamp(), context, binding(user, home, context)))
         record = account(db, user)
     return record, code
 

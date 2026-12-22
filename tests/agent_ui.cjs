@@ -31,7 +31,7 @@ const key = fs.readFileSync(0,"utf8");
     await choose("上线计划").first().waitFor();
   };
   try{
-    await page.addInitScript(token=>sessionStorage.setItem("recall-session",token),key);
+    await page.addInitScript(token=>sessionStorage.setItem("eternityx-session",token),key);
     await page.goto(`http://127.0.0.1:${port}/`);
     await page.locator(".new").waitFor();
     await shot("studio");

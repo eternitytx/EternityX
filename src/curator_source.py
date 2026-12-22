@@ -2,7 +2,7 @@
 
 import re
 
-from adapters.recall import learning
+from adapters.eternityx import learning
 import agent_tools
 import atlas
 import auto_catalog

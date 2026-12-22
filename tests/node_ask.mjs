@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { connectRecall } from "../examples/eternityx.mjs";
+import { connectEternityX } from "../examples/eternityx.mjs";
 
-const api = await connectRecall(process.argv[2]);
+const api = await connectEternityX(process.argv[2]);
 const question = JSON.parse(readFileSync(0, "utf8"));
 for (const fields of [{ mode: "cloud" }, { topic: "" }, { limit: true }, { query: "token=hidden" }])
   await assert.rejects(api.ask({ ...question, ...fields }), { code: "invalid_ask" });

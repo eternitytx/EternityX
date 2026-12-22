@@ -14,16 +14,16 @@ credentials/
 test-results/
 
 # Local service and connector secrets
-recall.json
+eternityx.json
 assist.json
 agent.json
 assist.key
 *.outbox.sqlite*
 *.bundle
-*.recallkey
+*.eternityxkey
 *.allow
 *.key
-.recall-keys/
+.eternityx-keys/
 vault/
 .env.*
 !.env.example
@@ -33,7 +33,7 @@ vault/
 *.db-*
 *.zip
 *.tar.gz
-.recall/
+.eternityx/
 access.json
 studio.json
 account.json

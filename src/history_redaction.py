@@ -14,7 +14,7 @@ import file_guard
 import history_document as doc
 import history_guard as guard
 import sharing
-from adapters.recall import client, learning
+from adapters.eternityx import client, learning
 
 
 _OPT_OUT = re.compile(
@@ -29,7 +29,7 @@ _OPT_OUT = re.compile(
     r"(?:发给|提交给|发送到|分享给|交给|交由|上传到)(?:云|模型|外部|第三方|其他人)"
     r"|禁止出域|不得离开设备|不出本机|不得出网|不留痕|不留记录|阅后即焚"
     r"|(?<![a-z])(?:do not|don't|never|no|avoid|without)\s+(?:use |send |save |store |remember |retain |share )?"
-    r"(?:this|my |external|online|network|cloud|memory|past |recall|upload|model|AI|tools?\b)"
+    r"(?:this|my |external|online|network|cloud|memory|past |recall|eternityx|upload|model|AI|tools?\b)"
     r"|off the record|local[ -]only|keep (?:it|this) private", re.I
 )
 _UNSAFE = re.compile(
@@ -66,7 +66,7 @@ _LOCATION = re.compile(
     r"(?:[:/#?][^\s，。；！？、<>（）【】\x60]*)?"
 )
 def _personal_names():
-    names = {name.strip() for name in os.getenv("RECALL_REDACT_NAMES", "").split(",") if name.strip()}
+    names = {name.strip() for name in os.getenv("ETERNITYX_REDACT_NAMES", "").split(",") if name.strip()}
     return re.compile("|".join(map(re.escape, sorted(names, key=len, reverse=True))) or r"(?!)", re.I)
 
 

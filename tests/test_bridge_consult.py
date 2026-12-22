@@ -20,9 +20,9 @@ from mcp.client.stdio import stdio_client
 from mcp.client.streamable_http import streamable_http_client
 from pydantic import ValidationError
 
-from adapters import Recall, ask_api
+from adapters import EternityX, ask_api
 from adapters.bridge import handle
-from adapters.recall import ask
+from adapters.eternityx import ask
 from connect import doctor, provision
 from eternityx import app_for
 from test_project_draft import HostLab, ROOT
@@ -68,7 +68,7 @@ class ConsultTests(HostLab):
         with patch("test_project_draft.app_for", side_effect=fixture):
             super().setUp()
         self.enabled = provision(self.home / "enabled", self.config, "bridge", allow_consult=True)
-        self.api = Recall(self.enabled / "recall.json")
+        self.api = EternityX(self.enabled / "eternityx.json")
 
     def tearDown(self):
         self.inference.assert_not_called()
@@ -126,8 +126,8 @@ class ConsultTests(HostLab):
         )
         self.assertEqual(json.loads(output.stdout), ANSWER)
         with patch.dict(sys.modules, {"agent.memory_provider": SimpleNamespace(MemoryProvider=object)}):
-            from adapters.recall.provider import RecallProvider
-        provider = RecallProvider()
+            from adapters.eternityx.provider import EternityXProvider
+        provider = EternityXProvider()
         home = provision(self.home / "native", self.config, "hermes", author_id="member")
         provider.initialize("s", hermes_home=home, platform="chat")
         self.assertNotIn(ask.CONSULT, {s["function"]["name"] for s in provider.get_tool_schemas()})
@@ -160,7 +160,7 @@ class ConsultTests(HostLab):
             rpc = dict(jsonrpc="2.0", id=1, method="tools/call",
                        params=dict(name=ask.CONSULT, arguments=APPROVED))
             self.assertTrue(client.post("/mcp", headers=headers, json=rpc).json()["result"]["isError"])
-            headers["X-Recall-Consult"] = "1"
+            headers["X-EternityX-Consult"] = "1"
             result = client.post("/mcp", headers=headers, json=rpc).json()["result"]
             self.assertEqual(result["structuredContent"], ANSWER)
             with self.store.db(True) as db:
@@ -184,7 +184,7 @@ class ConsultTests(HostLab):
         for key, opt in ((self.reader, True), (self.reader, False), (shared, True)):
             headers = {"Authorization": "Bearer " + key}
             if opt:
-                headers["X-Recall-Consult"] = "1"
+                headers["X-EternityX-Consult"] = "1"
             async with httpx.AsyncClient(headers=headers, trust_env=False) as client:
                 async with streamable_http_client(self.url + "/mcp", http_client=client) as (r, w, _):
                     async with ClientSession(r, w) as session:
@@ -226,7 +226,7 @@ class ConsultTests(HostLab):
                        cwd=ROOT, input=json.dumps(APPROVED), text=True, check=True, timeout=12)
         self.assertEqual(self.calls, [("Bridge", dict(QUERY, depth="deep"))])
 
-    @unittest.skipUnless(os.getenv("RECALL_TEST_PROJECT_HOSTS") == "1", "installed host smoke")
+    @unittest.skipUnless(os.getenv("ETERNITYX_TEST_PROJECT_HOSTS") == "1", "installed host smoke")
     def test_installed(self):
         self.config = self.api.path
         self.run_hosts(lambda host: APPROVED)

@@ -20,10 +20,10 @@ class Enrollment(unittest.TestCase):
     def setUp(self):
         home = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.enterContext(patch.object(Path, "home", return_value=home))
-        self.enterContext(patch.dict("os.environ", RECALL_PROFILE=str(home)))
+        self.enterContext(patch.dict("os.environ", ETERNITYX_PROFILE=str(home)))
         self.load = self.enterContext(patch("agent_config.load", return_value=PROVIDERS))
         self.send = self.enterContext(patch("agent_models.complete", side_effect=AssertionError))
-        root = home / "Recall"
+        root = home / "EternityX"
         root.mkdir(0o700)
         config = root / "config"
         config.mkdir(0o700)
@@ -46,7 +46,7 @@ class Enrollment(unittest.TestCase):
 
     def change(self, *arguments):
         info = run(["preview", *arguments])
-        self.assertNotIn("recall-key", json.dumps(info))
+        self.assertNotIn("eternityx-key", json.dumps(info))
         return run(["apply", *arguments, "--confirm", info["fingerprint"]])["clients"]
 
     def write(self, writer, label):

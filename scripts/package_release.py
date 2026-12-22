@@ -10,8 +10,8 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.99.0-beta.1"
-DISPLAY = "EternityX 0.99 Beta"
+VERSION = "1.0.0-beta.1"
+DISPLAY = "EternityX 1.0 Beta"
 SHORTCUTS = {
     "打开 EternityX.command": "open",
     "接入客户端.command": "setup",
@@ -44,12 +44,12 @@ SPECIAL = {
     ".gitignore", ".dockerignore", ".env.example", "THIRD_PARTY_NOTICES.md", "Dockerfile", "compose.yaml", "requirements.lock",
     "Start EternityX.command", "LICENSE", "LICENSE.md", "NOTICE", "NOTICE.md",
     "README.md", "README.en.md", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md",
-    "tests/retrieval-acceptance.md", "src/adapters/recall/plugin.yaml", "src/mac/build-chatgpt-login", "src/mac/build-draft-receipts",
+    "tests/retrieval-acceptance.md", "src/adapters/eternityx/plugin.yaml", "src/mac/build-chatgpt-login", "src/mac/build-draft-receipts",
     "src/mac/build-images", "src/mac/check-https", "src/mac/install-studio-key",
-    "src/mac/recall", "src/mac/recall-key", "src/mac/recall-key-save", "src/mac/service",
+    "src/mac/eternityx", "src/mac/eternityx-key", "src/mac/eternityx-key-save", "src/mac/service",
 }
 EXTENSIONS = {
-    "src": {".py"}, "src/adapters": {".py"}, "src/adapters/recall": {".py"},
+    "src": {".py"}, "src/adapters": {".py"}, "src/adapters/eternityx": {".py"},
     "src/mac": {".py", ".swift"}, "src/studio": {".html", ".css", ".js"},
     "examples": {".mjs"}, "tests": {".py", ".mjs", ".cjs"},
     "docs": {".md"}, "scripts": {".py", ".sh"},
@@ -62,7 +62,7 @@ REQUIRED = {
     "scripts/launch.py", "scripts/prepare_model.py", "scripts/studio.py", "scripts/mac.sh",
     "src/mac/install_private.py", "src/mac/build_private_kit.py", "src/mac/StudioLogin.swift",
     "src/mac/ChatGPTLogin.swift", "src/mac/Vision.swift", "src/mac/check-https", "src/mac/install-studio-key",
-    "src/adapters/recall/client.py", "tests/integration.py", "src/studio/index.html",
+    "src/adapters/eternityx/client.py", "tests/integration.py", "src/studio/index.html",
     "docs/architecture.md", "docs/quickstart.md",
 }
 SECRET = re.compile(
@@ -144,16 +144,16 @@ here="${0:A:h}"
         if mode in web:
             return preamble + f'exec /usr/bin/open "$base/{web[mode]}"\n'
         flag = "--code" if mode == "show-code" else "--open"
-        return preamble + f"""helper="$HOME/Library/Application Support/Recall Beta Bridge/StudioSetup-beta1"
+        return preamble + f"""helper="$HOME/Library/Application Support/EternityX Bridge/StudioSetup-beta1"
 if [[ ! -x "$helper" || -L "$helper" || ! -O "$helper" ]]; then
   print -u2 "请使用已配对的 Mac 打开首次设置工具。"
   exit 1
 fi
 exec "$helper" {flag}
 """
-    return preamble + f"""unset PYTHONPATH PYTHONHOME RECALL_HOME RECALL_PORT RECALL_MODEL
+    return preamble + f"""unset PYTHONPATH PYTHONHOME ETERNITYX_HOME ETERNITYX_PORT ETERNITYX_MODEL
 /usr/bin/python3 -IBS "$here/deploy_config.py" host >/dev/null
-cd "${{RECALL_CLIENT_DIR:-$here/EternityX/src}}" || exit 1
+cd "${{ETERNITYX_CLIENT_DIR:-$here/EternityX/src}}" || exit 1
 action={mode}
 if [[ "$action" == "copy-api-key" ]]; then
   exec .runtime/bin/python -EsB http_key.py copy

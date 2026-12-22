@@ -108,7 +108,7 @@ class Rehearsal(unittest.TestCase):
             (item, "owner", "B"), (item, "status", "draft"), (item, "client", "../x"),
             (item, "revision", True), (item, "revision", 0), (item, "kind", "custom"),
             (item, "created", "yesterday"), (item, "body", self.key),
-            (item, "body", "recall-key://test"), (item, "title", " "),
+            (item, "body", "eternityx-key://test"), (item, "title", " "),
             (item, "origin", "private"), (item["record"], "extra", "no"),
             (item["record"], "certainty", "confirmed"), (item["record"], "stage", "tested"),
         ):
@@ -128,7 +128,7 @@ class Rehearsal(unittest.TestCase):
     def test_paths_and_existing_store(self):
         link = self.root / "alias"
         link.symlink_to(self.root)
-        original = self.store.root / "recall.sqlite"
+        original = self.store.root / "eternityx.sqlite"
         before = original.read_bytes()
         empty = self.root / "empty"
         empty.mkdir()

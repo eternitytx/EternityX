@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import test_bridge_branch as codex
 import test_bridge_hermes_checkout as hermes
-from adapters.recall.client import Recall, _START_NOTICE, _startup_text
+from adapters.eternityx.client import EternityX, _START_NOTICE, _startup_text
 
 
 def response(items, compact, suffix=""):
@@ -36,7 +36,7 @@ class CompactContext(TestCase):
                     head.write_text("d"*40 + "\n")
             payload = response(self.items, compact)
             expected = response([self.preference], compact)["text"] if uncertain else payload["text"]
-            with self.subTest(turn=turn), patch.object(Recall, "request", return_value=payload) as send:
+            with self.subTest(turn=turn), patch.object(EternityX, "request", return_value=payload) as send:
                 reply = self.desktop.event(str(turn), self.query)
                 self.assertEqual(reply["hookSpecificOutput"]["additionalContext"], expected)
                 provider.on_turn_start(turn, self.query)

@@ -282,7 +282,7 @@ class EvolutionTests(unittest.TestCase):
     def test_no_sensitive_material_in_projection_and_member_cleanup(self):
         root = self.save("本地测试正文不应持久化", "测试资料")
         self.save("普通关联", related=[root["id"]])
-        self.save("recall-key://synthetic")
+        self.save("eternityx-key://synthetic")
         view = self.run_op("scan")
         self.assertEqual(len(view["items"]), 2)
         self.run_op("layer", id=root["id"], revision=1, layer="L1")

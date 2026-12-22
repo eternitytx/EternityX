@@ -15,10 +15,10 @@ from pathlib import Path
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from adapters import Recall
-from adapters.recall import activity, checkout, delivery, turn_consent
-from adapters.recall.checkout import _head
-from adapters.recall.client import automatic_query, safe_turn
+from adapters import EternityX
+from adapters.eternityx import activity, checkout, delivery, turn_consent
+from adapters.eternityx.checkout import _head
+from adapters.eternityx.client import automatic_query, safe_turn
 
 
 def workspace(path):
@@ -97,7 +97,7 @@ def _startup(payload, config):
         or not re.fullmatch(r"[a-f0-9]{8}-[a-f0-9]{4}-[47][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}", session)
     ):
         return {}
-    client = Recall(config)
+    client = EternityX(config)
     if (
         not client.startup or client.learning or client.capture != "off" or client.queue_enabled
         or client.cwds is not None or not in_scope(client, payload.get("cwd"))
@@ -177,7 +177,7 @@ def _learn(client, payload, event, session, turn, started, *, desktop=False, bra
         delivery.stop(client, session, turn, cwd, answer,
                       checkout=(lambda: _checkout(client, cwd)) if desktop else None)
         return False
-    from adapters.recall.learning import permitted_turn
+    from adapters.eternityx.learning import permitted_turn
 
     query = payload.get("prompt")
     allowed = permitted_turn(query)
@@ -198,7 +198,7 @@ def run(payload, config):
     event = payload.get("hook_event_name") if isinstance(payload, dict) else None
     if event not in ("UserPromptSubmit", "Stop", "SessionEnd"):
         return {}
-    client = Recall(config)
+    client = EternityX(config)
     session, turn = payload.get("session_id", ""), payload.get("turn_id", "")
     observed = {"UserPromptSubmit": ("started",), "Stop": ("finished",), "SessionEnd": ("ended",)}[event]
     # The private kit probes retrieval with no conversation or turn. It must
@@ -249,7 +249,7 @@ def run(payload, config):
                 return {}
             if (event == "UserPromptSubmit" and access == "desktop" and client.learning
                     and delivery.identifier(turn)):
-                from adapters.recall.learning import permitted_turn
+                from adapters.eternityx.learning import permitted_turn
 
                 cwd = str(Path(payload["cwd"]).resolve(strict=True))
                 branch = _checkout(client, cwd) if permitted_turn(text) else None
@@ -262,7 +262,7 @@ def run(payload, config):
         if access == "read":
             if event != "UserPromptSubmit":
                 return {}
-            from adapters.recall.learning import permitted_turn
+            from adapters.eternityx.learning import permitted_turn
             permitted = permitted_turn(payload.get("prompt"))
         else:
             permitted = _learn(client, payload, event, session, turn, started,
@@ -291,7 +291,7 @@ def run(payload, config):
         link = ("codex", session, turn) if access == "desktop" and client.learning_proof and cwd else None
         context, _ = client.automatic_context(query, receipt=receipt, branch=branch, turn=link)
         current = identity(client, session) if client.learning else access
-        if (client.learning and (Recall(client.path).generation != client.generation
+        if (client.learning and (EternityX(client.path).generation != client.generation
                 or current == "denied"
                 or session and not turn_consent.allowed(client, "codex", session))):
             return {}

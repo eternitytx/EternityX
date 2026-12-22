@@ -1,5 +1,5 @@
 """Independent synthetic guides with colliding vectors and mixed scopes."""
-from adapters.recall.client import _validated_text
+from adapters.eternityx.client import _validated_text
 import automatic
 import context_preview
 from test_retrieval_v2 import RetrievalFixture

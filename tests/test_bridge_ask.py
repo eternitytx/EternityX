@@ -17,7 +17,7 @@ from mcp.client.streamable_http import streamable_http_client
 
 from adapters import ask_api
 from adapters.bridge import handle
-from adapters.recall import ask
+from adapters.eternityx import ask
 from test_project_draft import HostLab, ROOT
 
 QUERY = dict(query="桦木测试了吗", topic="桦木", branch="feature/check", limit=1)
@@ -145,7 +145,7 @@ class AskTests(HostLab):
         tools = {t.name: t for t in (await session.list_tools()).tools}
         self.assertTrue(tools[ask.NAME].annotations.readOnlyHint)
         self.assertEqual(tools[ask.NAME].inputSchema, ask.schema())
-        self.assertNotIn("recall_propose_project", tools)
+        self.assertNotIn("eternityx_propose_project", tools)
         before = self.collect.call_count
         for fields in INVALID:
             bad = await session.call_tool(ask.NAME, dict(QUERY, **fields))
@@ -159,9 +159,9 @@ class AskTests(HostLab):
 
     def test_provider(self):
         with patch.dict(sys.modules, {"agent.memory_provider": SimpleNamespace(MemoryProvider=object)}):
-            from adapters.recall.provider import RecallProvider
-        provider = RecallProvider()
-        self.config.rename(self.home / "recall.json")
+            from adapters.eternityx.provider import EternityXProvider
+        provider = EternityXProvider()
+        self.config.rename(self.home / "eternityx.json")
         provider.initialize("s", hermes_home=self.home, platform="cli")
         provider.on_turn_start(1, "synthetic", author_is_bot=True)
         self.assertIn("error", json.loads(provider.handle_tool_call(ask.NAME, QUERY)))
@@ -176,7 +176,7 @@ class AskTests(HostLab):
         subprocess.run(["node", "tests/node_ask.mjs", str(self.config)], cwd=ROOT,
                        input=json.dumps(QUERY), text=True, check=True, timeout=15)
 
-    @unittest.skipUnless(os.getenv("RECALL_TEST_PROJECT_HOSTS") == "1", "installed host smoke")
+    @unittest.skipUnless(os.getenv("ETERNITYX_TEST_PROJECT_HOSTS") == "1", "installed host smoke")
     def test_installed_hosts(self):
         self.run_hosts(lambda host: QUERY)
         self.assertEqual(self.collect.call_count, 2)

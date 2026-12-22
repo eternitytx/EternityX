@@ -2,28 +2,28 @@
 set -euo pipefail
 umask 077
 cd "${0:A:h:h}"
-if [[ "$RECALL_PROFILE" != /* || "$RECALL_PROFILE" == / || "$RECALL_PROFILE" == "$HOME" || "$RECALL_BUILD_CACHE" != /* ]]; then
+if [[ "$ETERNITYX_PROFILE" != /* || "$ETERNITYX_PROFILE" == / || "$ETERNITYX_PROFILE" == "$HOME" || "$ETERNITYX_BUILD_CACHE" != /* ]]; then
   echo '请使用独立的绝对路径作为资料目录和编译缓存。' >&2
   exit 2
 fi
-if [[ "$RECALL_PORT" != <1024-65535> ]]; then
-  echo 'RECALL_BETA_PORT 应为 1024 至 65535 之间的整数。' >&2
+if [[ "$ETERNITYX_PORT" != <1024-65535> ]]; then
+  echo 'ETERNITYX_BETA_PORT 应为 1024 至 65535 之间的整数。' >&2
   exit 2
 fi
-export RECALL_HOME="$RECALL_PROFILE/Recall/data"
-export RECALL_MODEL="$RECALL_PROFILE/models/bge-small-zh-v1.5-f16.gguf"
-export TMPDIR="$RECALL_BUILD_CACHE/tmp"
-export UV_CACHE_DIR="$RECALL_BUILD_CACHE/uv"
-export UV_PYTHON_INSTALL_DIR="$RECALL_PROFILE/python"
-mkdir -p "$RECALL_PROFILE" "$TMPDIR"
-if [[ -L "$RECALL_PROFILE" || $(stat -f '%u:%Lp' "$RECALL_PROFILE") != "$UID:700" ]]; then
+export ETERNITYX_HOME="$ETERNITYX_PROFILE/EternityX/data"
+export ETERNITYX_MODEL="$ETERNITYX_PROFILE/models/bge-small-zh-v1.5-f16.gguf"
+export TMPDIR="$ETERNITYX_BUILD_CACHE/tmp"
+export UV_CACHE_DIR="$ETERNITYX_BUILD_CACHE/uv"
+export UV_PYTHON_INSTALL_DIR="$ETERNITYX_PROFILE/python"
+mkdir -p "$ETERNITYX_PROFILE" "$TMPDIR"
+if [[ -L "$ETERNITYX_PROFILE" || $(stat -f '%u:%Lp' "$ETERNITYX_PROFILE") != "$UID:700" ]]; then
   echo '请确保资料目录属于本人、权限为 0700，且不为符号链接。' >&2
   exit 1
 fi
 
 # The runtime is private to this profile and this exact lockfile.
 lock=$(shasum -a 256 requirements.lock | cut -c 1-16)
-runtime="$RECALL_PROFILE/runtime/3.11.15-$lock-$(uname -m)"
+runtime="$ETERNITYX_PROFILE/runtime/3.11.15-$lock-$(uname -m)"
 python="$runtime/bin/python"
 if [[ ! -x "$python" || ! -f "$runtime/.installed" ]]; then
   if ! xcode-select -p >/dev/null 2>&1 || ! xcrun --find clang >/dev/null 2>&1; then
@@ -41,7 +41,7 @@ if [[ ! -x "$python" || ! -f "$runtime/.installed" ]]; then
   esac
   version=0.14.0
   name="uv-$arch-apple-darwin"
-  archive="$RECALL_BUILD_CACHE/$name-$version.tar.gz"
+  archive="$ETERNITYX_BUILD_CACHE/$name-$version.tar.gz"
   unpack=$(mktemp -d "$TMPDIR/uv.XXXXXXXX")
   echo '首次准备 Python 和本地推理环境，编译依赖可能需要几分钟。'
   if [[ ! -f "$archive" ]] || [[ $(shasum -a 256 "$archive" | cut -d' ' -f1) != "$sha" ]]; then
@@ -65,7 +65,7 @@ if [[ ! -x "$python" || ! -f "$runtime/.installed" ]]; then
   rm "$uv"
   rmdir "$unpack/$name" "$unpack"
 fi
-mkdir -p "$RECALL_PROFILE/Recall/bin"
+mkdir -p "$ETERNITYX_PROFILE/EternityX/bin"
 if ! /bin/zsh -f src/mac/build-images; then
   echo '本地图片工具不可用，继续启动文本服务。' >&2
 fi

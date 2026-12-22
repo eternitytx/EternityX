@@ -67,7 +67,7 @@ END;
     )
 )
 
-LOG = logging.getLogger("recall.managed")
+LOG = logging.getLogger("eternityx.managed")
 STATES = ("queued", "running", "pending", "accepted", "rejected", "undone",
           "done", "failed", "unknown", "stale", "cancelled")
 

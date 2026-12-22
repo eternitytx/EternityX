@@ -101,7 +101,7 @@ def mime(raw):
 
 
 def executable():
-    override = os.getenv("RECALL_IMAGE_HELPER")
+    override = os.getenv("ETERNITYX_IMAGE_HELPER")
     if override:
         return Path(override)
     src = Path(__file__).resolve().parent / "mac" / "Vision.swift"

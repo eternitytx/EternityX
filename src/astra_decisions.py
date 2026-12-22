@@ -332,7 +332,7 @@ def _close(db, queue, task, outcome, job="", model=""):
             "user": who[1],
             "access": "studio",
             "private": 1,
-            "client": "Recall Astra 终审",
+            "client": "EternityX Astra 终审",
         }
         queue.store._write_revision(db, actor, note, meta)
     else:

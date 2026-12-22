@@ -1,6 +1,6 @@
 """Paired microbenchmark from the repository root, using only a synthetic local store.
 
-export TMPDIR=$(mktemp -d "$HOME/Downloads/Cache/Recall-tools/agent.XXXXXX")
+export TMPDIR=$(mktemp -d "$HOME/Downloads/Cache/EternityX-tools/agent.XXXXXX")
 git show b70c772:agent_tools.py > "$TMPDIR/agent_before.py"
 env -i PATH="$PATH" HOME="$TMPDIR" TMPDIR="$TMPDIR" PYTHONPATH=".:$TMPDIR" \
   .runtime/bin/python -B tests/benchmark_agent_lookup.py

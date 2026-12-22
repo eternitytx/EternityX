@@ -40,7 +40,7 @@ def _config(path):
 
 
 def _installation():
-    folder = Path.home() / ".recall"
+    folder = Path.home() / ".eternityx"
     folder.mkdir(mode=0o700, exist_ok=True)
     directory = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
@@ -140,7 +140,7 @@ def _post(url, path, key, payload, version=None):
     headers = {"Content-Type": "application/json", "Authorization": "Bearer " + key,
                "Accept": "application/json, text/event-stream" if path == "/mcp" else "application/json"}
     if path == "/mcp":
-        headers["X-Recall-Consult"] = "1"
+        headers["X-EternityX-Consult"] = "1"
     if version:
         headers["MCP-Protocol-Version"] = version
     try:

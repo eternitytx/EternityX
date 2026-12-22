@@ -204,6 +204,6 @@ def run():
 
 if __name__ == "__main__":
     for key in list(os.environ):
-        if key.startswith("RECALL_"):
+        if key.startswith("ETERNITYX_"):
             del os.environ[key]
     run()

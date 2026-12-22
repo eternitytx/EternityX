@@ -321,7 +321,7 @@ function solve(list, edges) {
   }
 }
 
-window.recallNetwork = (() => {
+window.eternityxNetwork = (() => {
   const colors = {
     fact: "#3285f4",
     decision: "#ee9037",
@@ -428,7 +428,7 @@ window.recallNetwork = (() => {
                 auto_projects: d.auto_projects,
                 auto_families: d.auto_status && d.auto_families,
                 archives:
-                  window.recallAutomation?.archivesFor?.(
+                  window.eternityxAutomation?.archivesFor?.(
                     d.archives,
                     d.semantics,
                   ) ||

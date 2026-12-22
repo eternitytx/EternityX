@@ -1,4 +1,4 @@
-"""Recall U1. Exercised on isolated SQLite stores and synthetic sources only."""
+"""EternityX U1. Exercised on isolated SQLite stores and synthetic sources only."""
 import os
 from unittest import TestCase
 from unittest.mock import patch
@@ -195,8 +195,8 @@ class CaptureAndArchive(Settings,TestCase):
     def test_suspend_preserves_held_files_and_rules_and_respects_revocation(self):
         self.switch("local")
         self.store.issue("a","field","Studio","studio",True)
-        self.enterContext(patch.dict(os.environ,HOME=str(self.root.resolve()), RECALL_PROFILE=str(self.root.resolve()),RECALL_FILE_GUARD=""))
-        archive = self.queue.archive = managed_archive.ManagedArchive(self.store,self.root.resolve()/"Recall"/"archives")
+        self.enterContext(patch.dict(os.environ,HOME=str(self.root.resolve()), ETERNITYX_PROFILE=str(self.root.resolve()),ETERNITYX_FILE_GUARD=""))
+        archive = self.queue.archive = managed_archive.ManagedArchive(self.store,self.root.resolve()/"EternityX"/"archives")
         with self.store.db(True) as db:
             db.execute("INSERT INTO filing_rules VALUES(?,?,?,?,?,?,?)",("a"*32,*self.who,"青枫","field",0,0))
         self.store.save(self.admin,dict(title="画册",body="画册优先按拼音排列。"))

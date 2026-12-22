@@ -57,7 +57,7 @@ class ExistingScope(TestCase):
         self.assertEqual(self.cmd(api.Overview, op="overview")["generation"], gen)
         bundle = self.root / "backup"
         snapshots.backup(self.store, bundle)
-        with sqlite3.connect(bundle / "recall.sqlite") as db:
+        with sqlite3.connect(bundle / "eternityx.sqlite") as db:
             self.assertFalse(db.execute("SELECT 1 FROM automation_existing").fetchone())
         new = self.receipt()
         with self.store.db(True) as db:

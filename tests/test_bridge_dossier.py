@@ -7,9 +7,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from adapters import Recall
+from adapters import EternityX
 from adapters.bridge import handle, main
-from adapters.recall.client import fingerprint
+from adapters.eternityx.client import fingerprint
 from connect import provision
 
 
@@ -17,7 +17,7 @@ class BridgeProjectTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.config = Path(tmp.name) / "recall.json"
+        self.config = Path(tmp.name) / "eternityx.json"
         self.config.write_text(
             json.dumps(
                 {
@@ -29,7 +29,7 @@ class BridgeProjectTests(unittest.TestCase):
             )
         )
         self.config.chmod(0o600)
-        self.client = Recall(self.config)
+        self.client = EternityX(self.config)
         self.post = self.client.request = Mock(
             return_value={
                 "id": "demo",
@@ -115,7 +115,7 @@ class BridgeProjectTests(unittest.TestCase):
             {"stage": "typo"},
             {"evidence": ""},
             {"evidence": "密码：synthetic"},
-            {"evidence": "demo.recallkey"},
+            {"evidence": "demo.eternityxkey"},
             {"topic": "x" * 81},
             {"body": "user: hi assistant: hello"},
             {"body": "a\nb"},
@@ -129,7 +129,7 @@ class BridgeProjectTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             provision(home, self.config, "bridge", author_id="")
         provision(home, self.config, "bridge", author_id="member")
-        bound = Recall(home / "recall.json")
+        bound = EternityX(home / "eternityx.json")
         self.assertEqual(bound.author, "member")
         bound.request = self.post
         bound.flush = self.client.flush = Mock(side_effect=AssertionError)
@@ -176,7 +176,7 @@ class BridgeProjectTests(unittest.TestCase):
             patch("sys.argv", ["bridge", "--config", str(self.config)]),
             patch("sys.stdin", stream),
             patch("sys.stdout", new_callable=io.StringIO) as out,
-            patch("adapters.bridge.Recall", return_value=self.client),
+            patch("adapters.bridge.EternityX", return_value=self.client),
         ):
             main()
         first, second = map(json.loads, out.getvalue().splitlines())

@@ -8,15 +8,15 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from adapters import Recall
+from adapters import EternityX
 from connect import doctor, provision
 
-CLIENTS = Path.home() / "Library/Application Support/Recall Beta Clients"
+CLIENTS = Path.home() / "Library/Application Support/EternityX Clients"
 
 
 def select_path(folder=False):
     prompt = (
-        "选择此 Codex 连接器唯一适用的项目目录" if folder else "选择从 EternityX Studio 下载的 recall.json"
+        "选择此 Codex 连接器唯一适用的项目目录" if folder else "选择从 EternityX Studio 下载的 eternityx.json"
     )
     script = (
         "POSIX path of (choose " + ("folder" if folder else "file") + ' with prompt "' + prompt + '")'
@@ -59,7 +59,7 @@ def configuration(file, app_url):
     if set(data) - {"url", "token", "capture"} or data.get("capture", "off") != "off":
         raise RuntimeError("请选择 Studio 下载的原始凭证")
     file.chmod(0o600)
-    return Recall(file)
+    return EternityX(file)
 
 
 def guided():
@@ -115,7 +115,7 @@ def guided():
                     ["不缓存", "本机临时保留待发送内容，最多 256 条，访问队列时清理超过 7 天的记录"],
                 )
             )
-    name = "recall-" + kind + "-" + datetime.now().strftime("%Y%m%d-%H%M%S")
+    name = "eternityx-" + kind + "-" + datetime.now().strftime("%Y%m%d-%H%M%S")
     root = CLIENTS / name
     named = False
     if kind == "hermes":
@@ -141,7 +141,7 @@ def guided():
             print("检查新配置是否可用，再按需配置独立的模型和账号。")
             print("hermes -p " + name + " memory status")
         else:
-            print("配置包包含 config.yaml、recall.json 和 plugins/recall，供独立 Hermes profile 使用。")
+            print("配置包包含 config.yaml、eternityx.json 和 plugins/eternityx，供独立 Hermes profile 使用。")
     elif kind == "mcp":
         print(
             "在客户端的 MCP 设置里导入 mcp.json，或填写其中的 command 和 args。另附 Hermes YAML 和 Codex TOML 片段，可按需合并。"

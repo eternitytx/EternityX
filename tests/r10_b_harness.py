@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 QUERY = "青枫"
 BODY = "试验地点甲机"
 DRAFT = dict(title="青枫补充", body="待核验", event_id="f15-one")
-READ = {"recall_capabilities", "recall_search", "recall_read"}
+READ = {"eternityx_capabilities", "eternityx_search", "eternityx_read"}
 
 
 def require(value):
@@ -51,7 +51,7 @@ def client(base, role):
     require(re.fullmatch(r"http://127\.0\.0\.1:[0-9]{1,5}", json.loads(profile.read_text())["url"]))
     report = session / (role + "-" + uuid.uuid4().hex + ".proof")
     flags = set()
-    expected = READ | ({"recall_propose"} if role == "writer" else set())
+    expected = READ | ({"eternityx_propose"} if role == "writer" else set())
 
     def mark(flag):
         flags.add(flag)
@@ -59,7 +59,7 @@ def client(base, role):
 
     # Observe the real SDK handler in this one stdio process. Preserve all
     # dispatch decisions, responses and errors. No argument or reply logging.
-    class Observed(mcp_stdio.RecallMCP):
+    class Observed(mcp_stdio.EternityXMCP):
         async def list_tools(self):
             tools = await super().list_tools()
             if {t.name for t in tools} == expected:
@@ -67,8 +67,8 @@ def client(base, role):
             return tools
 
         async def call_tool(self, name, arguments):
-            search = name == "recall_search" and arguments.get("query") == QUERY
-            propose = name == "recall_propose" and all(arguments.get(k) == v for k, v in DRAFT.items())
+            search = name == "eternityx_search" and arguments.get("query") == QUERY
+            propose = name == "eternityx_propose" and all(arguments.get(k) == v for k, v in DRAFT.items())
             try:
                 result = await super().call_tool(name, arguments)
             except Exception:
@@ -82,17 +82,17 @@ def client(base, role):
             data = json.loads(blocks[0].text)
             if search and any(item["id"] == seed for item in data["items"]):
                 mark("search")
-            if name == "recall_read" and arguments.get("memory_id") == seed and data.get("body") == BODY:
+            if name == "eternityx_read" and arguments.get("memory_id") == seed and data.get("body") == BODY:
                 mark("read")
             if propose and data.get("status") == "draft" and data.get("scope") == "private":
                 mark("draft")
             return result
 
     seed = json.loads((session / "seed").read_text())
-    mcp_stdio.RecallMCP = Observed
+    mcp_stdio.EternityXMCP = Observed
     server = mcp_stdio.create(profile)
-    for name in ("recall_ask", "recall_handoff", "recall_propose_project"):
-        if name != "recall_propose_project" or role == "writer":
+    for name in ("eternityx_ask", "eternityx_handoff", "eternityx_propose_project"):
+        if name != "eternityx_propose_project" or role == "writer":
             server.remove_tool(name)
     server.run(transport="stdio")
 

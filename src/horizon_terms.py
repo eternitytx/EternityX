@@ -3,7 +3,7 @@ from collections import defaultdict
 from itertools import combinations
 import re
 
-from adapters.recall import learning
+from adapters.eternityx import learning
 import agent_routing
 import atlas
 import brain_filing

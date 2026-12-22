@@ -26,11 +26,11 @@ const workspace = (() => {
   const consoleRoutes = {
     ask: "assistant",
     jobs: "settings",
-    ...Object.fromEntries(window.recallSettings.panelRoutes.map(key => [key,key])),
+    ...Object.fromEntries(window.eternityxSettings.panelRoutes.map(key => [key,key])),
     privacy: "privacy",
     private: "private",
   };
-  const entry = (key) => window.recallSettings.category(key) ? ["settings", "设置"] :
+  const entry = (key) => window.eternityxSettings.category(key) ? ["settings", "设置"] :
     entries.find(([id, , , ...more]) => id === (key === "assistant" ? "chat" : key) || more.includes(key));
   const deskRoute = (tab) => (tab === "home" ? "desk" : tab);
   const deskTabs = (tab) => {
@@ -103,7 +103,7 @@ const workspace = (() => {
     const [id, label] = entry(current);
     const parent = parentOf(id);
     const activity = ["reviews","calls","curator","conflicts"].includes(id);
-    document.title = (window.recallSettings.category(current) || label) + " · EternityX Studio";
+    document.title = (window.eternityxSettings.category(current) || label) + " · EternityX Studio";
     $("header").innerHTML =
       `<button id="openMenu" class="icon" aria-label="打开导航" aria-controls="rail" data-cmd="menu">${I("Menu")}</button>
       <button class="crumb-project" data-cmd="spacesDialog" title="切换项目与管理成员">${I("Folder")}<span class="truncate">${esc(store.project)}</span></button>
@@ -145,9 +145,9 @@ const workspace = (() => {
     const host = page();
     host.hidden = false;
     host.dataset.route = key;
-    const category = window.recallSettings.category(key);
+    const category = window.eternityxSettings.category(key);
     host.setAttribute("aria-label", category || title);
-    if (category) window.recallSettings.mount(host, key, body);
+    if (category) window.eternityxSettings.mount(host, key, body);
     else host.innerHTML = wide
       ? body
       : `<div class="ws-content"><div class="split ws-title"><h2>${esc(title)}</h2></div>${body}<p class="err" role="alert"></p></div>`;
@@ -167,18 +167,18 @@ const workspace = (() => {
     if (memory.includes(key)) return viewAs(memory.indexOf(key));
     if (key === "home") return dashboard();
     if (key === "reviews") return reviewInbox();
-    if (key === "batches") return window.recallDesk(key, {group: $(".au-effect")?.dataset.returnGroup});
+    if (key === "batches") return window.eternityxDesk(key, {group: $(".au-effect")?.dataset.returnGroup});
     if (key === "library") return libraryDialog();
-    if (key === "images") return window.recallImages();
+    if (key === "images") return window.eternityxImages();
     if (key === "projects") return dossierDialog();
     if (key === "clients") return clients();
-    if (key === "account") return window.recallSettings.account();
+    if (key === "account") return window.eternityxSettings.account();
     if (key === "curator") return openCurator();
     const section = Object.keys(consoleRoutes).find(
       (k) => consoleRoutes[k] === key,
     );
     if (section) return window.agentConsole("", section);
-    return window.recallDesk(key === "desk" ? "home" : key);
+    return window.eternityxDesk(key === "desk" ? "home" : key);
   }
   function escape() {
     if ($("#shell")?.classList.contains("expanded")) menu(false);
@@ -221,7 +221,7 @@ const workspace = (() => {
       const item = note || event;
       const learning = event && "learning all " + event.id;
       const open = note?.status === "active" ? "openRecent " + note.id : learning;
-      const names = window.recallDevices;
+      const names = window.eternityxDevices;
       const source = event ? ["学习记录 · " + states[event.status], names.computer(event),
         names.program(event) || event.client, names.agent(event)] : [note.client];
       const info = [kinds[item.kind], ...source, scopeName(item)].filter(Boolean).join(" · ");
@@ -412,7 +412,7 @@ const workspace = (() => {
         clearTimeout(timer);
         toggle.disabled = true;
         try {
-          const result = await window.recallAutomation.changeSetting(data, toggle, live);
+          const result = await window.eternityxAutomation.changeSetting(data, toggle, live);
           if (!live() || !result) return;
           notice(result.message);
           if (result.data) showOverview(result.data);
@@ -427,10 +427,10 @@ const workspace = (() => {
     }
     if (!changes.contains(document.activeElement)) changes.innerHTML = recentChanges(data.learning.items);
     if (!section.contains(document.activeElement) && !section.querySelector("details[open],.au-catalog[aria-busy]")) {
-      section.innerHTML = window.recallAutomation.home(data);
+      section.innerHTML = window.eternityxAutomation.home(data);
       arrangeOverview(section);
-      const catalog = window.recallAutomation.bindCatalog(section,data);
-      window.recallAutomation.bindCurator(section,catalog);
+      const catalog = window.eternityxAutomation.bindCatalog(section,data);
+      window.eternityxAutomation.bindCurator(section,catalog);
     }
     if (node.contains(document.activeElement)) return;
     const auto = exceptions.patrol;
@@ -451,7 +451,7 @@ const workspace = (() => {
   async function pollService() {
     clearTimeout(timer);
     if (current !== "home" || document.hidden) return;
-    const node = $("#wsService"), automation = window.recallAutomation;
+    const node = $("#wsService"), automation = window.eternityxAutomation;
     if (!node || $("#wsMode [data-setting]:disabled")) return;
     projectPanel();
     if (!automation) return overviewFailure("后台整理组件未载入，请重新加载页面。");

@@ -12,7 +12,7 @@ final class RefuseRedirects: NSObject, URLSessionTaskDelegate {
 }
 
 func bridge(_ data: [String:Any]) async throws -> [String:Any] {
-    guard let origin = Bundle.main.object(forInfoDictionaryKey:"RecallOrigin") as? String,
+    guard let origin = Bundle.main.object(forInfoDictionaryKey:"EternityXOrigin") as? String,
           let url = URL(string:origin+"/studio/chatgpt-bridge"), url.scheme=="https" else { throw Failure.invalid }
     let config = URLSessionConfiguration.ephemeral
     config.httpCookieStorage=nil
@@ -101,7 +101,7 @@ func receive(_ fd:Int32,_ port:Int,_ state:String) throws -> [String:String] {
         }
     }
     func application(_ app:NSApplication,open urls:[URL]) {
-        guard let url=urls.first,url.scheme=="recall-chatgpt",url.host=="login",
+        guard let url=urls.first,url.scheme=="eternityx-chatgpt",url.host=="login",
               url.path.range(of:"^/[A-Za-z0-9_-]{43}$",options:.regularExpression) != nil else { return }
         generation+=1
         let current=generation

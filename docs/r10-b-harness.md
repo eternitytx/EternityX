@@ -28,13 +28,13 @@ writer
 <本次 LAB 绝对路径>
 ```
 
-刷新工具列表，确认有 recall_capabilities、recall_search、recall_read 和 recall_propose。使用工具面板手动调用。
+刷新工具列表，确认有 eternityx_capabilities、eternityx_search、eternityx_read 和 eternityx_propose。使用工具面板手动调用。
 
 | 工具 | 输入 | 核对 |
 |---|---|---|
-| recall_search | `{"query":"青枫"}` | 返回一条，取其 id |
-| recall_read | `{"memory_id":"替换为上一步的值"}` | 正文为试验地点甲机 |
-| recall_propose | `{"title":"青枫补充","body":"待核验","event_id":"f15-one"}` | status 为 draft，scope 为 private |
+| eternityx_search | `{"query":"青枫"}` | 返回一条，取其 id |
+| eternityx_read | `{"memory_id":"替换为上一步的值"}` | 正文为试验地点甲机 |
+| eternityx_propose | `{"title":"青枫补充","body":"待核验","event_id":"f15-one"}` | status 为 draft，scope 为 private |
 
 管理员输入 `receipt`，确认 writer 和 one_private_draft 为 true。若未达标，检查是否在同一连接列举工具并完整执行三步。
 
@@ -43,7 +43,7 @@ writer
 1. 管理员输入 `revoke`，确认 revoked 为 true。仅删除本次合成写端授权。
 2. 保持原 writer 连接，不刷新或重启。原样重新调用上表的搜索和提议，两项均应报错。可额外验证原读回也被拒绝。管理员输入 `receipt`，核对 same_session_denied 为 true。断开后启动失败、仅客户端隐藏工具或离线错误均不能替代此步骤。
 3. 管理员输入 `downgrade`，确认 reader_ready 为 true。此时才签发独立的临时只读授权。断开 writer，将第四个参数显式改为 reader 并建立新连接。
-4. 重新列举工具，必须只有上述前三个读工具，不含 recall_propose。重复搜索和读回。若支持手工指定未列出的工具，直接尝试原提议也应失败。
+4. 重新列举工具，必须只有上述前三个读工具，不含 eternityx_propose。重复搜索和读回。若支持手工指定未列出的工具，直接尝试原提议也应失败。
 5. 管理员输入 `receipt`，核对下列各项均为 true。只保留这行结果及客户端名称、版本和是否手动完成的说明，不附路径、原始请求、凭据或配置。
 
 ```json

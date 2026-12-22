@@ -137,6 +137,6 @@ class StartupContextTests(unittest.TestCase):
         self.assertLessEqual(len(result["text"]), BUDGET)
         snapshot = self.root / "clean"
         backup(self.store, snapshot)
-        with sqlite3.connect(snapshot / "recall.sqlite") as db:
+        with sqlite3.connect(snapshot / "eternityx.sqlite") as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM session_pins").fetchone()[0], 0)
         self.assertEqual(self.post().json(), result)

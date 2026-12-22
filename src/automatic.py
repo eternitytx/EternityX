@@ -441,7 +441,7 @@ def checked_branch(branch):
 
     if not isinstance(branch, str) or len(branch) > 120 or (branch and (
             not branch.strip() or not branch.isprintable() or secret(branch)
-            or re.search(r"recall-key://|\.recallkey|/Users/|/home/", branch, re.I))):
+            or re.search(r"eternityx-key://|\.eternityxkey|/Users/|/home/", branch, re.I))):
         raise ValueError("无效的项目分支。")
     return branch.strip()
 

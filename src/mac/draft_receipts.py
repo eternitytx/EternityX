@@ -13,8 +13,8 @@ from pathlib import Path
 if __name__ == "__main__" and Path(__file__).is_file():
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from adapters.recall.draft_context import GAP, context_status, private_reviewable, seal, validate
-from adapters.recall import learning
+from adapters.eternityx.draft_context import GAP, context_status, private_reviewable, seal, validate
+from adapters.eternityx import learning
 
 KINDS = ("fact", "preference", "decision", "experience", "event", "entity")
 

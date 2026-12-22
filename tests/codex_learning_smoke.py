@@ -22,7 +22,7 @@ from unittest.mock import patch
 
 import codex_turns as turns
 from adapters.codex_check import check
-from adapters.recall.client import _START_NOTICE
+from adapters.eternityx.client import _START_NOTICE
 from connect import provision
 
 
@@ -145,7 +145,7 @@ def prepare(root, cwd, server):
     hooks = home / "hooks.json"
     data = json.loads(hooks.read_text())
     prefix = [sys.executable, "-I", "-B", "-S"]
-    args = [str(ROOT / "src" / "adapters/codex_hook.py"), str(home / "recall.json")]
+    args = [str(ROOT / "src" / "adapters/codex_hook.py"), str(home / "eternityx.json")]
     command = shlex.join([*prefix, str(observer), *args])
     require(set(data["hooks"]) == {"UserPromptSubmit", "Stop", "SessionEnd"}, "Unexpected generated event")
     for groups in data["hooks"].values():
@@ -157,7 +157,7 @@ def prepare(root, cwd, server):
     config = home / "config.toml"
     config.write_text(
         'model_provider="localtest"\nmodel="local-probe"\n[analytics]\nenabled=false\n'
-        '[model_providers.localtest]\nname="Synthetic Recall"\nbase_url="' + url + '/v1"\n'
+        '[model_providers.localtest]\nname="Synthetic EternityX"\nbase_url="' + url + '/v1"\n'
         'wire_api="responses"\nrequires_openai_auth=false\nrequest_max_retries=0\nstream_max_retries=0\n'
     )
 
@@ -252,7 +252,7 @@ def run(root, server):
 
 
 def probe():
-    with tempfile.TemporaryDirectory(prefix="recall-synthetic-") as tmp, \
+    with tempfile.TemporaryDirectory(prefix="eternityx-synthetic-") as tmp, \
             ThreadingHTTPServer(("127.0.0.1", 0), Receiver) as server:
         root = Path(tmp).resolve()
         env = dict(PATH=os.environ["PATH"], HOME=str(root), CODEX_HOME=str(root / "codex"),

@@ -1,6 +1,6 @@
 """Local operator's revision-locked review of already migrated owner history.
 
-Separate from auto-learning, recall eligibility, project briefs and sharing.
+Separate from auto-learning, eternityx eligibility, project briefs and sharing.
 This is not a new provider grant or a source of facts. Only a document job
 with a frozen request can dispatch, and each review contains a single note.
 """

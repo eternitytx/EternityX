@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { connectRecall } from "../examples/eternityx.mjs";
+import { connectEternityX } from "../examples/eternityx.mjs";
 
 const args = JSON.parse(readFileSync(0, "utf8"));
-const disabled = await connectRecall(process.argv[2]);
-const api = await connectRecall(process.argv[3]);
+const disabled = await connectEternityX(process.argv[2]);
+const api = await connectEternityX(process.argv[3]);
 const { consent, ...local } = args;
 await assert.rejects(disabled.consult(args), { code: "consult_disabled" });
 await assert.rejects(api.consult(local), { code: "invalid_consult" });

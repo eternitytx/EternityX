@@ -12,7 +12,7 @@ from local_keys import identity
 from memory import Store, digest
 from vault import Vault, exclusive, read_private, secure_dir
 
-LABEL = "Recall HTTP API"
+LABEL = "EternityX HTTP API"
 FORMAT = re.compile(rb"rka_[a-zA-Z0-9_-]{44}")
 
 
@@ -41,7 +41,7 @@ def operator_key(vault, create=False):
     root = vault.root
     path = root / "config" / "http-client.json"
     data = secure_dir(root / "data")
-    if not (data / "recall.sqlite").is_file():
+    if not (data / "eternityx.sqlite").is_file():
         raise FileNotFoundError()
     store = Store(data, None)
     if path.exists() or not create:
@@ -51,7 +51,7 @@ def operator_key(vault, create=False):
     try:
         uid = store.auth(key, network=True)["id"]
         ref = vault.seal(owner, project, key.encode())
-        record = dict(id=uid, ref="recall-key://" + ref.stem)
+        record = dict(id=uid, ref="eternityx-key://" + ref.stem)
         verified = check_token(store, vault, record)
         exclusive(path, json.dumps(record).encode())
         return verified

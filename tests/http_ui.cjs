@@ -4,10 +4,10 @@ const { chromium } = require("playwright"),
   assert = require("node:assert/strict"),
   cp = require("node:child_process");
 const {
-  RECALL_DEMO_ORIGIN: origin,
-  RECALL_DEMO_URL: base,
-  RECALL_EVIDENCE: dest,
-  RECALL_DEMO_HOME: home,
+  ETERNITYX_DEMO_ORIGIN: origin,
+  ETERNITYX_DEMO_URL: base,
+  ETERNITYX_EVIDENCE: dest,
+  ETERNITYX_DEMO_HOME: home,
 } = process.env;
 assert(
   dest &&
@@ -45,7 +45,7 @@ assert(
         [
           "-B",
           "-c",
-          'import os; from memory import Store; print(Store(os.environ["RECALL_DEMO_HOME"],None).issue("demo","project","Studio","ticket",True,False,60))',
+          'import os; from memory import Store; print(Store(os.environ["ETERNITYX_DEMO_HOME"],None).issue("demo","project","Studio","ticket",True,False,60))',
         ],
         { encoding: "utf8" },
       )

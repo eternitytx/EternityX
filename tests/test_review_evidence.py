@@ -4,7 +4,7 @@ import sqlite3
 import unittest
 from unittest.mock import patch
 
-from adapters.recall import draft_context
+from adapters.eternityx import draft_context
 import astra_decisions
 import draft_review
 from mac import draft_receipts

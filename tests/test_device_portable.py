@@ -16,7 +16,7 @@ class DevicePortable(unittest.TestCase):
         store = Store(root / "live", Stub())
         key = store.issue("a", "lab", "Kit", "read", network=True)
         child = store.issue("a", "lab", "MCP", "read", network=True)
-        base = "https://recall.example.invalid"
+        base = "https://eternityx.example.invalid"
         output = guide(base, key)
         self.assertEqual(json.loads(output["config"]),
                          dict(url=base, key=key, channel="mcp", program="MCP", agent=""))
@@ -50,7 +50,7 @@ class DevicePortable(unittest.TestCase):
         snapshots.export_json(store, root / "transfer.json")
         self.assertNotIn("fixture-computer", (root / "transfer.json").read_text())
         self.assertEqual(store.auth(child)["user"], "a")
-        file = root / "copy" / "recall.sqlite"
+        file = root / "copy" / "eternityx.sqlite"
         with sqlite3.connect(file) as db:
             db.execute("INSERT INTO device_keys VALUES('tampered')")
         with self.assertRaisesRegex(ValueError, "设备"):

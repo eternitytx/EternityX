@@ -14,7 +14,7 @@ assert Path(get_hermes_home()).resolve() == home and home.parent == Path(os.envi
 platform = sys.argv[1]
 actor = None if platform == "cli" else "actor"
 route = {} if not actor else dict(chat_type="dm", user_id=actor, gateway_session_key="agent:main:qqbot:dm:test")
-provider = load_memory_provider("recall", register_skills=False)
+provider = load_memory_provider("eternityx", register_skills=False)
 assert provider and provider.is_available()
 manager = MemoryManager()
 manager.add_provider(provider)

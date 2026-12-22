@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from adapters.codex_hook import run as codex
-from adapters.bridge import Recall, handle
+from adapters.bridge import EternityX, handle
 from connect import doctor, provision
 from memory import Encoder, Store
 from snapshots import backup, restore
@@ -83,14 +83,14 @@ def run_lab(tmp, args):
     url = "http://127.0.0.1:" + port
     identifier = secrets.token_hex(12)
     env.update(
-        RECALL_HOME=str(lab),
-        RECALL_PORT=port,
-        RECALL_MODEL=str(args.model),
-        RECALL_INSTANCE=identifier,
+        ETERNITYX_HOME=str(lab),
+        ETERNITYX_PORT=port,
+        ETERNITYX_MODEL=str(args.model),
+        ETERNITYX_INSTANCE=identifier,
         PYTHONDONTWRITEBYTECODE="1",
     )
     if args.handoff:
-        env["RECALL_TEST_HANDOFF"] = "1"
+        env["ETERNITYX_TEST_HANDOFF"] = "1"
     proc = subprocess.Popen([sys.executable, "-B", "src/eternityx.py", "serve"], env=env, cwd=ROOT)
 
     def launch(cmd, timeout=60):
@@ -120,9 +120,9 @@ def run_lab(tmp, args):
         for name in ("Reader", "Nova"):
             check = asyncio.run(doctor(paths[name]))
             assert check["rest"]["client"] == name
-            expected = {"recall_search", "recall_read", "recall_capabilities", "recall_handoff", "recall_ask"}
+            expected = {"eternityx_search", "eternityx_read", "eternityx_capabilities", "eternityx_handoff", "eternityx_ask"}
             if name != "Reader":
-                expected.update({"recall_propose", "recall_propose_project"})
+                expected.update({"eternityx_propose", "eternityx_propose_project"})
             assert set(check["rest"]["tools"]) == expected
             for transport in ("stdio", "streamable-http"):
                 assert set(check[transport]["tools"]) == expected
@@ -132,7 +132,7 @@ def run_lab(tmp, args):
         if args.handoff:
             from host_handoff import QUERY
 
-            seed = Recall(profile / "recall.json")
+            seed = EternityX(profile / "eternityx.json")
             for index, branch in enumerate((QUERY["branch"], "feature/unrelated")):
                 saved = seed.submit_project_event(
                     topic=QUERY["topic"], branch=branch, title="桦木回归",
@@ -149,7 +149,7 @@ def run_lab(tmp, args):
                 turn_id="1",
                 session_id="lab",
             ),
-            profile / "recall.json",
+            profile / "eternityx.json",
         )
         assert "已保存" in res["systemMessage"]
         if args.installed:
@@ -162,7 +162,7 @@ def run_lab(tmp, args):
             cfg = side / "config.yaml"
             cfg.write_text("memory:\n  provider: openviking\n" + (side / "hermes-mcp.yaml").read_text())
             before = cfg.read_bytes()
-            boot = f"import os,sys;os.environ['HERMES_HOME']={str(side)!r};sys.argv=['hermes','mcp','test','recall'];from hermes_cli.main import main;main()"
+            boot = f"import os,sys;os.environ['HERMES_HOME']={str(side)!r};sys.argv=['hermes','mcp','test','eternityx'];from hermes_cli.main import main;main()"
             probe = subprocess.run(
                 ["hermes", "--run-module", "timeit", "-n1", "-r1", boot],
                 env=env,
@@ -173,8 +173,8 @@ def run_lab(tmp, args):
                 timeout=60,
             )
             assert (
-                "recall_search" in probe.stdout
-                and "recall_propose" not in probe.stdout
+                "eternityx_search" in probe.stdout
+                and "eternityx_propose" not in probe.stdout
                 and cfg.read_bytes() == before
             )
             print(
@@ -183,18 +183,18 @@ def run_lab(tmp, args):
             )
         else:
             # Exercise the same native client explicitly, without claiming a host test.
-            client = Recall(plugin / "recall.json")
+            client = EternityX(plugin / "eternityx.json")
             assert "Codex" in client.context("青枫排期")
             client.submit("记住：青枫排期的验收代号为海星九号", "test-session")
             print(
                 "Native client only. Real host tests skipped unless --installed is specified.",
                 flush=True,
             )
-        simple = Recall(paths["Nova"])
+        simple = EternityX(paths["Nova"])
         assert simple.capabilities()["access"] == "write"
         document = simple.search("青枫样本", target="library")[0]
         assert "独立资料" in simple.read(document["id"], target="library")["body"]
-        assert not Recall(paths["Reader"]).search("青枫样本", target="library")
+        assert not EternityX(paths["Reader"]).search("青枫样本", target="library")
         assert (
             handle(simple, {"event": "read", "id": document["id"], "target": "library"})["id"]
             == document["id"]
@@ -229,7 +229,7 @@ def run_lab(tmp, args):
             timeout=10,
         )
         assert "海星九号" in json.loads(p.stdout)["context"]
-        assert handle(Recall(paths["Reader"]), {"event": "before_turn", "query": "海星九号"}) == {
+        assert handle(EternityX(paths["Reader"]), {"event": "before_turn", "query": "海星九号"}) == {
             "context": ""
         }
         if args.node:
@@ -237,10 +237,10 @@ def run_lab(tmp, args):
         if args.ui:
             target = args.ui.resolve()
             target.mkdir(parents=True, mode=0o700, exist_ok=False)
-            env["RECALL_EVIDENCE"] = str(target)
+            env["ETERNITYX_EVIDENCE"] = str(target)
             launch(["node", "tests/studio.cjs"], timeout=120)
             launch(["node", "tests/library.cjs"], timeout=70)
-        old = Recall(paths["Nova"]).token
+        old = EternityX(paths["Nova"]).token
         report = backup(store, tmp / "snapshot")
         model = Encoder(args.model)
         assert report == restore(tmp / "snapshot", tmp / "recovered", model)
@@ -281,5 +281,5 @@ if __name__ == "__main__":
     for dep in (["codex", "hermes"] if a.installed else []) + (["node"] if a.node or a.ui else []):
         if not shutil.which(dep):
             parser.error(f"{dep} not on PATH")
-    with tempfile.TemporaryDirectory(prefix="recall-it-", dir=a.scratch) as scratch:
+    with tempfile.TemporaryDirectory(prefix="eternityx-it-", dir=a.scratch) as scratch:
         run_lab(Path(scratch).resolve(), a)

@@ -23,7 +23,7 @@
 以下 zsh 示例只查询授权信息。请使用本机令牌，在隐藏提示中输入。跨设备测试前，请将 URL 改为你核验过的 HTTPS 入口，并换用该实例的网络密钥。
 
 ```zsh
-recall_check_access() {
+eternityx_check_access() {
   emulate -L zsh
   unsetopt xtrace
   local key
@@ -33,7 +33,7 @@ recall_check_access() {
   print -r -- "Authorization: Bearer $key" | curl -q --noproxy '*' --max-time 10 \
     -fsS -H @- 'http://127.0.0.1:19745/v1/capabilities'
 }
-recall_check_access
+eternityx_check_access
 ```
 
 核对 `member`、`project`、`access`、`private`、`auto_share` 与 `network`。网络密钥应显示 `network=true`。授权超出预期时，先撤销旧凭证，再按实际需要签发。
@@ -70,7 +70,7 @@ POST 传 `Content-Type: application/json`。以下路径从上游根地址开始
 }
 ```
 
-Python 和 Node.js 连接器读取权限为 `0600` 的私有配置文件。其 `url` 使用根地址，`token` 由客户端妥善保管。直连内网数字 IPv4 时需要显式添加 `"allow_private_http":true`。切换到 HTTPS 域名后移除此选项。使用密钥管理器的宿主可直接配置鉴权头，不必把密钥再写入文件。Codex、Hermes 等支持远程 MCP 的客户端可直接配置上表中的 MCP 地址和首选的 Bearer 头。只读授权提供能力、查询和读取，读写授权另有 `recall_propose`。
+Python 和 Node.js 连接器读取权限为 `0600` 的私有配置文件。其 `url` 使用根地址，`token` 由客户端妥善保管。直连内网数字 IPv4 时需要显式添加 `"allow_private_http":true`。切换到 HTTPS 域名后移除此选项。使用密钥管理器的宿主可直接配置鉴权头，不必把密钥再写入文件。Codex、Hermes 等支持远程 MCP 的客户端可直接配置上表中的 MCP 地址和首选的 Bearer 头。只读授权提供能力、查询和读取，读写授权另有 `eternityx_propose`。
 
 ## 故障处理
 

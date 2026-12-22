@@ -1,6 +1,6 @@
 # Studio 管家中心
 
-两套布局都可以从侧栏的「管家中心」、问记忆与设置工作台或 `#desk` 打开。网页和本地 Studio 需要提供 `desk.js` 及 `desk.css` 静态资源。脚本在 app.js 前加载，登录成功后由 `window.recallDesk()` 打开。也可以传入下表中的页面名。
+两套布局都可以从侧栏的「管家中心」、问记忆与设置工作台或 `#desk` 打开。网页和本地 Studio 需要提供 `desk.js` 及 `desk.css` 静态资源。脚本在 app.js 前加载，登录成功后由 `window.eternityxDesk()` 打开。也可以传入下表中的页面名。
 
 ## 接口与联调
 

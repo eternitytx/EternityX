@@ -10,7 +10,7 @@ import time
 import uvicorn
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from adapters import Recall
+from adapters import EternityX
 import agent_queue
 import learn_store
 from memory import Encoder, Store
@@ -56,7 +56,7 @@ def profiles(folder, store, port):
 
 
 def inspect(folder, action):
-    studio = Recall(folder / "studio.json")
+    studio = EternityX(folder / "studio.json")
     assert studio.capabilities()["member"] == OWNER
 
     def desk(op="overview", **args):
@@ -78,10 +78,10 @@ def inspect(folder, action):
         assert stats["today"]["added"] == 2 and stats["today"]["updated"] == 1
         changed = next(e for e in stats["items"] if e["status"] == "updated")
         uid = changed["note"]
-        reader = Recall(folder / "mini" / "hermes.json")
+        reader = EternityX(folder / "mini" / "hermes.json")
         assert "乙机" in reader.read(uid)["body"] and "甲机" not in reader.read(uid)["body"]
         for group in ("peer", "alias", "third", "other"):
-            peer = Recall(folder / (group + ".json"))
+            peer = EternityX(folder / (group + ".json"))
             assert not peer.search("海蓝服务")
             assert not peer.request("context", dict(query="海蓝服务部署位置"))["items"]
             try:

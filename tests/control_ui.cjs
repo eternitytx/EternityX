@@ -70,7 +70,7 @@ const session = fs.readFileSync(0, "utf8");
     assert.deepEqual(metric, [], name + " overflow");
   }
   try {
-    await page.addInitScript((t) => sessionStorage.setItem("recall-session", t), session);
+    await page.addInitScript((t) => sessionStorage.setItem("eternityx-session", t), session);
     await page.goto(origin + "/#assistant");
     await page.locator("#ac-query").waitFor();
     await wait();

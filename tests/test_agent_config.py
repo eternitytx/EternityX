@@ -22,8 +22,8 @@ class AgentConfigTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name)
-        self.enterContext(patch.dict(os.environ, RECALL_PROFILE=str(self.home)))
-        self.path = self.home / "Recall/config/agent.json"
+        self.enterContext(patch.dict(os.environ, ETERNITYX_PROFILE=str(self.home)))
+        self.path = self.home / "EternityX/config/agent.json"
         self.fake = secrets.token_urlsafe(32)
         guard = patch("httpx.Client", side_effect=AssertionError("unexpected HTTP"))
         guard.start()
@@ -78,7 +78,7 @@ class AgentConfigTests(unittest.TestCase):
         self.assertNotIn("https:", self.path.read_text())
         v = Vault(self.home)
         for name, agent in both.items():
-            self.assertRegex(agent.key_path, r"^recall-key://[0-9a-f]{32}$")
+            self.assertRegex(agent.key_path, r"^eternityx-key://[0-9a-f]{32}$")
             self.assertEqual(v.model_headers(agent.key_path, agent.url, agent.model),
                              {"Authorization": "Bearer " + self.fake})
             for url, model in ((agent.url + "/other", agent.model), (agent.url, agent.model + "-other")):
@@ -174,7 +174,7 @@ class AgentConfigTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             self.load()
         alias.unlink()
-        for path in (self.path, self.path.parent, self.home / "Recall", self.home / ".recall-keys"):
+        for path in (self.path, self.path.parent, self.home / "EternityX", self.home / ".eternityx-keys"):
             path.rename(alias)
             path.symlink_to(alias)
             with self.assertRaises(PermissionError):
@@ -191,19 +191,19 @@ class AgentConfigTests(unittest.TestCase):
         self.install("flash")
         previous = self.load()
         data = self.path.read_bytes()
-        before = set((self.home / ".recall-keys").glob("*.model.allow"))
+        before = set((self.home / ".eternityx-keys").glob("*.model.allow"))
         with patch("agent_config.os.replace", side_effect=OSError), self.assertRaises(OSError):
             self.install("flash", secrets.token_hex(24))
         self.assertEqual(data, self.path.read_bytes())
         self.assertEqual(self.load(), previous)
-        self.assertEqual(set((self.home / ".recall-keys").glob("*.model.allow")), before)
+        self.assertEqual(set((self.home / ".eternityx-keys").glob("*.model.allow")), before)
         self.assertEqual(list(self.path.parent.iterdir()), [self.path])
 
     def test_concurrent(self):
         with ThreadPoolExecutor(4) as pool:
             list(pool.map(self.install, ["flash", "astra"] * 4))
         self.assertEqual(set(self.load()), {"flash", "astra"})
-        self.assertEqual(len(list((self.home / "Recall/vault").glob("*.recallkey"))), 2)
+        self.assertEqual(len(list((self.home / "EternityX/vault").glob("*.eternityxkey"))), 2)
 
     def test_invalid_and_no_command_line_secret(self):
         for bad in ("", b" ", "a\nb", b"x"*4097, "非ASCII", None, 9):

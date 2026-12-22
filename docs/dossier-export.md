@@ -7,7 +7,7 @@
 ```sh
 umask 077
 python -B src/dossier_export.py export \
-  --home .lab/data --config .lab/recall.json --out .lab/project-archive
+  --home .lab/data --config .lab/eternityx.json --out .lab/project-archive
 python -B src/dossier_export.py verify .lab/project-archive
 ```
 

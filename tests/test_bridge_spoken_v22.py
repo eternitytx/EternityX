@@ -1,7 +1,7 @@
 """Synthetic, single-clause checks of the shared Codex/Hermes learning path."""
 from unittest import TestCase
 
-from adapters.recall.learning import analyze, eligible_turn, extract
+from adapters.eternityx.learning import analyze, eligible_turn, extract
 
 
 class SpokenLearning(TestCase):

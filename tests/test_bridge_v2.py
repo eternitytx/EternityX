@@ -9,9 +9,9 @@ from contextlib import closing
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from adapters import Recall
+from adapters import EternityX
 from adapters.codex_hook import run
-from adapters.recall import delivery, learning
+from adapters.eternityx import delivery, learning
 from connect import provision
 import learn_store
 from test_agent import until
@@ -35,16 +35,16 @@ class LearningPair(HostLab):
             self.config.write_text(json.dumps(dict(url=self.url, token=token)))
             options = dict(cwd=self.workspace, learning_identity="codex_desktop") if channel == "codex" else {}
             root = provision(self.home / channel, self.config, channel, capture="off", learning=True, **options)
-            cfg = root / "recall.json"
+            cfg = root / "eternityx.json"
             cfg.write_text(json.dumps(dict(json.loads(cfg.read_text()), learning_proof=proof)))
-        self.codex = self.home / "codex" / "recall.json"
+        self.codex = self.home / "codex" / "eternityx.json"
         self.enterContext(patch.dict(os.environ, {"CODEX_HOME": str(self.codex.parent)}))
         with closing(sqlite3.connect(self.codex.parent / "state_5.sqlite")) as db, db:
             db.execute("CREATE TABLE threads(id,source,thread_source,agent_path,attached_thread_parent_id,originator)")
             db.execute("INSERT INTO threads VALUES('main','vscode','user',NULL,NULL,'codex_work_desktop')")
         with patch.dict(sys.modules, {"agent.memory_provider": SimpleNamespace(MemoryProvider=object)}):
-            from adapters.recall.provider import RecallProvider
-        self.hermes = RecallProvider()
+            from adapters.eternityx.provider import EternityXProvider
+        self.hermes = EternityXProvider()
         self.hermes.initialize("primary", hermes_home=self.home / "hermes", platform="cli", agent_context="primary")
         self.enterContext(patch.object(delivery, "wake"))  # Advance the worker explicitly at each boundary.
 
@@ -65,7 +65,7 @@ class LearningPair(HostLab):
         return run({**data, **opts}, self.codex)
 
     def test_decision_correction_and_undo_with_no_explicit_save(self):
-        p, api = self.hermes, Recall(self.codex)
+        p, api = self.hermes, EternityX(self.codex)
         plan = "我确认青枫项目先在甲机试运行。"
         change = "青枫项目试运行改在乙机，甲机方案作废。"
         p.on_turn_start(1, plan)
@@ -117,7 +117,7 @@ class LearningPair(HostLab):
             self.assertFalse(learning.extract(text))
 
     def test_short_reference_requires_last_injection_and_matching_old_value(self):
-        p, api = self.hermes, Recall(self.codex)
+        p, api = self.hermes, EternityX(self.codex)
         plan = "我确认青枫项目先在甲机试运行。"
         change = "试运行改在乙机，甲机方案作废。"
         p.on_turn_start(1, plan)
@@ -190,7 +190,7 @@ class LearningPair(HostLab):
 
     def test_release_receipts_through_codex_and_hermes(self):
         import automatic
-        from adapters.recall.client import _startup_text
+        from adapters.eternityx.client import _startup_text
 
         record = dict(id="b"*32, title="青枫项目的试运行位置", excerpt="青枫项目的试运行位置为甲机",
                       client="fixture", revision=1, kind="decision", updated="2026-12-16T08:00:00Z")

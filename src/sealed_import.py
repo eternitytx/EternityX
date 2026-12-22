@@ -40,7 +40,7 @@ def qualified(value):
 
 
 def marker(uid):
-    return "〔已遮蔽 •••••••• recall-key://" + uid + "〕"
+    return "〔已遮蔽 •••••••• eternityx-key://" + uid + "〕"
 
 
 class Batch:
@@ -152,7 +152,7 @@ class Batch:
 
     def verify(self, store):
         for uid, args in self._items.items():
-            self.vault.verify("recall-key://" + uid, *args)
+            self.vault.verify("eternityx-key://" + uid, *args)
         with store.db() as db:
             for table, cols in {
                 "sources": "title,body,uri,flags",

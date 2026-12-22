@@ -3,8 +3,8 @@
 import unittest
 
 import test_bridge_v2 as fixture
-from adapters import Recall
-from adapters.recall import delivery
+from adapters import EternityX
+from adapters.eternityx import delivery
 from test_bridge_v2 import until
 
 
@@ -37,7 +37,7 @@ class ReferenceTests(unittest.TestCase):
         # The CLI may close the app-server before the detached worker uploads
         # a completed turn. Its one-time correction must survive that boundary.
         self.event("next", hook_event_name="SessionEnd", reason="other")
-        delivery.flush(Recall(self.codex))
+        delivery.flush(EternityX(self.codex))
         until(
             lambda: (
                 len(self.manage()["items"]) == 2

@@ -6,9 +6,9 @@
 work=$(mktemp -d "${TMPDIR:-/tmp}/signals.XXXXXXXX")
 export TMPDIR="$work"
 export CLANG_MODULE_CACHE_PATH="$work/modules"
-xcrun swiftc -O src/mac/Vision.swift -o "$work/recall-image"
-"$work/recall-image" < synthetic.png
-"$work/recall-image" --similar < synthetic.jpg
+xcrun swiftc -O src/mac/Vision.swift -o "$work/eternityx-image"
+"$work/eternityx-image" < synthetic.png
+"$work/eternityx-image" --similar < synthetic.jpg
 PYTHONPATH=src:tests python -B -m unittest discover -s tests -p test_vision_native.py -v
 ```
 

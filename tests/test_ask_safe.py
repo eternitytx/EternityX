@@ -109,7 +109,7 @@ class LocationTests(unittest.TestCase):
                                     bool, 220, bool)
         for value in ("不允许外发", "仅限本地", "禁止上传", "身份证", "保密", "ｓｅｃｒｅｔ",
                       "凭据", "token=fixture", "PII", "姓名：甲", "电话 1234567", "13900000000",
-                      "user@example.invalid", "机密", "192.0.2.1", "recall-key://fixture",
+                      "user@example.invalid", "机密", "192.0.2.1", "eternityx-key://fixture",
                       "https://lab.example.invalid/?key=test", "https://demo@lab.example.invalid",
                       "https://lab.example.invalid/secret", "/Users/demo/.ssh/id_rsa", "家庭住址",
                       "文档见 https://lab.example.invalid/guide 并启用开关", "后来改用白卡", "上文有误",

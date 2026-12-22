@@ -68,7 +68,7 @@ class Signals:
                 check=True,
                 timeout=180,
             )
-            cls.enterClassContext(patch.dict(os.environ, RECALL_IMAGE_HELPER=str(tool)))
+            cls.enterClassContext(patch.dict(os.environ, ETERNITYX_IMAGE_HELPER=str(tool)))
         cls.raw = png(340, 182, extra=chunk(b"tEXt", b"Comment\0synthetic-metadata"))
         cls.image = features.encode(cls.raw)
 
@@ -76,7 +76,7 @@ class Signals:
 class Gallery(Signals, unittest.TestCase):
     def setUp(self):
         self.home = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.store = Store(self.home / "Recall/data", Stub())
+        self.store = Store(self.home / "EternityX/data", Stub())
         self.key = self.store.issue("A", "project", "Studio", "studio", True)
         self.reader = self.store.issue("A", "project", "Codex", "read", True)
         self.writer = self.store.issue("A", "project", "Hermes", "write", True)
@@ -119,7 +119,7 @@ class Gallery(Signals, unittest.TestCase):
                 "id": 1,
                 "method": "tools/call",
                 "params": {
-                    "name": "recall_search",
+                    "name": "eternityx_search",
                     "arguments": {"query": "青松门店", "target": "images"},
                 },
             },
@@ -522,7 +522,7 @@ class Gallery(Signals, unittest.TestCase):
         self.remote.assert_not_called()
 
     def test_verified_attachment_review_and_forget_only_index(self):
-        cfg = self.home / "Recall/config"
+        cfg = self.home / "EternityX/config"
         cfg.mkdir(mode=0o700)
         for name, values in (
             ("studio", {"user": "A", "project": "project"}),
@@ -532,9 +532,9 @@ class Gallery(Signals, unittest.TestCase):
             p.write_text(json.dumps(values))
             p.chmod(0o600)
         # Freeze the real decoder path before redirecting the operator account to the fixture.
-        self.enterContext(patch.dict(os.environ, RECALL_IMAGE_HELPER=str(features.executable())))
+        self.enterContext(patch.dict(os.environ, ETERNITYX_IMAGE_HELPER=str(features.executable())))
         self.enterContext(patch.object(Path, "home", return_value=self.home))
-        self.enterContext(patch.dict("os.environ", RECALL_PROFILE=str(self.home)))
+        self.enterContext(patch.dict("os.environ", ETERNITYX_PROFILE=str(self.home)))
         self.store.issue("Review", "Archive", "private", "read", True)
         area = legacy.scope(self.home)
         src = new_id()
@@ -605,7 +605,7 @@ class Gallery(Signals, unittest.TestCase):
         self.remote.assert_not_called()
 
 
-@unittest.skipUnless(os.getenv("RECALL_TEST_PROJECT_HOSTS") == "1", "installed hosts")
+@unittest.skipUnless(os.getenv("ETERNITYX_TEST_PROJECT_HOSTS") == "1", "installed hosts")
 class LiveClients(Signals, test_project_draft.HostLab):
     def test_codex_and_hermes_search_the_real_gallery(self):
         def send(**body):

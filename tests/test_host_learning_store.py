@@ -1,4 +1,4 @@
-"""End-to-end learning against a real, temporary Recall HTTP service using only local rules."""
+"""End-to-end learning against a real, temporary EternityX HTTP service using only local rules."""
 
 import json
 import shlex
@@ -48,13 +48,13 @@ class HostLearningStore(HostLab):
         self.assertEqual({(row["origin"], row["status"]) for row in rows},
                          {("assistant", "pending"), ("user", "added")})
         with patch.dict(sys.modules, {"agent.memory_provider": SimpleNamespace(MemoryProvider=object)}):
-            from adapters.recall.provider import RecallProvider
-        provider = RecallProvider()
+            from adapters.eternityx.provider import EternityXProvider
+        provider = EternityXProvider()
         provider.initialize("native", hermes_home=native, platform="cli", agent_context="primary")
         provider.on_turn_start(1, "默认语言")
 
         def search(query):
-            result = provider.handle_tool_call("recall_search", {"query": query}, session_id="native")
+            result = provider.handle_tool_call("eternityx_search", {"query": query}, session_id="native")
             return json.loads(result)["items"]
 
         self.assertTrue(any("中文" in row["body"] for row in search("默认语言")))

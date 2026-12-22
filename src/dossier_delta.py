@@ -15,7 +15,7 @@ from pathlib import Path
 from dossier_export import _digest, _files, _json, _manifest
 from dossier_restore import _directory, _load, _load_fd, _read, _require, _validate
 
-FORMAT = "recall-dossier-delta/1"
+FORMAT = "eternityx-dossier-delta/1"
 LIMIT = 80 << 20
 
 

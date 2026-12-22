@@ -60,7 +60,7 @@ def run(access):
 
 if __name__ == "__main__":
     for name in list(os.environ):
-        if name.startswith("RECALL_"):
+        if name.startswith("ETERNITYX_"):
             del os.environ[name]
     for mode in ("write", "read"):
         run(mode)

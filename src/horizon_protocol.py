@@ -6,7 +6,7 @@ No identifiers, previous decisions, tool calls or model prose cross this boundar
 import json
 import unicodedata
 
-from adapters.recall.client import blocked
+from adapters.eternityx.client import blocked
 from agent_routing import _DANGER
 from brain_protocol import _GOALS, _INJECTION, _enum, _fields, _number, _object, _require
 

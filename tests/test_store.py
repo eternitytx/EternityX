@@ -10,7 +10,7 @@ from unittest.mock import patch
 import numpy as np
 from fastapi.testclient import TestClient
 
-from adapters.bridge import Recall, handle
+from adapters.bridge import EternityX, handle
 from adapters.codex_hook import run as codex_hook
 from memory import Store
 from ranking import feature_cache
@@ -388,7 +388,7 @@ class MemoryTests(unittest.TestCase):
 
     def test_clients_do_not_read_other_workspaces(self):
         p = self.config()
-        with patch.object(Recall, "request", return_value={"text": "limited"}) as f:
+        with patch.object(EternityX, "request", return_value={"text": "limited"}) as f:
             ev = {"hook_event_name": "UserPromptSubmit", "prompt": "今天工作", "cwd": str(self.tmp)}
             self.assertEqual(codex_hook(dict(ev, cwd="/"), p), {})
             self.assertEqual(codex_hook(dict(ev, agent_id="child"), p), {})
@@ -419,16 +419,16 @@ class MemoryTests(unittest.TestCase):
             spaces.switch(self.s, new, "project", True)
 
     def test_capture_modes_and_queue(self):
-        x = Recall(self.config())
+        x = EternityX(self.config())
         ev = dict(event="after_turn", role="user", text="记住：青枫项目已经验收")
         self.assertEqual(handle(x, ev)["status"], "ignored")
-        x = Recall(self.config(capture="drafts", offline_queue=True))
+        x = EternityX(self.config(capture="drafts", offline_queue=True))
         self.assertEqual(handle(x, dict(ev, role="assistant"))["status"], "ignored")
         self.assertEqual(handle(x, dict(ev, text="记住：密钥=测试"))["status"], "ignored")
         with patch.object(x, "request", side_effect=OSError()):
             for _ in range(2):
                 self.assertEqual(handle(x, ev)["status"], "queued")
-        y = Recall(self.config(capture="drafts", offline_queue=True, token="another"))
+        y = EternityX(self.config(capture="drafts", offline_queue=True, token="another"))
         self.assertEqual(y.flush(), 0)
         with patch.object(x, "request", return_value={"status": "draft"}) as f:
             self.assertEqual(x.flush(), 1)
@@ -443,9 +443,9 @@ class MemoryTests(unittest.TestCase):
         p = self.config()
         p.chmod(0o644)
         with self.assertRaises(PermissionError):
-            Recall(p)
+            EternityX(p)
         with self.assertRaises(ValueError):
-            Recall(self.config(url="http://example.com"))
+            EternityX(self.config(url="http://example.com"))
 
 
 if __name__ == "__main__":

@@ -163,7 +163,7 @@ class LocalExportIntegration(unittest.TestCase):
                     {"id": original["id"], "revision": 1, "title": "已变更", "body": "普通笔记"},
                 )
             key = store.issue("A", "alpha", "Reader", "read", True)
-            config = root / "recall.json"
+            config = root / "eternityx.json"
             config.write_text(json.dumps({"token": key}))
             config.chmod(0o600)
             out = root / "backup"

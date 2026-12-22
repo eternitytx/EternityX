@@ -65,7 +65,7 @@ class DeviceBridge(TestCase):
         path.write_text(json.dumps(config))
         path.chmod(0o600)
         self.assertEqual(bridge.connect(dict(config, channel="codex"))["learning_proof"], proof)
-        uid = home / ".recall/device-id"
+        uid = home / ".eternityx/device-id"
         self.assertEqual(uid.stat().st_mode & 0o777, 0o600)
         self.assertRegex(uid.read_text(), "^[0-9a-f]{32}$")
         requests = [

@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 home = Path(os.environ["HERMES_HOME"]).resolve()
 assert home == Path.home() / "hermes" and home.parent == Path.cwd()
-assert home.parent.name.startswith("recall-hermes-guard-")
+assert home.parent.name.startswith("eternityx-hermes-guard-")
 
 from agent.agent_init_memory_provider import _memory_provider_init_kwargs
 from agent.agent_init_params import _GATEWAY_IDENTITY_PARAMS
@@ -33,10 +33,10 @@ class Host:
         self.session_id, self.side_agent, self.platform = sid, side, platform
         for key in _GATEWAY_IDENTITY_PARAMS:
             setattr(self, "_" + key, route.get(key))
-        self.provider = load_memory_provider("recall", register_skills=False)
+        self.provider = load_memory_provider("eternityx", register_skills=False)
         assert self.provider and self.provider.is_available()
         module = sys.modules[type(self.provider).__module__]
-        assert Path(module.__file__).resolve() == home / "plugins/recall/provider.py"
+        assert Path(module.__file__).resolve() == home / "plugins/eternityx/provider.py"
         self.module = module
         self._memory_manager = MemoryManager()
         self._memory_manager.add_provider(self.provider)

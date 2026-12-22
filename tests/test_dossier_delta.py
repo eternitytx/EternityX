@@ -122,7 +122,7 @@ class DeltaTests(unittest.TestCase):
         stable = next(i for i in json.loads((self.base / "dossier.json").read_bytes())["items"]
                       if i["id"] == self.stable["id"])
         for mutate in (
-            lambda d: d.update(format="recall-dossier-delta/2"),
+            lambda d: d.update(format="eternityx-dossier-delta/2"),
             lambda d: d.update(owner="B"),
             lambda d: d.update(remove=[]),
             lambda d: d.update(remove=["../danger"]),

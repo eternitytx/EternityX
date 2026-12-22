@@ -12,11 +12,11 @@ from mac import recovery
 class Recovery(unittest.TestCase):
     def test_pause_survives_checks_until_explicit_start(self):
         home = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        root, run = home / "Recall", home / "Recall/run"
+        root, run = home / "EternityX", home / "EternityX/run"
         data = root / "data"
         data.mkdir(parents=True, mode=0o700)
         root.chmod(0o700)
-        (data / "recall.sqlite").touch()
+        (data / "eternityx.sqlite").touch()
         self.enterContext(patch.multiple(preview, ROOT=root, RUN=run, DATA=data, PID=run / "pid"))
         preview.server_action("stop")
         self.assertEqual(preview.server_action("ensure"), {"paused": True})
@@ -39,7 +39,7 @@ class Recovery(unittest.TestCase):
             job = plistlib.loads(target.read_bytes())
             self.assertEqual(
                 job["ProgramArguments"],
-                [str(home / "Library/Application Support/Recall Beta/Recall/current/mac/service"), "ensure"],
+                [str(home / "Library/Application Support/EternityX/EternityX/current/mac/service"), "ensure"],
             )
             self.assertEqual(job["StartInterval"], 60)
             self.assertEqual(job["ProcessType"], "Standard")

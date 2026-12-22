@@ -34,7 +34,7 @@ def existing_caption(text):
 
 
 def scope(home):
-    policy = json.loads(read_private(home / "Recall/config/ov-policy.json"))
+    policy = json.loads(read_private(home / "EternityX/config/ov-policy.json"))
     owner, project = policy["spaces"]["review"]
     if not owner or not project:
         raise PermissionError("未配置独立的待核空间。")
@@ -148,7 +148,7 @@ def build(store, area, descriptions):
 
 def migrate(path, home, *, apply=False, include_text=True):
     area = scope(home)
-    file = path.resolve() / "recall.sqlite"
+    file = path.resolve() / "eternityx.sqlite"
     with closing(sqlite3.connect(file.as_uri() + "?mode=ro", uri=True)) as db:
         db.row_factory = sqlite3.Row
         rows = candidates(db, area)
@@ -163,7 +163,7 @@ if __name__ == "__main__":
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--data", type=Path, required=True, help="Offline copy of the Recall data directory"
+        "--data", type=Path, required=True, help="Offline copy of the EternityX data directory"
     )
     parser.add_argument("--apply", action="store_true", help="Index this offline copy")
     parser.add_argument("--without-ov", action="store_true", help="Use no OpenViking service")

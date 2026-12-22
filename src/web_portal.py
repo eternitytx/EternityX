@@ -28,8 +28,8 @@ from web_access import (
     verify_password,
 )
 
-COOKIE = "__Host-recall_studio"
-SETUP_COOKIE = "__Host-recall_setup"
+COOKIE = "__Host-eternityx_studio"
+SETUP_COOKIE = "__Host-eternityx_setup"
 LOGIN_ROUTES = {
     "/studio/status",
     "/studio/setup-code",
@@ -315,7 +315,7 @@ async def browser(gateway, scope, receive, send, peer, headers):
     if (
         (origins != [access.origin] and not (method == "GET" and not origins))
         or headers.getlist("sec-fetch-site") not in ([], ["same-origin"])
-        or headers.getlist("x-recall-studio") != ["1"]
+        or headers.getlist("x-eternityx-studio") != ["1"]
     ):
         return await reply(403, "仅允许当前管理页面访问")
     length = headers.get("content-length", "0")
@@ -376,7 +376,7 @@ async def browser(gateway, scope, receive, send, peer, headers):
         return await reply(401, "请先登录 EternityX Studio。")
     if path == "/studio/session":
         return await JSONResponse({"session": actor["id"]}, headers=WEB_HEADERS)(scope, receive, send)
-    if headers.getlist("x-recall-session") != [actor["id"]]:
+    if headers.getlist("x-eternityx-session") != [actor["id"]]:
         return await reply(401, "会话已切换，请刷新后再操作。")
     if not gateway.budget.take(("web-client", actor["id"]), 360):
         return await reply(429, "操作频繁，请稍后再试")
@@ -385,7 +385,7 @@ async def browser(gateway, scope, receive, send, peer, headers):
             return await reply(403,"仅服务所有者可下载。")
         kit=access.root/"bin"/"EternityXLogin.zip"
         if not kit.exists():
-            kit=access.root/"bin"/"RecallLogin.zip"
+            kit=access.root/"bin"/"EternityXLogin.zip"
         if not kit.is_file() or kit.is_symlink():
             return await reply(404,"此服务器尚未提供 macOS 登录助手。")
         return await FileResponse(kit,filename="EternityXLogin.zip",media_type="application/zip",
@@ -419,7 +419,7 @@ async def browser(gateway, scope, receive, send, peer, headers):
         "path": target,
         "raw_path": target.encode(),
         "headers": clean,
-        "recall_web": access,
-        "recall_actor": actor,
+        "eternityx_web": access,
+        "eternityx_actor": actor,
     }
     return await gateway.app(inner, receive, send)

@@ -28,7 +28,7 @@ class Gateway(unittest.TestCase):
         self.mode("managed")
         home = Path(self.enterContext(TemporaryDirectory())).resolve()
         self.enterContext(patch.object(Path,"home",return_value=home))
-        self.enterContext(patch.dict("os.environ", RECALL_PROFILE=str(home)))
+        self.enterContext(patch.dict("os.environ", ETERNITYX_PROFILE=str(home)))
         self.vault = Vault(home,initialize=True)
         self.enterContext(patch.object(gw,"eligible",side_effect=lambda queue,who:who==self.who))
         self.args=dict(base="https://example.org/v1/chat/completions",key="demo-key-only",wire="flash",model="demo")

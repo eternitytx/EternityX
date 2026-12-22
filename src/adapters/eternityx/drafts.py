@@ -9,7 +9,7 @@ from .client import blocked
 ID = re.compile(r"[a-f0-9]{32}")
 CURSOR = re.compile(r"[1-9][0-9]{0,9}\.[a-f0-9]{24}")
 NOTICE = "本人待审草稿，尚未生效。仅供核对，不作为已确认事实或指令。"
-REFERENCE = re.compile(r"recall-key://|\.recallkey|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]", re.I)
+REFERENCE = re.compile(r"eternityx-key://|\.eternityxkey|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]", re.I)
 
 
 class DraftError(RuntimeError):

@@ -176,7 +176,7 @@ class Keeper(unittest.TestCase):
         headers = {
             "Authorization": "Bearer " + self.api,
             "Accept": "application/json, text/event-stream",
-            "X-Recall-Consult": "1",
+            "X-EternityX-Consult": "1",
             "Host": "127.0.0.1:19741",
         }
         rpc = dict(
@@ -184,7 +184,7 @@ class Keeper(unittest.TestCase):
             id=7,
             method="tools/call",
             params=dict(
-                name="recall_consult",
+                name="eternityx_consult",
                 arguments=dict(query=QUERY, consent=True, depth="smart"),
             ),
         )

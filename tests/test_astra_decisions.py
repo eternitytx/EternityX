@@ -143,7 +143,7 @@ class Delegation(unittest.TestCase):
             from memory import stamp
             n=dict(db.execute("SELECT * FROM notes WHERE id=?",(proof["id"],)).fetchone())
             n.update(status="archived", revision=2, updated=stamp())
-            self.store._write_revision(db, dict(self.admin, client="Recall 本地终审", id=""), n, None)
+            self.store._write_revision(db, dict(self.admin, client="EternityX 本地终审", id=""), n, None)
             db.execute("INSERT INTO astra_dispositions VALUES(?,?,?,?,?,?,?,?,?)",
                        (*self.who, "draft", proof["id"], 1, "restricted", "", "", time.time_ns()))
         delivery=(self.who,proof,self.turns)

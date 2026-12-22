@@ -38,7 +38,7 @@ class MemberAccess(unittest.TestCase):
         old = result.json()["recovery"]
         logged = self.post("login", dict(user=name, password=pw))
         self.assertEqual(logged.status_code, 200)
-        self.headers["X-Recall-Session"] = logged.json()["session"]
+        self.headers["X-EternityX-Session"] = logged.json()["session"]
         initial = self.http.cookies.get(COOKIE)
         self.assertEqual(self.post("devices",dict(op="create")).status_code, 200)
         self.assertEqual(self.post("switch",dict(project="One",create=False)).status_code, 403)
@@ -52,7 +52,7 @@ class MemberAccess(unittest.TestCase):
         self.assertEqual(self.post("login",dict(user=name,password=pw+"!")).status_code,200)
         copy = self.cfg.parent / "portable"
         snapshots.backup(self.store,copy)
-        with sqlite3.connect(copy / "recall.sqlite") as db:
+        with sqlite3.connect(copy / "eternityx.sqlite") as db:
             self.assertEqual(db.execute("SELECT count(*) FROM studio_accounts").fetchone()[0],0)
 
     def test_native_pairing_challenge(self):
@@ -65,7 +65,7 @@ class MemberAccess(unittest.TestCase):
             learn_store.pin(db,(home,name),uid,proof)
         def create():
             nonce = self.post("member",dict(op="challenge")).json()["nonce"]
-            message = "\n".join(("Recall Studio member v1",self.origin,nonce,digest(key),digest(pw)))
+            message = "\n".join(("EternityX Studio member v1",self.origin,nonce,digest(key),digest(pw)))
             sig = hmac.digest(bytes.fromhex(digest(proof)),message.encode(),"sha256").hex()
             return dict(op="activate", password=pw, confirm=pw, fingerprint=digest(key),
                         nonce=nonce, kit="0"*64, paired=sig)

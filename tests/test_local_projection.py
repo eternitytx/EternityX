@@ -2,7 +2,7 @@
 import json
 import unittest
 
-from adapters.recall import draft_context
+from adapters.eternityx import draft_context
 from mac import draft_receipts as source
 import review_evidence
 import test_draft_context

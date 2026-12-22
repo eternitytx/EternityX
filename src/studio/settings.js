@@ -2,7 +2,7 @@
 
 // Settings pages share navigation only. Replace the whole editor on
 // every route change so a previous page or identity cannot finish into it.
-window.recallSettings = (() => {
+window.eternityxSettings = (() => {
   const titles = {
     settings:"自动记忆",
     clients:"设备与密钥", privacy:"隐私与例外", account:"账户与外观",

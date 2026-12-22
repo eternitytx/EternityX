@@ -28,9 +28,9 @@ class DeviceSetup(unittest.TestCase):
                 patch.dict(sys.modules, {"adapters.device_mcp": argparse.Namespace(connect=connect)}):
             home = Path(tmp).resolve()
             kit = home / "kit"
-            plugin = kit / "adapters/recall"
+            plugin = kit / "adapters/eternityx"
             plugin.mkdir(parents=True)
-            (plugin / "plugin.yaml").write_text("name: recall\n")
+            (plugin / "plugin.yaml").write_text("name: eternityx\n")
             (kit / "adapters/device_mcp.py").write_text("# synthetic\n")
             (kit / "adapters/codex_hook.py").write_text("# synthetic\n")
             (home / ".codex").mkdir(mode=0o700)
@@ -56,13 +56,13 @@ class DeviceSetup(unittest.TestCase):
                 self.assertEqual(set(json.loads(hooks.read_text())["hooks"]),
                                  {"Other", "UserPromptSubmit", "Stop", "SessionEnd"})
                 hermes = run("hermes", "Shell")
-                self.assertTrue((hermes / "hermes/plugins/recall/plugin.yaml").exists())
-                self.assertEqual(json.loads((hermes / "hermes/recall.json").read_text())["token"], token)
+                self.assertTrue((hermes / "hermes/plugins/eternityx/plugin.yaml").exists())
+                self.assertEqual(json.loads((hermes / "hermes/eternityx.json").read_text())["token"], token)
                 before = hooks.read_bytes()
                 with self.assertRaises(device_setup.setup.SetupError):
                     run("codex", "Conflicting")
                 self.assertEqual(hooks.read_bytes(), before)
-                self.assertEqual(len(list((home / ".recall/devices").glob("*/device.json"))), 3)
+                self.assertEqual(len(list((home / ".eternityx/devices").glob("*/device.json"))), 3)
                 owner = "different"
                 with self.assertRaises(ValueError):
                     run("mcp", "CLI")

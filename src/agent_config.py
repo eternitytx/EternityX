@@ -48,7 +48,7 @@ def _scope(provider):
     # Vault IDs include owner and project. Never reuse a project key or another
     # model's grant, even when the input bytes are identical.
     route = hashlib.sha256(canonical(_route(provider))).hexdigest()
-    return "Recall Agent:" + provider, route
+    return "EternityX Agent:" + provider, route
 
 
 def _exists(path):
@@ -68,7 +68,7 @@ def _locked(base, *, write=False):
     if write and base is None:
         home.mkdir(mode=0o700, parents=True, exist_ok=True)
         secure_dir(home)
-    root = home / "Recall"
+    root = home / "EternityX"
     folder = root / "config"
     for path in (root, folder):
         if not write and not _exists(path):
@@ -93,7 +93,7 @@ def _locked(base, *, write=False):
 
 def _encoded(vault, refs):
     payload = dict(version=1, providers=refs)
-    tag = vault.tag(b"Recall/agent-config/v1\0" + canonical(payload))
+    tag = vault.tag(b"EternityX/agent-config/v1\0" + canonical(payload))
     return canonical(dict(payload, tag=tag)) + b"\n"
 
 
@@ -175,7 +175,7 @@ def install(provider, value, *, base=None):
             if info["owner"] != _scope(provider)[0] or info["locked"]:
                 raise PermissionError("原引用归属不符")
         path = vault.seal(*_scope(provider), value)
-        new = "recall-key://" + path.stem
+        new = "eternityx-key://" + path.stem
         grant = _grant(vault, new)
         existed = _exists(grant)
         try:

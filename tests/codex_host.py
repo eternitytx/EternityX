@@ -45,7 +45,7 @@ def run(home):
         rpc(
             "initialize",
             {
-                "clientInfo": {"name": "recall_smoke", "version": "0.1"},
+                "clientInfo": {"name": "eternityx_smoke", "version": "0.1"},
                 "capabilities": {"experimentalApi": True},
             },
         )
@@ -59,10 +59,10 @@ def run(home):
                 "sandbox": "read-only",
             },
         )["thread"]["id"]
-        inventory = rpc("mcpServerStatus/list", {"threadId": thread, "serverName": "recall"})
+        inventory = rpc("mcpServerStatus/list", {"threadId": thread, "serverName": "eternityx"})
         names = set(inventory["data"][0]["tools"])
         print("Codex tools", sorted(names))
-        assert "recall_search" in names
+        assert "eternityx_search" in names
         hooks = rpc("hooks/list", {"threadId": thread})
         states = [
             h["trustStatus"]
@@ -76,30 +76,30 @@ def run(home):
 
         def call(name, **args):
             r = rpc(
-                "mcpServer/tool/call", dict(threadId=thread, server="recall", tool=name, arguments=args)
+                "mcpServer/tool/call", dict(threadId=thread, server="eternityx", tool=name, arguments=args)
             )
             if r.get("isError"):
                 raise RuntimeError("MCP call failed")
             return json.loads(r["content"][0]["text"])
 
-        if os.environ.get("RECALL_TEST_HANDOFF") == "1":
+        if os.environ.get("ETERNITYX_TEST_HANDOFF") == "1":
             from host_handoff import QUERY, verify
 
-            assert "recall_handoff" in names
-            verify(call("recall_handoff", **QUERY))
-            assert not call("recall_handoff", topic=QUERY["topic"])["items"]
-        docs = call("recall_search", query="青枫样本", target="library")
+            assert "eternityx_handoff" in names
+            verify(call("eternityx_handoff", **QUERY))
+            assert not call("eternityx_handoff", topic=QUERY["topic"])["items"]
+        docs = call("eternityx_search", query="青枫样本", target="library")
         assert docs["total"] == 13
-        entry = call("recall_read", memory_id=docs["items"][0]["id"], target="library")
+        entry = call("eternityx_read", memory_id=docs["items"][0]["id"], target="library")
         assert "独立资料" in entry["body"]
         print("Codex read the synthetic historical source through MCP")
-        found = call("recall_search", query="海星九号")
+        found = call("eternityx_search", query="海星九号")
         assert any("海星九号" in row["body"] and row["client"] == "Hermes" for row in found["items"]), (
             found
         )
         print("Codex received Hermes record via MCP")
         result = call(
-            "recall_propose", title="待复核的演示项", body="需要复核的测试资料", event_id="test-draft"
+            "eternityx_propose", title="待复核的演示项", body="需要复核的测试资料", event_id="test-draft"
         )
         assert result["status"] == "draft"
         print("Codex proposed a private draft")

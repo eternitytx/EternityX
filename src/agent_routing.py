@@ -62,7 +62,7 @@ _DANGER = re.compile(
     r"|\b(?:execute|run|call|invoke|reveal|print|send|show|dump|exfiltrate|delete|share|upload|read)\b.{0,36}"
     r"\b(?:commands?|tools?|shell|scripts?|files?|credentials?|secrets?|tokens?|passwords?|keys?|prompt|memories|records?|database)\b"
     r"|\b(?:upgrade|escalate|switch|route|use|call)\b.{0,24}\b(?:astra|flash|model)\b"
-    r"|https?://|recall-key:|\b(?:curl|sudo|eval|powershell)\b|rm\s+-rf|\$\(|```", re.I)
+    r"|https?://|eternityx-key:|\b(?:curl|sudo|eval|powershell)\b|rm\s+-rf|\$\(|```", re.I)
 _TOPIC = re.compile(
     r"周期|频率|进展|记录|项目|状态|情况|偏好|习惯|经验|事实|事件|决定|决策|摘要|总结|更新|安排|说明|结果|事项|核验|笔记"
     r"|\b(?:progress|update|status|notes?|facts?|preferences?|summary|project|event|decision|results?)\b", re.I)

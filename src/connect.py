@@ -9,7 +9,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from adapters import Recall
+from adapters import EternityX
 
 BASE = Path(__file__).resolve().parent
 KINDS = ("codex", "hermes", "mcp", "bridge")
@@ -27,7 +27,7 @@ def provision(root, config, kind, cwd=None, *, capture=None, offline_queue=None,
               allow_consult=None, startup=False, learning=False, learning_identity=None, codex_home=None):
     if kind not in KINDS:
         raise ValueError("未知的客户端类型")
-    source = Recall(config)
+    source = EternityX(config)
     root = Path(root).expanduser().resolve()
     if root.exists():
         raise FileExistsError("请使用全新的输出目录，避免影响原有配置")
@@ -111,10 +111,10 @@ def provision(root, config, kind, cwd=None, *, capture=None, offline_queue=None,
         if kind not in ("hermes", "bridge") or type(author_id) not in (str, int) or not str(author_id).strip():
             raise ValueError("Hermes 与 JSONL 事件桥可绑定非空作者标识")
         settings["author_id"] = str(author_id)
-    cfg = root / "recall.json"
+    cfg = root / "eternityx.json"
     py = sys.executable
     args = [str(BASE / "adapters/mcp_stdio.py"), "--config", str(cfg)]
-    toml = "[mcp_servers.recall]\ncommand = " + json.dumps(py) + "\nargs = " + json.dumps(args) + "\n"
+    toml = "[mcp_servers.eternityx]\ncommand = " + json.dumps(py) + "\nargs = " + json.dumps(args) + "\n"
     if settings.get("allow_consult"):
         toml += "tool_timeout_sec = 100\n"
     root.mkdir(mode=0o700, parents=True, exist_ok=False)
@@ -124,11 +124,11 @@ def provision(root, config, kind, cwd=None, *, capture=None, offline_queue=None,
             json.dump(settings, fp)
         if kind == "hermes":
             shutil.copytree(
-                BASE / "adapters/recall",
-                root / "plugins/recall",
+                BASE / "adapters/eternityx",
+                root / "plugins/eternityx",
                 ignore=shutil.ignore_patterns("__pycache__"),
             )
-            (root / "config.yaml").write_text("memory:\n  provider: recall\n")
+            (root / "config.yaml").write_text("memory:\n  provider: eternityx\n")
         elif kind == "codex":
             (root / "config.toml").write_text(toml)
             if cwd:
@@ -149,7 +149,7 @@ def provision(root, config, kind, cwd=None, *, capture=None, offline_queue=None,
             (root / "bridge.json").write_text(
                 json.dumps(
                     {
-                        "protocol": "recall-events/1",
+                        "protocol": "eternityx-events/1",
                         "command": py,
                         "args": [str(BASE / "adapters/bridge.py"), "--config", str(cfg)],
                         "events": [
@@ -172,7 +172,7 @@ def provision(root, config, kind, cwd=None, *, capture=None, offline_queue=None,
         else:
             # Mergeable snippets carry only command paths. Existing providers remain selected.
             (root / "hermes-mcp.yaml").write_text(
-                "mcp_servers:\n  recall:\n    command: "
+                "mcp_servers:\n  eternityx:\n    command: "
                 + json.dumps(py)
                 + "\n    args: "
                 + json.dumps(args)
@@ -180,7 +180,7 @@ def provision(root, config, kind, cwd=None, *, capture=None, offline_queue=None,
             )
             (root / "codex-mcp.toml").write_text(toml)
             (root / "mcp.json").write_text(
-                json.dumps({"mcpServers": {"recall": {"command": py, "args": args}}}, indent=2)
+                json.dumps({"mcpServers": {"eternityx": {"command": py, "args": args}}}, indent=2)
             )
     except BaseException:
         shutil.rmtree(root)
@@ -196,28 +196,28 @@ async def doctor(path):
     from mcp.client.streamable_http import streamable_http_client
 
     path = Path(path).expanduser().resolve()
-    api = Recall(path)
+    api = EternityX(path)
     rights = check_grants(api)
-    expected = {"recall_read", "recall_search", "recall_capabilities"}
-    expected.update({"recall_handoff", "recall_ask"}.intersection(rights.get("tools", [])))
+    expected = {"eternityx_read", "eternityx_search", "eternityx_capabilities"}
+    expected.update({"eternityx_handoff", "eternityx_ask"}.intersection(rights.get("tools", [])))
     if rights["access"] == "write":
-        expected.add("recall_propose")
-        if "recall_propose_project" in rights.get("tools", []):
-            expected.add("recall_propose_project")
+        expected.add("eternityx_propose")
+        if "eternityx_propose_project" in rights.get("tools", []):
+            expected.add("eternityx_propose_project")
 
     consult = api.allow_consult and rights.get("private") is True
     if consult:
-        expected.add("recall_consult")
+        expected.add("eternityx_consult")
 
     async def inspect(read, write):
         async with ClientSession(read, write) as client:
             info = await client.initialize()
             tools = {t.name for t in (await client.list_tools()).tools}
-            if ("recall_consult" in tools) != consult or not expected.issubset(tools) or (
-                tools & {"recall_propose", "recall_propose_project"} and rights["access"] != "write"
+            if ("eternityx_consult" in tools) != consult or not expected.issubset(tools) or (
+                tools & {"eternityx_propose", "eternityx_propose_project"} and rights["access"] != "write"
             ):
                 raise ValueError("MCP 工具权限与 HTTP 授权不一致")
-            r = await client.call_tool("recall_capabilities", arguments={})
+            r = await client.call_tool("eternityx_capabilities", arguments={})
             if r.isError or json.loads(r.content[0].text) != rights:
                 raise ValueError("授权信息不一致")
             return {"version": info.protocolVersion, "tools": sorted(tools)}
@@ -231,7 +231,7 @@ async def doctor(path):
             stdio = await inspect(read, write)
         async with httpx.AsyncClient(
             headers={"Authorization": "Bearer " + api.token,
-                     **({"X-Recall-Consult": "1"} if consult else {})},
+                     **({"X-EternityX-Consult": "1"} if consult else {})},
             trust_env=False, follow_redirects=False
         ) as http:
             async with streamable_http_client(api.url + "/mcp", http_client=http) as (read, write, _):

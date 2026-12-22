@@ -15,7 +15,7 @@ from ranking import normalize
 
 _PRODUCT = re.compile(
     r"(?<![a-z0-9])(?:Apple Watch|AirPods|iPhone|iPad|MacBook|Mac mini|Vision Pro|"
-    r"Recall|Codex|Hermes|PostgreSQL|SQLite|Docker|Kubernetes|Redis|GitHub|Figma)"
+    r"EternityX|Codex|Hermes|PostgreSQL|SQLite|Docker|Kubernetes|Redis|GitHub|Figma)"
     r"(?: (?:Pro|Plus|Max|Ultra|Air|Mini|Series|SE|[0-9]{1,2})){0,3}(?![a-z0-9])", re.I)
 _ACTIONS = atlas.ACTIONS | {"设计", "学习", "评估", "构建", "编译", "登录", "提醒", "反馈", "审核"}
 _BLOCK = {"locked", "manual", "excluded", "conflict", "conflicts"}

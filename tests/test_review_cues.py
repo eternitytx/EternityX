@@ -1,8 +1,8 @@
 """Attributable evidence stays distinct from a live instruction or passing task."""
 import unittest
 
-from adapters.recall.client import automatic_query
-from adapters.recall.learning import analyze, eligible_turn, extract, extract_assistant, permitted_turn
+from adapters.eternityx.client import automatic_query
+from adapters.eternityx.learning import analyze, eligible_turn, extract, extract_assistant, permitted_turn
 
 
 class Observations(unittest.TestCase):

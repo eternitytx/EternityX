@@ -41,7 +41,7 @@ def _directory(path, *, destination=False):
         if destination:
             absolute = path.absolute()
             for ancestor in (absolute, *absolute.parents):
-                for marker in ("recall.sqlite", "vectors.sqlite", "manifest.json", "delta.json"):
+                for marker in ("eternityx.sqlite", "vectors.sqlite", "manifest.json", "delta.json"):
                     try:
                         (ancestor / marker).lstat()
                     except FileNotFoundError:
@@ -86,7 +86,7 @@ def _validate(data, project, owner):
         for field, limit in (("title", 100), ("body", 4000)):
             text = item[field]
             _require(0 < len(text) <= limit and text == text.strip())
-            _require(not re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]|recall-key://|\.recallkey|/Users/|/home/", text, re.I))
+            _require(not re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]|eternityx-key://|\.eternityxkey|/Users/|/home/", text, re.I))
         _require(not secret(item["title"] + " " + item["body"]))
         for field in ("created", "updated"):
             value = item[field]
@@ -180,7 +180,7 @@ def restore(folder, target, *, sha256, project, owner):
         os.mkdir(target.name, mode=0o700, dir_fd=parent)
         try:
             _populate(target, project, items)
-            for name in ("recall.sqlite", "vectors.sqlite"):
+            for name in ("eternityx.sqlite", "vectors.sqlite"):
                 (target / name).chmod(0o600)
             _check(target, project, owner, items)
         except BaseException:

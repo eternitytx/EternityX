@@ -56,25 +56,25 @@ class Walkthrough(TestCase):
             async with stdio_client(params) as (r, w), ClientSession(r, w) as session:
                 await session.initialize()
                 tools = {t.name for t in (await session.list_tools()).tools}
-                expected = {"recall_capabilities", "recall_search", "recall_read"}
-                self.assertEqual(tools, expected | ({"recall_propose"} if role == "writer" else set()))
+                expected = {"eternityx_capabilities", "eternityx_search", "eternityx_read"}
+                self.assertEqual(tools, expected | ({"eternityx_propose"} if role == "writer" else set()))
                 async def call(name, args):
                     reply = await session.call_tool(name, args)
                     self.assertFalse(reply.isError, name)
                     return json.loads(reply.content[0].text)
 
                 query = {"query": "青枫"}
-                item, = (await call("recall_search", query))["items"]
+                item, = (await call("eternityx_search", query))["items"]
                 read = {"memory_id": item["id"]}
-                self.assertEqual((await call("recall_read", read))["body"], "试验地点甲机")
+                self.assertEqual((await call("eternityx_read", read))["body"], "试验地点甲机")
                 draft = dict(title="青枫补充", body="待核验", event_id="f15-one")
                 if role == "writer":
-                    self.assertEqual((await call("recall_propose", draft))["status"], "draft")
+                    self.assertEqual((await call("eternityx_propose", draft))["status"], "draft")
                     self.assertTrue(self.command("revoke")["revoked"])
                     self.assertFalse(self.command("downgrade")["reader_ready"])
-                    self.assertTrue((await session.call_tool("recall_search", query)).isError)
-                    self.assertTrue((await session.call_tool("recall_read", read)).isError)
+                    self.assertTrue((await session.call_tool("eternityx_search", query)).isError)
+                    self.assertTrue((await session.call_tool("eternityx_read", read)).isError)
                     self.assertFalse(self.command("receipt")["same_session_denied"])
-                self.assertTrue((await session.call_tool("recall_propose", draft)).isError)
+                self.assertTrue((await session.call_tool("eternityx_propose", draft)).isError)
                 if role == "writer":
                     self.assertTrue(self.command("downgrade")["reader_ready"])

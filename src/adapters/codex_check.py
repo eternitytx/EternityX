@@ -6,7 +6,7 @@ import os
 import shlex
 from pathlib import Path
 
-from . import Recall
+from . import EternityX
 from .codex_hook import in_scope
 
 
@@ -27,7 +27,7 @@ def _metadata(hook, cwd, config, event="userPromptSubmit"):
     scope = "unknown"
     if config and script.is_absolute() and script.resolve() == Path(__file__).with_name("codex_hook.py").resolve():
         try:
-            scope = "inside" if in_scope(Recall(config), cwd) else "outside"
+            scope = "inside" if in_scope(EternityX(config), cwd) else "outside"
         except (ValueError, TypeError, OSError, RuntimeError, KeyError):
             scope = "invalid"
     trust = hook.get("trustStatus")
@@ -54,9 +54,9 @@ def summary(data, cwd, config=None):
     }
     if config:
         try:
-            from .recall import activity
+            from .eternityx import activity
 
-            client = Recall(config)
+            client = EternityX(config)
             if client.learning:
                 answer["callbacks"] = {}
                 for event in ("userPromptSubmit", "stop", "sessionEnd"):
@@ -100,7 +100,7 @@ async def check(cwd, config=None):
     try:
         async with asyncio.timeout(8):
             await rpc("initialize", {
-                "clientInfo": {"name": "recall_check", "version": "1"},
+                "clientInfo": {"name": "eternityx_check", "version": "1"},
                 "capabilities": {"experimentalApi": True},
             }, 1)
             await rpc("initialized", {})

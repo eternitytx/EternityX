@@ -46,7 +46,7 @@ def bundle(src, out, origin=None):
     keys = {"member", "project", "client", "display", "probe"}
     need(set(meta) == keys and all(isinstance(v, str) and v.isprintable() and
          0 < len(v.strip()) <= 180 for v in meta.values()), "安装身份或探测问题不完整。")
-    key = (read(src / "Recall.key") or "").strip()
+    key = (read(src / "EternityX.key") or "").strip()
     invitation = (read(src / "activation.code") or "").strip()
     need(re.fullmatch(r"rka_[a-zA-Z0-9_-]{44}", key) and re.fullmatch(r"[a-f0-9]{64}", invitation),
          "需要独立的网络凭据和一次性邀请。")
@@ -61,14 +61,13 @@ def bundle(src, out, origin=None):
     atomic(tools / "deploy_config.py", read(MAC.parent / "deploy_config.py"))
     atomic(tools / "studio.origin", origin + "\n")
     atomic(tools / "identity.json", dump(meta))
-    atomic(tools / "v2.md", read(src / "v2.md") or "")
-    atomic(tools / "Recall.key", key + "\n")
+    atomic(tools / "EternityX.key", key + "\n")
     atomic(tools / "activation.code", invitation + "\n")
     for name, action in COMMANDS.items():
         script = out / (name + ".command")
         atomic(script, launcher(action), 0o700)
         subprocess.run(["/bin/zsh", "-n", str(script)], check=True)
-    atomic(out / "使用说明.md", f"""# EternityX 0.99 Beta Mac 接入工具
+    atomic(out / "使用说明.md", f"""# EternityX 1.0 Beta Mac 接入工具
 
 此包仅供{meta['display']}本人使用，连接 {origin} 上的「{meta['project']}」。安装或升级前请先打开桌面版 Codex。使用本人 macOS 账户，需可用的 Python 3.9 或更新版本。如果系统提示安装开发工具，请先完成安装。
 
@@ -86,7 +85,7 @@ def bundle(src, out, origin=None):
 
 开启自动记忆时，已有的召回或授权检查会附带处理次数和积压数量，便于排查漏记。统计里没有对话正文、目录、会话标识或凭据。若上一轮只返回了一条相关决定，连接器最多保留 5 分钟的单次引用，辅助核对紧接着的明确纠正。
 
-重试内容只在本机私人目录中短暂保存。超过 72 小时不再发送，下次运行时清理。安装前的变动文件会在 Codex 目录下的 recall-backups 留下私人副本。检查失败时按原内容回滚，与其他程序同时改动的文件会保留供手动核对。工具不会改动系统权限。
+重试内容只在本机私人目录中短暂保存。超过 72 小时不再发送，下次运行时清理。安装前的变动文件会在 Codex 目录下的 eternityx-backups 留下私人副本。检查失败时按原内容回滚，与其他程序同时改动的文件会保留供手动核对。工具不会改动系统权限。
 
 镜像内含专属凭据。请勿共享镜像、截屏凭据或把安装日志发给第三方。安装后可推出镜像，请与解锁密码分开保管。
 """)
@@ -128,7 +127,7 @@ def build(src, dest, password_file):
     password = secrets.token_urlsafe(24)
     secret = (password + "\0").encode()
     hdi = "/usr/bin/hdiutil"
-    with tempfile.TemporaryDirectory(prefix="recall-kit-") as folder:
+    with tempfile.TemporaryDirectory(prefix="eternityx-kit-") as folder:
         work = Path(folder)
         srcdir, mount = work / "kit", work / "readback"
         srcdir.mkdir(0o700)
@@ -137,7 +136,7 @@ def build(src, dest, password_file):
         with tempfile.TemporaryDirectory(prefix=".building-", dir=dest.parent) as temporary:
             img = Path(temporary) / "kit.dmg"
             subprocess.run([hdi, "create", "-quiet", "-format", "UDZO", "-encryption", "AES-256",
-                            "-volname", "EternityX 0.99 Beta", "-srcfolder", str(srcdir), "-stdinpass", str(img)],
+                            "-volname", "EternityX 1.0 Beta", "-srcfolder", str(srcdir), "-stdinpass", str(img)],
                            check=True, input=secret)
             need(image_info(img), "镜像未加密。")
             subprocess.run([hdi, "verify", "-quiet", "-stdinpass", str(img)], check=True, input=secret)

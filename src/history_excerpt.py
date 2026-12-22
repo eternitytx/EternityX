@@ -5,7 +5,7 @@ utterance, or evidence for a fact. No generated prose or external lookups.
 """
 import re
 
-from adapters.recall import learning
+from adapters.eternityx import learning
 import agent_routing
 import agent_tools
 import atlas

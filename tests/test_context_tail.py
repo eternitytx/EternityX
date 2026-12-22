@@ -2,7 +2,7 @@
 
 from unittest.mock import patch
 
-from adapters.recall.client import _validated_text
+from adapters.eternityx.client import _validated_text
 import agent_tools
 import automatic
 import context_preview

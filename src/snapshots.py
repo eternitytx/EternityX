@@ -307,7 +307,7 @@ def backup(store, path):
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".snapshot-", dir=path.parent) as stage:
         root = Path(stage)
-        file = root / "recall.sqlite"
+        file = root / "eternityx.sqlite"
         dst = sqlite3.connect(file)
         try:
             with store.db() as db:
@@ -352,13 +352,13 @@ def restore(source, target, encoder):
     if target.exists():
         raise FileExistsError("恢复目标必须是新目录")
     manifest = json.loads((source / "manifest.json").read_text())
-    file = source / "recall.sqlite"
+    file = source / "eternityx.sqlite"
     if file.is_symlink() or not file.is_file():
         raise ValueError("快照文件不可用")
     target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".restore-", dir=target.parent) as temp:
         root = Path(temp)
-        restored = root / "recall.sqlite"
+        restored = root / "eternityx.sqlite"
         shutil.copyfile(file, restored)
         restored.chmod(0o600)
         info = inspect(restored, _legacy=True)
@@ -389,7 +389,7 @@ _JSON_TABLES = (
     "agent_settings", "agent_private", "agent_dispatch", "agent_ledger", "agent_links",
     "keeper_goals", "keeper_events", "learn_events", "learn_event_names", "learn_history",
 )
-_JSON_VERSION = "recall-portable/1"
+_JSON_VERSION = "eternityx-portable/1"
 
 
 def _columns(db, table):
@@ -424,7 +424,7 @@ def export_json(store, path):
         root = Path(tmp)
         info = backup(store, root / "portable")
         file = root / "transfer.json"
-        with closing(sqlite3.connect(root / "portable" / "recall.sqlite")) as db, file.open("xb") as out:
+        with closing(sqlite3.connect(root / "portable" / "eternityx.sqlite")) as db, file.open("xb") as out:
             layout = _layout(db)
             out.write(b"[" + _json(dict(format=_JSON_VERSION, schema=info["schema"], tables=layout)) + b"\n")
             for name in layout:
@@ -514,9 +514,9 @@ def restore_json(source, target, encoder, *, sha256):
                 for name, count in counts.items():
                     if db.execute("SELECT count(*) FROM " + name).fetchone()[0] != count:
                         raise ValueError("迁移后记录数量不符")
-        for name in ("recall.sqlite", "vectors.sqlite"):
+        for name in ("eternityx.sqlite", "vectors.sqlite"):
             (root / name).chmod(0o600)
-        info = inspect(root / "recall.sqlite")
+        info = inspect(root / "eternityx.sqlite")
         _rebuild(root, encoder, info)
         if target.exists() or target.is_symlink():
             raise FileExistsError(str(target))

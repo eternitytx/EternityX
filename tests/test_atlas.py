@@ -240,7 +240,7 @@ class AtlasTests(unittest.TestCase):
         with self.store.db() as db:
             self.assertEqual(db.execute("SELECT state FROM adaptation_grants WHERE id='a'").fetchone()[0],
                              "pending")
-        file = self.root / "copy/recall.sqlite"
+        file = self.root / "copy/eternityx.sqlite"
         for sql in ("INSERT INTO keeper_settings VALUES('demo','A',1,1,'bound',0)", "INSERT INTO keeper_grants VALUES('demo','A','test','now')",
                     "UPDATE adaptation_grants SET state='pending' WHERE id='a'"):
             pristine = file.read_bytes()
@@ -337,7 +337,7 @@ class AtlasTests(unittest.TestCase):
             self.save("网络备份", "/Users/guest/13800000000"),
             self.save("本机路径", "/Users/fake/notes"),
             self.save("隔离样本", "https://example.invalid/密钥"),
-            self.save("引用样本", "recall-key://synthetic"),
+            self.save("引用样本", "eternityx-key://synthetic"),
             self.save("未公开资料", "合成内容"),
         ]
         self.save("跨用户限制", "仅本地", actor=self.auth("B", "demo"))

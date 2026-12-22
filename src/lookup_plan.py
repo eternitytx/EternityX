@@ -5,12 +5,12 @@ import re
 import unicodedata
 
 import agent_tools
-from adapters.recall.client import automatic_query, deep_candidate
-from adapters.recall.learning import extract, permitted_turn
+from adapters.eternityx.client import automatic_query, deep_candidate
+from adapters.eternityx.learning import extract, permitted_turn
 from ranking import normalize, terms
 
 
-# Only direct recall questions can use this route. A user instruction, a pasted
+# Only direct retrieval questions can use this route. A user instruction, a pasted
 # document or an implicit task must never become an automatic cloud question.
 _COMPLEX = re.compile(
     r"为什么|为何|来龙去脉|如何演变|历次|先后|前后|哪些变化|改了什么|演变|变更过程|分歧|矛盾|冲突|"

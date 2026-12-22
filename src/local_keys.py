@@ -38,7 +38,7 @@ def add_reference(vault, label, value):
     root = vault.root
     owner, project = identity(root)
     dest = secure_dir(root / "data")
-    if not (dest / "recall.sqlite").is_file():
+    if not (dest / "eternityx.sqlite").is_file():
         raise PermissionError("本地记忆库尚未就绪")
     store = Store(dest, None)
     with store.db(True) as db:
@@ -47,7 +47,7 @@ def add_reference(vault, label, value):
         ).fetchone():
             raise PermissionError("请检查个人项目归属")
         filename = vault.seal(owner, project, value)
-        ref = "recall-key://" + filename.stem
+        ref = "eternityx-key://" + filename.stem
         # Do not create another item if an existing imported document already references this value.
         if db.execute(
             """SELECT 1 FROM sources WHERE project=? AND owner=? AND scope='private' AND lane='library'
@@ -62,7 +62,7 @@ def add_reference(vault, label, value):
             key_id=fingerprint,
             source_hash=digest(ref),
             uri="local://vault/" + filename.stem,
-            hosts=json.dumps(["Recall"]),
+            hosts=json.dumps(["EternityX"]),
             source_date=datetime.now().date().isoformat(),
             modified=now,
             project=project,
@@ -128,7 +128,7 @@ def main():
             "none",
             "-o", "StrictHostKeyChecking=yes",
             ssh_host(),
-            remote_setup() + "exec ./bin/recall-key-save",
+            remote_setup() + "exec ./bin/eternityx-key-save",
         ],
         input=ask(),
         capture_output=True,
@@ -136,7 +136,7 @@ def main():
         check=True,
     )
     ref = reply.stdout.decode().strip()
-    if not re.fullmatch("recall-key://[a-f0-9]{32}", ref):
+    if not re.fullmatch("eternityx-key://[a-f0-9]{32}", ref):
         raise RuntimeError()
     print("已加密保存。可在个人资料库的「密钥引用」中找到。")
     print(ref)

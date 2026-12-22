@@ -1,6 +1,6 @@
 "use strict";
 // The desk is a view of the active Studio session. Nothing is persisted in browser storage.
-window.recallDesk = function (initial = "home", target = {}) {
+window.eternityxDesk = function (initial = "home", target = {}) {
   if (!store || !token) return;
   const pages = {
     home: ["全部活动", "History"],
@@ -258,7 +258,7 @@ window.recallDesk = function (initial = "home", target = {}) {
       <details class="dk-runtime"><summary>${service}${worker?.pending ? " · " + count(worker.pending) + " 个任务未完成" : ""} · 运行详情</summary>
         <div class="dk-row"><small>${esc(project)} / ${esc(user)}${model.release ? " · " + safe(model.release) : ""}</small>
           <span>本地自动巡检 · <b>${patrol}</b></span></div>
-        ${window.recallAutomation?.modeBar(automationState) || ""}
+        ${window.eternityxAutomation?.modeBar(automationState) || ""}
         ${health()}
       </details>`;
   }
@@ -284,7 +284,7 @@ window.recallDesk = function (initial = "home", target = {}) {
     ${events(all.filter((e) => !auditFilter || e.kind === auditFilter))}`;
   }
   function jobs() {
-    return `${window.recallAutomation?.modeBar(automationState) || ""}${automationState ? window.recallAutomation.queue(automationState) : ""}
+    return `${window.eternityxAutomation?.modeBar(automationState) || ""}${automationState ? window.eternityxAutomation.queue(automationState) : ""}
     <div class="dk-row"><h3>本地巡检</h3>${btn("run", "执行一次", "ScanLine")}</div>
     <div class="dk-actions">${go("access", "巡检与主动咨询授权")}${btn("console", "自动记忆", "Clock3", "jobs")}${btn("curator", "整理与复核", "Layers")}</div>
     <div class="dk-columns"><section><h3>目标清单</h3>${goals(arr(model.goals))}</section>
@@ -372,8 +372,8 @@ window.recallDesk = function (initial = "home", target = {}) {
     <p>空间允许云端咨询后，只有获准的凭证可以使用。启动记忆单独授权。</p>
     <div class="dk-row"><h3>私人客户端</h3>${btn("clients", "设备与密钥", "Cable")}</div>
     ${
-      window.recallDevices.sectioned(clients,
-          (c) => `<div class="dk-entry"><strong>${window.recallDevices.title(c)}</strong>
+      window.eternityxDevices.sectioned(clients,
+          (c) => `<div class="dk-entry"><strong>${window.eternityxDevices.title(c)}</strong>
        <small>${word(c.access)} · 编号尾号 ${esc(String(c.id).slice(-6))} · ${c.enabled ? "已授权咨询" : "未授权咨询"}</small>
        ${!model.automation?.cloud && !c.enabled ? "" : btn("grantClient", c.enabled ? "撤回咨询授权" : "授权主动咨询", "ShieldCheck", c.id)}${startup(c)}</div>`,
         ) || none("暂无已授权客户端")
@@ -445,7 +445,7 @@ window.recallDesk = function (initial = "home", target = {}) {
       )}</section></div>`;
   }
   function effect(job) {
-    return arr(model.reviewed).find(item => item.job === job && window.recallAutomation?.visibleEffect(item));
+    return arr(model.reviewed).find(item => item.job === job && window.eternityxAutomation?.visibleEffect(item));
   }
   function graph() {
     const edges = arr(model.edges),
@@ -482,7 +482,7 @@ window.recallDesk = function (initial = "home", target = {}) {
         (
           e,
         ) => `<article class="dk-entry"><div class="dk-row"><strong>${word(e.kind)} · ${word(e.status)}</strong>${btn("focus", "以此为中心", "Focus", other(e))}</div>
-        <p>${esc(title(e.source))} ${e.direction === "undirected" || e.kind === "reviewed_relation" ? "↔" : "→"} ${esc(title(e.target))}</p><p>${safe(e.evidence) || "暂未提供证据"}</p><small>${date(e.discovered)}</small>${e.kind === "reviewed_relation" ? window.recallAutomation?.effectLink(effect(e.job)) || "" : ""}${note(other(e))}</article>`,
+        <p>${esc(title(e.source))} ${e.direction === "undirected" || e.kind === "reviewed_relation" ? "↔" : "→"} ${esc(title(e.target))}</p><p>${safe(e.evidence) || "暂未提供证据"}</p><small>${date(e.discovered)}</small>${e.kind === "reviewed_relation" ? window.eternityxAutomation?.effectLink(effect(e.job)) || "" : ""}${note(other(e))}</article>`,
         "暂无关系证据",
       )}`;
   }
@@ -576,7 +576,7 @@ window.recallDesk = function (initial = "home", target = {}) {
       (n) => `<div class="dk-entry">
       <small>${n.protected ? "核心保护 · " : ""}${word(n.state)} ${safe(n.reason)}</small>
       ${note(n.id, n.revision)}
-      ${arr(n.classifications).map(c => window.recallAutomation?.effectLink(c)).join("")}
+      ${arr(n.classifications).map(c => window.eternityxAutomation?.effectLink(c)).join("")}
       ${
         noteFor(n.id)?.revision === n.revision && n.layer !== "L0" && n.state !== "superseded"
           ? `<form data-form="layer" class="dk-inline" data-id="${esc(n.id)}">${select(
@@ -669,7 +669,7 @@ window.recallDesk = function (initial = "home", target = {}) {
       ]
         .map(([k, v]) => `<div><small>${k}</small><strong>${v}</strong></div>`)
         .join("")}</div>
-      ${automationState && !provider ? `<p>累计用量　${window.recallAutomation.spend(automationState.usage)}</p>` : ""}
+      ${automationState && !provider ? `<p>累计用量　${window.eternityxAutomation.spend(automationState.usage)}</p>` : ""}
       ${sum("missing") ? `<p class="dk-caution">有 ${count(sum("missing"))} 次调用未返回完整用量。Token 合计只包含已知数据，缺失部分不代表零消耗。费用请核对供应商账单。</p>` : ""}
       ${pager(
         rows,
@@ -759,14 +759,14 @@ window.recallDesk = function (initial = "home", target = {}) {
   };
   function render() {
     const summary = target.job && ["graph", "life"].includes(tab)
-      ? window.recallAutomation.effectPanel(effect(target.job)) : "";
-    const shelf = !preview && window.recallAutomation?.shelf?.(tab);
+      ? window.eternityxAutomation.effectPanel(effect(target.job)) : "";
+    const shelf = !preview && window.eternityxAutomation?.shelf?.(tab);
     panel.innerHTML = summary + (shelf || "") + views[tab]();
     const clients = panel.querySelector("#dkClientAccess");
     if (clients) clients.ontoggle = () => {
       if (clients.isConnected) accessOpen = clients.open;
     };
-    if (shelf) window.recallAutomation.bindCurator(panel);
+    if (shelf) window.eternityxAutomation.bindCurator(panel);
     const review = panel.querySelector(".au-effect");
     if (review) review.recheck = () => { if (!busy && !modal.open) load(tab); };
     if (tab === "chat" && conversation.length) scroll.scrollTop = scroll.scrollHeight;
@@ -816,13 +816,13 @@ window.recallDesk = function (initial = "home", target = {}) {
     panel.focus({ preventScroll: true });
     message("正在读取…");
     if (tab === "batches") {
-      if (!window.recallAutomation) return fail({ status: 404 });
-      learning = window.recallAutomation.batches({ panel, scroll, message, initialGroup: target.group, live: () => live(n) });
+      if (!window.eternityxAutomation) return fail({ status: 404 });
+      learning = window.eternityxAutomation.batches({ panel, scroll, message, initialGroup: target.group, live: () => live(n) });
       return learning.reload();
     }
     if (tab === "learning") {
-      if (!window.recallLearning) return fail({ status: 404 });
-      learning = window.recallLearning({ panel, scroll, message, target, live: () => live(n) });
+      if (!window.eternityxLearning) return fail({ status: 404 });
+      learning = window.eternityxLearning({ panel, scroll, message, target, live: () => live(n) });
       target = {};
       return learning.reload();
     }
@@ -841,7 +841,7 @@ window.recallDesk = function (initial = "home", target = {}) {
         call(op, {}, n),
         tab === "jobs" ? agent("list", n).catch(() => null) : null,
         ["home", "jobs", "stats", "access"].includes(tab)
-          ? window.recallAutomation?.optional(() => live(n)) : null,
+          ? window.eternityxAutomation?.optional(() => live(n)) : null,
         sync ? refresh(false, false, () => live(n)) : null,
       ]);
       if (!live(n)) return;
@@ -964,7 +964,7 @@ window.recallDesk = function (initial = "home", target = {}) {
   root.addEventListener("click", (e) => {
     const retry = e.target.closest("[data-replay]");
     if (retry && live() && !busy && tab === "jobs" && automationState)
-      return window.recallAutomation.replay(automationState, retry.dataset.replay, panel,
+      return window.eternityxAutomation.replay(automationState, retry.dataset.replay, panel,
         (info, failed) => failed ? message(info, true) : load(tab, info));
     const b = e.target.closest("[data-d]");
     if (!b || !live() || busy) return;

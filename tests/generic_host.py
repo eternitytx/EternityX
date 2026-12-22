@@ -24,22 +24,22 @@ async def smoke(config):
             assert not r.isError, r
             return json.loads(r.content[0].text)
 
-        grants = await call("recall_capabilities")
-        if os.environ.get("RECALL_TEST_HANDOFF") == "1":
+        grants = await call("eternityx_capabilities")
+        if os.environ.get("ETERNITYX_TEST_HANDOFF") == "1":
             from host_handoff import QUERY, verify
 
-            verify(await call("recall_handoff", **QUERY))
-            assert not (await call("recall_handoff", topic=QUERY["topic"]))["items"]
-        docs = await call("recall_search", query="青枫样本", target="library")
+            verify(await call("eternityx_handoff", **QUERY))
+            assert not (await call("eternityx_handoff", topic=QUERY["topic"]))["items"]
+        docs = await call("eternityx_search", query="青枫样本", target="library")
         assert docs["total"] == 13
         assert (
             "独立资料"
-            in (await call("recall_read", memory_id=docs["items"][0]["id"], target="library"))["body"]
+            in (await call("eternityx_read", memory_id=docs["items"][0]["id"], target="library"))["body"]
         )
-        hits = (await call("recall_search", query="青枫排期"))["items"]
+        hits = (await call("eternityx_search", query="青枫排期"))["items"]
         assert {n["client"] for n in hits} == {"Codex", "Hermes"}
         assert all(n["status"] == "active" for n in hits)
-        n = await call("recall_read", memory_id=hits[0]["id"])
+        n = await call("eternityx_read", memory_id=hits[0]["id"])
         assert n["title"] == hits[0]["title"]
         print(
             grants["client"],

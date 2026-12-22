@@ -5,7 +5,7 @@ import os
 import subprocess
 import sys
 
-TOOL = "recall_propose_project"
+TOOL = "eternityx_propose_project"
 
 
 def codex(args):
@@ -29,22 +29,22 @@ def codex(args):
                 raise RuntimeError("Codex disconnected")
 
         try:
-            rpc("initialize", dict(clientInfo=dict(name="recall_test", version="1"),
+            rpc("initialize", dict(clientInfo=dict(name="eternityx_test", version="1"),
                                    capabilities=dict(experimentalApi=True)))
             rpc("initialized", {}, True)
             thread = rpc("thread/start", dict(cwd=os.getcwd(), ephemeral=True,
                                               approvalPolicy="never", sandbox="read-only"))["thread"]["id"]
-            inventory = rpc("mcpServerStatus/list", dict(threadId=thread, serverName="recall"))
+            inventory = rpc("mcpServerStatus/list", dict(threadId=thread, serverName="eternityx"))
             assert TOOL in inventory["data"][0]["tools"]
             def call(name, payload):
-                result = rpc("mcpServer/tool/call", dict(threadId=thread, server="recall",
+                result = rpc("mcpServer/tool/call", dict(threadId=thread, server="eternityx",
                                                          tool=name, arguments=payload))
                 assert not result.get("isError")
                 return json.loads(result["content"][0]["text"])
 
-            if os.environ.get("RECALL_TEST_CONTINUE") == "1":
-                assert TOOL == "recall_propose_project"
-                handoff = call("recall_handoff", dict(topic=args["topic"], branch=args["branch"]))
+            if os.environ.get("ETERNITYX_TEST_CONTINUE") == "1":
+                assert TOOL == "eternityx_propose_project"
+                handoff = call("eternityx_handoff", dict(topic=args["topic"], branch=args["branch"]))
                 request, = handoff["items"]
                 assert request["stage"] == "proposed" and request["client"] == "Hermes"
                 assert request["evidence"].startswith("需求编号 RH-")
@@ -63,7 +63,7 @@ def hermes(args):
     from agent.memory_manager import MemoryManager
     from plugins.memory import load_memory_provider
 
-    p = load_memory_provider("recall", register_skills=False)
+    p = load_memory_provider("eternityx", register_skills=False)
     manager = MemoryManager()
     manager.add_provider(p)
     manager.initialize_all("fixture", hermes_home=os.environ["HERMES_HOME"],
@@ -80,15 +80,15 @@ def hermes(args):
 if __name__ in ("__main__", "<run_path>"):
     request = json.load(sys.stdin)
     if request.get("target") == "images":
-        TOOL = "recall_search"
+        TOOL = "eternityx_search"
         expected = request.pop("expected_images")
     elif "query" in request:
-        TOOL = "recall_consult" if "consent" in request else "recall_ask"
+        TOOL = "eternityx_consult" if "consent" in request else "eternityx_ask"
     host = hermes if "HERMES_HOME" in os.environ else codex
     receipt = host(request)
-    if TOOL == "recall_search":
+    if TOOL == "eternityx_search":
         assert receipt == {"items": expected}
-    elif TOOL in ("recall_ask", "recall_consult"):
+    elif TOOL in ("eternityx_ask", "eternityx_consult"):
         expected = "每周五" if request["query"] == "样本复核" else "周三"
         assert expected in receipt["answer"]
         assert receipt["sources"][0]["branch"] == request.get("branch", "")

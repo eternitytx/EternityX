@@ -7,7 +7,7 @@ the remainder. One unresolved clause keeps the complete revision local.
 import re
 import unicodedata
 
-from adapters.recall import client, learning
+from adapters.eternityx import client, learning
 
 
 # A term can be part of a noun, e.g. 存储空间 or 服务端口. Only mask the
@@ -93,7 +93,7 @@ def remaining(text, refused):
     compact = re.sub(r"\s+", "", probe)
     if client._NO_EXTERNAL_ZH.search(compact) or client._NO_EXTERNAL_EN.search(probe):
         return "scope_tools"
-    if client._NO_RECALL_ZH.search(compact) or client._NO_RECALL_EN.search(probe):
+    if client._NO_ETERNITYX_ZH.search(compact) or client._NO_ETERNITYX_EN.search(probe):
         return "scope_history"
     if learning._REFUSAL.search(probe) or learning._MIXED_REFUSAL.search(probe):
         return "scope_write"

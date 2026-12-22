@@ -2,9 +2,9 @@ const navigate = require("./navigation.cjs");
 const { chromium } = require("playwright"),
   cp = require("node:child_process"),
   assert = require("node:assert/strict");
-const out = process.env.RECALL_EVIDENCE,
-  host = "http://127.0.0.1:" + process.env.RECALL_PORT + "/";
-if (!out || !process.env.RECALL_HOME)
+const out = process.env.ETERNITYX_EVIDENCE,
+  host = "http://127.0.0.1:" + process.env.ETERNITYX_PORT + "/";
+if (!out || !process.env.ETERNITYX_HOME)
   throw Error("Use the isolated integration lab only");
 (async () => {
   const browser = await chromium.launch({
@@ -150,12 +150,12 @@ if (!out || !process.env.RECALL_HOME)
       await btn("复制文件路径").click();
       assert.match(
         await p.evaluate(() => window.copied),
-        /\/vault\/[a-f0-9]{32}\.recallkey$/,
+        /\/vault\/[a-f0-9]{32}\.eternityxkey$/,
       );
       await btn("复制引用").click();
       assert.match(
         await p.evaluate(() => window.copied),
-        /^recall-key:\/\/[a-f0-9]{32}$/,
+        /^eternityx-key:\/\/[a-f0-9]{32}$/,
       );
       await p.locator(".refhelp summary").click();
       assert.equal(await p.locator(".library-doc img").count(), 0);

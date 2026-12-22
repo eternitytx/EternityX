@@ -21,7 +21,7 @@
 ```python
 from adapters import EternityX
 
-client = EternityX("recall.json")
+client = EternityX("eternityx.json")
 # 可信宿主完成身份与本次授权核对后，才调用写入。
 result = client.submit_project_event(
     topic="青枫", title="排班冲突检查", body="已通过隔离测试，尚未发布。",

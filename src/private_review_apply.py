@@ -16,7 +16,7 @@ import file_guard
 import managed_evidence
 import memory_events
 from memory import secret, stamp
-from adapters.recall import drafts
+from adapters.eternityx import drafts
 
 
 LINKED = {"merge", "supplement", "replace", "duplicate"}
@@ -127,7 +127,7 @@ def _source(db, who, row):
         # re-enter through this path. A draft_checks row was not always made.
         uid = note["id"]
         prior = db.execute("""SELECT r.record FROM revisions r
-            JOIN revisions a ON a.note=r.note AND a.revision=2 AND a.actor='Recall 本地终审'
+            JOIN revisions a ON a.note=r.note AND a.revision=2 AND a.actor='EternityX 本地终审'
             JOIN astra_dispositions d ON d.target=r.note AND d.revision=1 AND d.lane='draft'
             WHERE r.note=? AND r.revision=1 AND d.project=? AND d.owner=?
               AND coalesce(d.model,'')=''
@@ -328,7 +328,7 @@ def apply_partial(db, store, who, row, body, *, supported, previous_body=None, u
         revision = note["revision"]
         if body != previous_body:
             actor = dict(project=who[0], user=who[1], access="studio", private=1,
-                         client="Recall Astra 终审", batch=origin["id"])
+                         client="EternityX Astra 终审", batch=origin["id"])
             revision = _write(db, store, actor, note, None, "active",
                               action="merge" if previous_body is not None else None)
         return dict(outcome="partial", related_id="", revision=revision, related_revision=0)
@@ -338,7 +338,7 @@ def _apply(db, store, who, row, decision, related_id, related_revision):
     _require(type(related_id) is str and type(related_revision) is int)
     source, record, origin = _source(db, who, row)
     actor = dict(project=who[0], user=who[1], access="studio", private=1,
-                 client="Recall Astra 终审", batch=origin["id"])
+                 client="EternityX Astra 终审", batch=origin["id"])
     if decision in LINKED:
         target, meta = _target(db, who, source, record, related_id, related_revision, decision)
     else:

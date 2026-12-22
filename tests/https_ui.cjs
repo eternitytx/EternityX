@@ -79,7 +79,7 @@ let phase = "launch";
             : [],
           masked:
             !document.cookie &&
-            !sessionStorage.getItem("recall-session") &&
+            !sessionStorage.getItem("eternityx-session") &&
             !/(rka_|rks_)[a-zA-Z0-9_-]{44}/.test(
               document.body.innerHTML + JSON.stringify(localStorage),
             ),
@@ -106,7 +106,7 @@ let phase = "launch";
     const setupCode = async (index) => {
       const r = await ctx.request.post(origin + "/studio/setup-code", {
         data: signed[index],
-        headers: { Origin: origin, "X-Recall-Studio": "1" },
+        headers: { Origin: origin, "X-EternityX-Studio": "1" },
       });
       assert.equal(r.status(), 200);
       const v = (await r.json()).code;
@@ -137,7 +137,7 @@ let phase = "launch";
     await p.keyboard.press("Enter");
     await p.locator("#confirmation").waitFor();
     const proof = (await ctx.cookies()).find(
-      (c) => c.name === "__Host-recall_setup",
+      (c) => c.name === "__Host-eternityx_setup",
     );
     assert(
       proof &&
@@ -149,7 +149,7 @@ let phase = "launch";
     assert.equal(
       (
         await ctx.request.get(origin + "/studio/state", {
-          headers: { "X-Recall-Studio": "1" },
+          headers: { "X-EternityX-Studio": "1" },
         })
       ).status(),
       401,
@@ -201,13 +201,13 @@ let phase = "launch";
     await p.keyboard.press("Enter");
     await p.locator(".new").waitFor();
     assert(
-      !(await ctx.cookies()).some((c) => c.name === "__Host-recall_setup"),
+      !(await ctx.cookies()).some((c) => c.name === "__Host-eternityx_setup"),
     );
     assert.equal(
       (
         await ctx.request.post(origin + "/studio/setup-code", {
           data: signed[2],
-          headers: { Origin: origin, "X-Recall-Studio": "1" },
+          headers: { Origin: origin, "X-EternityX-Studio": "1" },
         })
       ).status(),
       409,
@@ -246,7 +246,7 @@ let phase = "launch";
     await p.locator(".new").waitFor();
 
     const ck = (await ctx.cookies()).find(
-      (c) => c.name === "__Host-recall_studio",
+      (c) => c.name === "__Host-eternityx_studio",
     );
     assert(
       ck &&

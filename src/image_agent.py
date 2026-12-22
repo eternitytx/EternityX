@@ -220,7 +220,7 @@ class Worker:
                 (INTERRUPTED,),
             )
         self.stop.clear()
-        thread = Thread(target=self.loop, name="recall-picture", daemon=True)
+        thread = Thread(target=self.loop, name="eternityx-picture", daemon=True)
         thread.start()
         try:
             yield

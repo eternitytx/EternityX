@@ -3,8 +3,8 @@
 !/src/*.py
 !/requirements.lock
 !/src/adapters/*.py
-!/src/adapters/recall/*.py
-!/src/adapters/recall/plugin.yaml
+!/src/adapters/eternityx/*.py
+!/src/adapters/eternityx/plugin.yaml
 !/src/studio/*.html
 !/src/studio/*.css
 !/src/studio/*.js

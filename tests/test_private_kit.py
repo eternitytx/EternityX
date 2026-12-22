@@ -17,7 +17,7 @@ from memory import digest
 from test_project_draft import HostLab
 
 ROOT = Path(__file__).resolve().parents[1]
-RULE = "## Recall 长期记忆\n\n旧版内容。\n"
+RULE = "## EternityX 长期记忆\n\n旧版内容。\n"
 META = dict(member="member", client="Test Desktop", project="lab", display="样例成员", probe="海蓝服务部署位置")
 UNRELATED = "## 其他应用\n\n另一段无关配置\n"
 
@@ -42,24 +42,24 @@ class SetupLogic(TestCase):
                 setup.Changes(home).put(path, value + "\n", secret=True)
 
     def test_preserve_unrelated_and_abort_ambiguous_hook_or_unreviewed_trust(self):
-        before = "# Marker\n" + kit.OLDER + "\n" + RULE + UNRELATED
-        after = kit.rules(before, META, True, RULE)
+        before = "# Marker\n" + kit.START + "\n" + RULE + kit.END + UNRELATED
+        after = kit.rules(before, META, True)
         self.assertTrue(after.startswith("# Marker\n"))
         self.assertTrue(after.endswith(UNRELATED))
-        self.assertEqual(kit.rules(after, META, True, RULE), after)
+        self.assertEqual(kit.rules(after, META, True), after)
         self.assertNotIn("旧版内容", after)
-        self.assertNotIn("本人已同意", kit.rules(after, META, False, RULE))
+        self.assertNotIn("本人已同意", kit.rules(after, META, False))
         with self.assertRaises(kit.SetupError):
-            kit.rules(before.replace("旧版内容", "自定义内容"), META, False, RULE)
+            kit.rules(before.replace(kit.END, ""), META, False)
         with self.assertRaises(kit.SetupError):
-            kit.mcp('[mcp_servers.recall]\nurl="other"\n', "other", "http://example.invalid")
+            kit.mcp('[mcp_servers.eternityx]\nurl="other"\n', "other", "http://example.invalid")
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
             malicious = {"hooks": {"UserPromptSubmit": [{"hooks": [
-                dict(type="command", command="another-recall-program")]}]}}
+                dict(type="command", command="another-eternityx-program")]}]}}
             setup.atomic(home / "hooks.json", setup.dump(malicious))
             with self.assertRaises(kit.SetupError):
-                setup.update_hooks(setup.Changes(home), "recall-main", True)
+                setup.update_hooks(setup.Changes(home), "eternityx-main", True)
             with self.assertRaises(kit.SetupError):
                 setup.approve_reviewed(setup.Changes(home), [{
                     "eventName":"stop","key":"arbitrary","currentHash":"sha256:" + "e"*64}], {})
@@ -89,12 +89,9 @@ class KitUpgrade(HostLab):
         for name in setup.FILES:
             (self.base / name).parent.mkdir(exist_ok=True, parents=True)
             shutil.copyfile(ROOT / "src" / name, self.base / name)
-        (self.base / "v2.md").write_text(RULE)
         self.codex = self.home / "user/.codex"
         self.codex.mkdir(mode=0o700, parents=True)
-        self.legacy = self.codex / "recall-private-v2"
-        self.legacy.mkdir(mode=0o700)
-        self.new = self.codex / "recall-private-v3"
+        self.new = self.codex / "eternityx-private-v3"
         self.client_key = self.store.issue("member", "lab", META["client"], "write", True, network=True)
         self.client_id = self.store.auth(self.client_key)["id"]
         self.code = secrets.token_hex(32)
@@ -104,11 +101,8 @@ class KitUpgrade(HostLab):
                         int(time.time()) + 10000))
         self.store.save(self.store.auth(self.studio),
                         dict(title="海蓝服务部署位置", body="海蓝服务部署在甲机。", status="active"))
-        setup.atomic(self.legacy / "access.json", setup.dump(dict(url=self.url,token=self.client_key)))
-        setup.atomic(self.legacy / "roots.json", "[]")
-        setup.atomic(self.codex / "AGENTS.md", kit.OLDER + "\n" + RULE + UNRELATED)
-        command = shlex.join([sys.executable, "-I", "-B", "-S", str(self.legacy / "hook.py")])
-        hooks = {"hooks":{"UserPromptSubmit":[{"hooks":[dict(type="command",command=command,timeout=8)]}]}}
+        setup.atomic(self.codex / "AGENTS.md", kit.START + "\n" + RULE + kit.END + UNRELATED)
+        hooks = {"hooks": {}}
         setup.atomic(self.codex / "hooks.json", setup.dump(hooks))
         old = str(self.codex / "hooks.json") + ":user_prompt_submit:0:0"
         config = ('[test_marker]\nextra = "kept"\n[hooks.state.' + json.dumps(old)
@@ -131,7 +125,7 @@ class KitUpgrade(HostLab):
             self.assertEqual(db.execute("SELECT COUNT(*) FROM learn_installations").fetchone()[0], 0)
             self.assertEqual(db.execute("SELECT COUNT(*) FROM learn_invites").fetchone()[0], 1)
 
-    @skipUnless(os.getenv("RECALL_TEST_PROJECT_HOSTS") == "1", "Requires installed Codex app-server")
+    @skipUnless(os.getenv("ETERNITYX_TEST_PROJECT_HOSTS") == "1", "Requires installed Codex app-server")
     def test_real_trust_mcp_consent_reinstall_suspend_resume_and_check(self):
         folder = self.install(False)
         self.assertTrue((folder / "manifest.json").is_file())
@@ -147,8 +141,8 @@ class KitUpgrade(HostLab):
         self.assertTrue(config.startswith('[test_marker]\nextra = "kept"'))
         self.assertEqual(config.count("trusted_hash"), 3)
         self.assertNotIn(self.code, config)
-        self.assertNotIn(digest("recall-learning-v1:" + self.code), config)
-        self.assertTrue(kit.Recall(self.new / "access.json").request("learning/status")["enabled"])
+        self.assertNotIn(digest("eternityx-learning-v1:" + self.code), config)
+        self.assertTrue(kit.EternityX(self.new / "access.json").request("learning/status")["enabled"])
         self.install(False)
         self.assertEqual(set(json.loads((self.codex / "hooks.json").read_text())["hooks"]), {"UserPromptSubmit"})
         with self.store.db() as db:

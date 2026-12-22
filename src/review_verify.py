@@ -36,7 +36,7 @@ def _check(db, who, before, status, event_action, batch, *, link="", **changes):
             related.append(link)
             expected["related"] = json.dumps(related)
     saved, actor = _saved(db, who, uid, rev+1)
-    _require(dict(current) == expected == saved and actor == "Recall Astra 终审")
+    _require(dict(current) == expected == saved and actor == "EternityX Astra 终审")
     _require(dossier.lookup(db, uid, rev) == dossier.lookup(db, uid, rev+1))
     event = memory_events.lookup(db, who, uid, rev+1)
     _require(event and event["source"] == "system" and event["scope"] == "private"

@@ -46,7 +46,7 @@ def prepare(path: Path):
 
 def main():
     os.umask(0o077)
-    path = Path(os.environ["RECALL_MODEL"])
+    path = Path(os.environ["ETERNITYX_MODEL"])
     try:
         prepare(path)
     except (OSError, ValueError) as error:

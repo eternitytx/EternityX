@@ -58,8 +58,8 @@ def source(db, who, event, hints):
 
 
 def cloud_safe(note, *, delegated=False):
-    from adapters.recall.draft_context import reviewable
-    from adapters.recall.learning import permitted_turn
+    from adapters.eternityx.draft_context import reviewable
+    from adapters.eternityx.learning import permitted_turn
 
     check = reviewable if delegated else permitted_turn
     return all(check(field) and not routing._DANGER.search(normalize(field))

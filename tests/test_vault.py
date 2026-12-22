@@ -13,7 +13,7 @@ from cryptography.exceptions import InvalidTag
 
 from vault import Vault, SLOT, stream_masked
 from sealed_import import Batch
-from adapters.recall.client import blocked
+from adapters.eternityx.client import blocked
 from memory import secret
 
 
@@ -25,7 +25,7 @@ class VaultTests(unittest.TestCase):
         self.v = Vault(t.name, initialize=True)
         self.value = secrets.token_hex(14).encode()
         self.path = self.v.seal("a", "p", self.value)
-        self.ref = "recall-key://" + self.path.stem
+        self.ref = "eternityx-key://" + self.path.stem
 
     def test_private_ciphertext_replay_and_bound_header(self):
         self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)
@@ -85,7 +85,7 @@ sys.stderr.buffer.write(s)
         import vault
 
         args = [sys.executable, "-B", vault.__file__]
-        env = dict(PATH="/usr/bin:/bin", HOME=str(self.home))
+        env = dict(PATH="/usr/bin:/bin", HOME=str(self.home), ETERNITYX_PROFILE=str(self.home))
         result = subprocess.run(
             args + ["add", "--pipe", "--owner", "a", "--project", "p"],
             env=env,
@@ -129,7 +129,7 @@ sys.stderr.buffer.write(s)
         from unittest.mock import patch
         from file_guard import known
 
-        with patch.dict(os.environ, {"RECALL_FILE_GUARD": str(self.v.private / "reject")}):
+        with patch.dict(os.environ, {"ETERNITYX_FILE_GUARD": str(self.v.private / "reject")}):
             self.assertFalse(known("无凭据内容"))
             (self.v.private / "vault-v1.key").unlink()
             self.assertTrue(secret("内容是" + self.value.decode() + "。"))
@@ -189,7 +189,7 @@ sys.stderr.buffer.write(s)
             self.assertEqual(label, "sample")
             self.assertIn("hidden answer", str(run.call_args))
             self.assertNotIn(self.value.decode(), str(run.call_args_list))
-        with patch.dict(os.environ, {"RECALL_FILE_GUARD": str(self.v.private / "reject")}):
+        with patch.dict(os.environ, {"ETERNITYX_FILE_GUARD": str(self.v.private / "reject")}):
             for _ in range(2):
                 ref = add_reference(self.v, label, text.encode())
                 self.assertEqual(ref, self.ref)
@@ -204,4 +204,4 @@ sys.stderr.buffer.write(s)
             doc = read(store, a, one["items"][0]["id"], admin=True)
             self.assertIn(ref, doc["body"])
             self.assertFalse(store.state(a)["notes"])
-            self.assertNotIn(self.value, (self.v.root / "data" / "recall.sqlite").read_bytes())
+            self.assertNotIn(self.value, (self.v.root / "data" / "eternityx.sqlite").read_bytes())

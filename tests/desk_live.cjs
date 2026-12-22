@@ -63,7 +63,7 @@ const width = Number(tag.split("-").at(-1)),
   }
   try {
     await page.addInitScript(
-      (t) => sessionStorage.setItem("recall-session", t),
+      (t) => sessionStorage.setItem("eternityx-session", t),
       fs.readFileSync(0, "utf8"),
     );
     await page.goto(origin + "/#desk");

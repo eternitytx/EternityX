@@ -186,8 +186,8 @@ class HandoffTests(unittest.TestCase):
         self.assertEqual(self.api.post("/v1/handoff", json=dict(self.query, focus="蓝图")).status_code, 403)
 
     def test_focus_validation(self):
-        for cue in ("token=fixture123", "recall-key://fixture", "/Users/fixture/a",
-                    "a\nb", "fixture.recallkey", "ＦＯＯ password＝fixture", "甲" * 201, 3, None):
+        for cue in ("token=fixture123", "eternityx-key://fixture", "/Users/fixture/a",
+                    "a\nb", "fixture.eternityxkey", "ＦＯＯ password＝fixture", "甲" * 201, 3, None):
             with self.subTest(cue=cue):
                 response = self.api.post("/v1/handoff", json=dict(self.query, focus=cue))
                 self.assertIn(response.status_code, (400, 422))

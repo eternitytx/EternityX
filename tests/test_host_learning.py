@@ -19,10 +19,10 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 from urllib.error import HTTPError
 
-from adapters import Recall
+from adapters import EternityX
 from adapters.codex_check import check
 from adapters.codex_hook import run
-from adapters.recall import delivery
+from adapters.eternityx import delivery
 from connect import provision
 
 
@@ -47,13 +47,13 @@ class HostLearning(unittest.TestCase):
         self.source.chmod(0o600)
         self.home = provision(self.root / "profile", self.source, "codex", [self.main, self.alt],
                               capture="off", learning=True)
-        self.config = self.home / "recall.json"
-        self.api = Recall(self.config)
+        self.config = self.home / "eternityx.json"
+        self.api = EternityX(self.config)
         self.marker = delivery._location(self.api)
         self.hooks = json.loads((self.home / "hooks.json").read_text())["hooks"]
         self.wake = self.enterContext(patch.object(delivery, "wake"))
-        self.send = self.enterContext(patch.object(Recall, "request", return_value={"text": "受控召回", "items": [{}]}))
-        self.legacy = self.enterContext(patch.object(Recall, "submit", side_effect=AssertionError("double write")))
+        self.send = self.enterContext(patch.object(EternityX, "request", return_value={"text": "受控召回", "items": [{}]}))
+        self.legacy = self.enterContext(patch.object(EternityX, "submit", side_effect=AssertionError("double write")))
         self.event = dict(hook_event_name="UserPromptSubmit", cwd=str(self.main), prompt=PROMPT,
                           session_id="private-session", turn_id="private-turn",
                           transcript_path=str(self.root / "do-not-open.jsonl"))
@@ -85,7 +85,7 @@ class HostLearning(unittest.TestCase):
     def test_explicit_opt_in_and_no_implicit_inheritance(self):
         plain = provision(self.root / "plain", self.config, "codex", self.main, capture="explicit")
         self.assertEqual(set(json.loads((plain / "hooks.json").read_text())["hooks"]), {"UserPromptSubmit"})
-        self.assertFalse(Recall(plain / "recall.json").learning)
+        self.assertFalse(EternityX(plain / "eternityx.json").learning)
         self.assertEqual(set(self.hooks), {"UserPromptSubmit", "Stop", "SessionEnd"})
         self.assertLessEqual(self.hooks["SessionEnd"][0]["hooks"][0]["timeout"], 3)
         for kind, cwd, opts in (
@@ -95,11 +95,11 @@ class HostLearning(unittest.TestCase):
             with self.subTest(kind=kind, cwd=cwd, opts=opts), self.assertRaises(ValueError):
                 provision(self.root / "bad", self.source, kind, cwd, learning=True, **opts)
         explicit = provision(self.root / "explicit", self.source, "codex", self.main, capture="explicit", learning=True)
-        config = explicit / "recall.json"
+        config = explicit / "eternityx.json"
         run(dict(self.event, prompt=SAVED), config)
         self.send.assert_not_called()
         self.legacy.assert_not_called()
-        self.assertTrue(delivery._location(Recall(config)).exists())
+        self.assertTrue(delivery._location(EternityX(config)).exists())
         self.assertEqual(self.wake.call_count, 1)
 
     def test_same_turn_bound_to_actor_directory_and_message_role(self):
@@ -206,7 +206,7 @@ class HostLearning(unittest.TestCase):
         run(dict(self.event, prompt=SAVED, turn_id="next"), self.config)
         self.config.write_text(json.dumps(dict(json.loads(self.config.read_text()), learning=False)))
         delivery.flush(self.api)
-        delivery.discard_disabled(Recall(self.config))
+        delivery.discard_disabled(EternityX(self.config))
         self.assertEqual(self.send.call_count, 5)
         self.assertFalse(self.jobs())
 
@@ -218,7 +218,7 @@ class HostLearning(unittest.TestCase):
             self.assertFalse(self.jobs())
         run(dict(self.event, prompt=SAVED), self.config)
         self.config.write_text(json.dumps(dict(json.loads(self.config.read_text()), token="different")))
-        delivery.flush(Recall(self.config))
+        delivery.flush(EternityX(self.config))
         self.assertFalse(self.jobs())
         self.assertEqual(self.send.call_count, 5)
         self.marker.unlink()
@@ -239,7 +239,7 @@ class HostLearning(unittest.TestCase):
 
     def test_desktop_authorization_requires_exact_local_metadata(self):
         cfg = provision(self.root / "strict", self.source, "codex", self.main, learning=True,
-                        learning_identity="codex_desktop") / "recall.json"
+                        learning_identity="codex_desktop") / "eternityx.json"
         self.enterContext(patch.dict(os.environ, {"CODEX_HOME": str(cfg.parent)}))
         self.assertTrue(run(self.event, cfg))  # Missing metadata retains normal retrieval only.
         run(self.stop, cfg)
@@ -259,7 +259,7 @@ class HostLearning(unittest.TestCase):
             )):
                 db.execute("INSERT INTO threads VALUES(?,?,?,?,?,?)", (str(number), *row))
         db_path.chmod(0o400)
-        self.marker = delivery._location(Recall(cfg))
+        self.marker = delivery._location(EternityX(cfg))
         for number in range(8):
             user = dict(self.event, session_id=str(number))
             self.assertEqual(bool(run(user, cfg)), number >= 5)
@@ -269,7 +269,7 @@ class HostLearning(unittest.TestCase):
             self.assertFalse(run(dict(self.event, session_id="6", turn_id="unbound"), cfg))
         self.assertEqual(len(self.jobs()), 2)
 
-    @unittest.skipUnless(os.getenv("RECALL_TEST_PROJECT_HOSTS") == "1", "installed Codex")
+    @unittest.skipUnless(os.getenv("ETERNITYX_TEST_PROJECT_HOSTS") == "1", "installed Codex")
     def test_real_codex_discovery_of_all_three_commands(self):
         env = dict(HOME=str(self.root), CODEX_HOME=str(self.home), TMPDIR=str(self.root))
         with patch.dict(os.environ, env), patch("adapters.codex_check.summary", side_effect=lambda d, *_: d):
@@ -281,12 +281,12 @@ class HostLearning(unittest.TestCase):
 
     def provider(self, platform, **fields):
         with patch.dict(sys.modules, {"agent.memory_provider": SimpleNamespace(MemoryProvider=object)}):
-            from adapters.recall.provider import RecallProvider
+            from adapters.eternityx.provider import EternityXProvider
         if not (self.root / "hermes").exists():
             self.source.write_text(json.dumps(dict(json.loads(self.source.read_text()),
                                                    platform_authors={"qqbot": "actor", "weixin": "member"})))
             provision(self.root / "hermes", self.source, "hermes", capture="explicit", learning=True)
-        p = RecallProvider()
+        p = EternityXProvider()
         p.initialize("private-session", hermes_home=self.root / "hermes", platform=platform, **fields)
         return p
 
@@ -368,19 +368,19 @@ class InstallationProof(unittest.TestCase):
         ):
             path.write_text(json.dumps({**settings, **fields}))
             path.chmod(0o600)
-            api = Recall(path)
+            api = EternityX(path)
             self.assertIs(api.learning, enabled)
             api.transport = MagicMock()
             api.transport.open.return_value.__enter__.return_value.read.return_value = b"{}"
             for route in ("learning", "learning/status", "learning/activate", "context", "memories", "capabilities"):
                 api.request(route)
                 req = api.transport.open.call_args.args[0]
-                key = req.get_header("X-recall-learning-proof")
+                key = req.get_header("X-eternityx-learning-proof")
                 self.assertEqual(key, proof if header and route in ("learning", "learning/status") else None)
         self.assertEqual(api.capture, "off")
         old = api.generation
         path.write_text(json.dumps(dict(settings, learning_proof=proof)))
-        self.assertNotEqual(Recall(path).generation, old)
+        self.assertNotEqual(EternityX(path).generation, old)
 
 
 class LearningProcesses(unittest.TestCase):
@@ -431,7 +431,7 @@ class LearningProcesses(unittest.TestCase):
             if len(self.calls) >= n:
                 if not profile:
                     return
-                db_path = delivery._location(Recall(profile / "recall.json"))
+                db_path = delivery._location(EternityX(profile / "eternityx.json"))
                 with closing(sqlite3.connect(db_path)) as db:
                     if not db.execute("SELECT 1 FROM jobs").fetchone():
                         return
@@ -447,7 +447,7 @@ class LearningProcesses(unittest.TestCase):
                        check=True, capture_output=True, timeout=6, env=self.env)
         hooks = json.loads((home / "hooks.json").read_text())["hooks"]
         command = shlex.split(hooks["UserPromptSubmit"][0]["hooks"][0]["command"])
-        self.assertEqual(json.loads((home / "recall.json").read_text())["learning_identity"], "codex_desktop")
+        self.assertEqual(json.loads((home / "eternityx.json").read_text())["learning_identity"], "codex_desktop")
         self.env["CODEX_HOME"] = str(home)
         with closing(sqlite3.connect(home / "state_5.sqlite")) as db, db:
             db.execute("CREATE TABLE threads(id PRIMARY KEY, source, thread_source, agent_path, "
@@ -475,15 +475,15 @@ class LearningProcesses(unittest.TestCase):
         self.assertEqual(self.calls[2]["items"], [dict(origin="assistant", snippet=EVIDENCE)])
         self.assertFalse(send("SessionEnd", reason="other"))
 
-    @unittest.skipUnless(os.getenv("RECALL_TEST_PROJECT_HOSTS") == "1", "installed Hermes")
+    @unittest.skipUnless(os.getenv("ETERNITYX_TEST_PROJECT_HOSTS") == "1", "installed Hermes")
     def test_installed_hermes_cli_and_verified_dm(self):
         self.released.set()
         self.cfg.write_text(json.dumps(dict(json.loads(self.cfg.read_text()), platform_authors={"qqbot": "actor"})))
         for n, platform in enumerate(("cli", "qqbot"), 1):
             home = provision(self.root / platform, self.cfg, "hermes", capture="explicit", learning=True)
-            env = dict(self.env, PYTHONPATH=os.environ["RECALL_HERMES_SOURCE"], HERMES_HOME=str(home))
+            env = dict(self.env, PYTHONPATH=os.environ["ETERNITYX_HERMES_SOURCE"], HERMES_HOME=str(home))
             script = Path(__file__).with_name("learning_host.py").resolve()
-            subprocess.run([os.environ["RECALL_HERMES_PYTHON"], "-B", str(script), platform],
+            subprocess.run([os.environ["ETERNITYX_HERMES_PYTHON"], "-B", str(script), platform],
                            cwd=self.root, env=env, check=True, timeout=20)
             self.wait_for_calls(n, home)
             self.assertEqual(self.calls[n-1]["channel"], "hermes")

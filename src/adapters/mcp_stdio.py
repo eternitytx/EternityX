@@ -8,15 +8,15 @@ from starlette.concurrency import run_in_threadpool
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from adapters import Recall
-from adapters.recall import ask
-from adapters.protocol import INSTRUCTIONS, RecallMCP, register_tools
+from adapters import EternityX
+from adapters.eternityx import ask
+from adapters.protocol import INSTRUCTIONS, EternityXMCP, register_tools
 
 
 def create(config):
-    api = Recall(config)
+    api = EternityX(config)
     rights = api.request("capabilities")
-    server = RecallMCP("EternityX", instructions=INSTRUCTIONS, log_level="ERROR")
+    server = EternityXMCP("EternityX", instructions=INSTRUCTIONS, log_level="ERROR")
 
     def route(path, body=None):
         if path == "handoff":

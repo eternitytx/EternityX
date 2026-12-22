@@ -1,4 +1,4 @@
-"""Rehearse the six Recall branches in a disposable clone with synthetic records only."""
+"""Rehearse the six EternityX branches in a disposable clone with synthetic records only."""
 
 import argparse
 import json
@@ -29,7 +29,7 @@ def assemble(tmp, include_parallel):
                 "-C",
                 repo,
                 "-c",
-                "user.name=Recall test",
+                "user.name=EternityX test",
                 "-c",
                 "user.email=test@localhost.invalid",
                 *args,
@@ -39,7 +39,7 @@ def assemble(tmp, include_parallel):
 
     refs = ["feature/" + key for key in BRANCHES]
     if include_parallel:
-        refs.append("codex/recall-parallel")
+        refs.append("codex/eternityx-parallel")
     revisions = {ref: git("rev-parse", "--verify", "refs/heads/" + ref) for ref in refs}
     print(json.dumps(revisions), flush=True)
     head = revisions[refs[0]]
@@ -67,10 +67,10 @@ def start_fixture(tmp, source, model):
     instance = secrets.token_hex(12)
     env = {k: os.environ[k] for k in ("HOME", "PATH", "LANG") if k in os.environ}
     env.update(
-        RECALL_MODEL=str(model),
-        RECALL_HOME=str(tmp / "source"),
-        RECALL_PORT=str(port),
-        RECALL_INSTANCE=instance,
+        ETERNITYX_MODEL=str(model),
+        ETERNITYX_HOME=str(tmp / "source"),
+        ETERNITYX_PORT=str(port),
+        ETERNITYX_INSTANCE=instance,
         TMPDIR=str(tmp),
     )
     process = subprocess.Popen([sys.executable, "-B", "src/eternityx.py", "serve"], cwd=source, env=env)
@@ -108,7 +108,7 @@ def exercise(tmp, url, ui):
     from dossier_export import export, verify
     from dossier_restore import restore
 
-    from adapters import Recall
+    from adapters import EternityX
     from memory import Store
 
     store = Store(tmp / "source", None)
@@ -117,12 +117,12 @@ def exercise(tmp, url, ui):
         key = store.issue(user, "demo", name, grant, True)
         config = tmp / (name + ".json")
         config.write_text(json.dumps({"url": url, "token": key, "capture": "explicit"}))
-        return Recall(config)
+        return EternityX(config)
 
     first, second, admin = client("Hermes"), client("Codex"), client("Studio", "studio")
     observer = client("Read-only check", "read")
     peer = client("Peer", "read", user="other")
-    assert "recall_handoff" in first.capabilities()["tools"]
+    assert "eternityx_handoff" in first.capabilities()["tools"]
     first.submit_project_event(
         topic=GROUP["topic"],
         branch="other",
@@ -286,10 +286,10 @@ def main():
     parser.add_argument("--model", required=True, type=Path)
     parser.add_argument("--scratch", type=Path)
     parser.add_argument("--ui", type=Path, help="A new directory for optional Chrome evidence")
-    parser.add_argument("--six-only", action="store_true", help="Exclude codex/recall-parallel")
+    parser.add_argument("--six-only", action="store_true", help="Exclude codex/eternityx-parallel")
     args = parser.parse_args()
     model = args.model.resolve(strict=True)
-    with tempfile.TemporaryDirectory(dir=args.scratch, prefix="recall-branches-") as directory:
+    with tempfile.TemporaryDirectory(dir=args.scratch, prefix="eternityx-branches-") as directory:
         tmp = Path(directory).resolve()
         source = assemble(tmp, not args.six_only)
         sys.path.insert(0, str(source))
