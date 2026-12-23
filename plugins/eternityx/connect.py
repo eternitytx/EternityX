@@ -1,4 +1,4 @@
-"""Bind a paired profile by path. Codex provides the hook event via stdin."""
+"""Run the installed client or keep an existing path binding. Codex provides the hook event via stdin."""
 import argparse
 import json
 import os
@@ -20,6 +20,8 @@ def codex_home():
 
 
 HOME = codex_home()
+PACKAGE = Path(__file__).resolve().parent
+PROFILE = HOME / "eternityx-plugin" / "access.json"
 BINDING = HOME / "eternityx-plugin-paths.json"
 
 
@@ -62,7 +64,7 @@ def bind():
     parser = argparse.ArgumentParser(description="Use an existing Codex profile. No credentials are copied.")
     parser.add_argument("--profile", type=Path, required=True)
     args = parser.parse_args(sys.argv[2:])
-    if native():
+    if native() or os.path.lexists(PROFILE):
         raise SystemExit("Existing EternityX transport detected. Use the companion installation.")
     root = Path(__file__).resolve().parents[2]
     if (root / "src/adapters").is_dir():
@@ -76,7 +78,32 @@ def bind():
 
 
 def run(mode):
-    if mode not in ("hook", "mcp") or native():
+    if mode not in ("hook", "mcp", "pair") or native():
+        raise ValueError()
+    if not os.path.lexists(BINDING):
+        sys.path.insert(0, str(PACKAGE))
+        sys.path.insert(0, str(PACKAGE / "runtime"))
+        from pairing import launch, setup_server, validate_folder
+        from adapters import device_mcp
+        if not os.path.lexists(PROFILE):
+            if mode == "hook":
+                print("{}")
+            elif mode == "pair":
+                launch(PROFILE, Path.cwd(), interactive=True)
+            else:
+                setup_server(PROFILE)
+            return
+        validate_folder(PROFILE)
+        check(PROFILE, private=True)
+        if mode == "mcp":
+            device_mcp.serve(PROFILE, paired=True)
+        elif mode == "hook":
+            os.environ["CODEX_HOME"] = str(HOME)
+            os.execv(sys.executable, [sys.executable, "-IBS", PACKAGE / "runtime/adapters/codex_hook.py", PROFILE])
+        else:
+            raise ValueError()
+        return
+    if mode == "pair" or os.path.lexists(PROFILE):
         raise ValueError()
     check(BINDING, private=True)
     python, root, profile = paths(json.loads(BINDING.read_text()))
@@ -88,6 +115,7 @@ def run(mode):
 
 
 if __name__ == "__main__":
+    os.umask(0o077)
     mode = sys.argv[1] if len(sys.argv) > 1 else ""
     if mode == "bind":
         bind()

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="208" height="44" viewBox="0 0 208 44" role="img" aria-label="Install in Codex">
+  <rect width="208" height="44" rx="11" fill="#5842bb"/>
+  <path d="M22 13v13m-6-6 6 6 6-6m-14 7v4h16v-4" stroke="white" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="44" y="28" font-family="system-ui, sans-serif" font-size="17" font-weight="600" fill="white">Install in Codex</text>
+</svg>

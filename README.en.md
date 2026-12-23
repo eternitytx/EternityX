@@ -3,6 +3,8 @@
   <img src="docs/eternityx.svg" alt="EternityX" width="100%">
 </picture>
 
+<p align="center"><a href="https://eternitytx.github.io/EternityX/"><img src="docs/install-codex.svg" width="208" alt="Install in Codex"></a></p>
+
 <p align="center"><strong>EternityX · 1.0 Beta</strong></p>
 
 <p align="center"><strong>Shared long-term memory for Codex, Hermes and your own AI tools.</strong></p>
@@ -46,7 +48,9 @@ To try it, save a private note in Studio with the review scheduled for Thursday.
 
 ## Connect your tools
 
-In Studio, open Devices and Keys and choose one-time pairing. Send the prompt to Codex or Hermes on the new device. Within 10 minutes, return to the same Studio window, verify the account, space and device, and enter the six-digit code shown on the new device. Pair each client separately. Keep long-term keys out of chat. For manual setup, follow `/connect.md` on your EternityX server and enter the device key in a local terminal. Full setup requires Python 3.11 or later.
+[Install the Codex plugin](https://eternitytx.github.io/EternityX/) on macOS or Linux with Python 3.9+. Add the GitHub marketplace `eternitytx/EternityX` once, then select EternityX. The plugin bundles MCP and hooks. No pip packages or server checkout are needed.
+
+In a new project chat, ask Codex to connect EternityX. In Studio, open Devices and Keys and choose one-time pairing. Enter the server address and one-time code on the local pairing page only. Review the directory and opt into learning if desired. Within 10 minutes, return to the same Studio window, verify the account, space and device, and enter the six-digit code shown on the new device. Review and trust the hooks in `/hooks` and start a new chat. Pair Hermes separately using its Studio prompt. Keep pairing codes and keys out of chat. For manual setup, follow `/connect.md` on your EternityX server and enter the device key in a local terminal. The manual installer requires Python 3.11 or later.
 
 Codex uses Streamable HTTP at `/mcp` alongside locally reviewed hooks. A new Hermes profile keeps its native memory provider and adds MCP for capability checks and draft proposals. Check existing connections before installing to avoid duplicate profiles.
 

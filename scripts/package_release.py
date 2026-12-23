@@ -33,6 +33,7 @@ SHORTCUTS = {
 # Reject unknown files even if accidentally staged with git add -f.
 # Only reviewed README and Studio artwork may enter an archive. Do not allow arbitrary screenshots.
 BRAND_ART = {
+    "docs/install-codex.svg": "b832284d482de08ac858224f1b24bfe4bd5ef690d6ef14b7b7a135b8c178467f",
     "docs/eternityx.svg": "bb99a65d2e8add8ebe089ca2d3913ba1a2e70dc4f64948acfa83b6fb0a95769e",
     "docs/eternityx-dark.svg": "22cf190d018d0d5e466449960e8263d438eefdec9fbb5b4b4577624bd5cd3436",
     "docs/eternityx-studio.png": "2d84d797ddf6c7b246c2559967729672289808e024b812dc847f8d16f4551ce4",
@@ -44,9 +45,23 @@ PLUGIN = {
     "plugins/eternityx/mcp.json", "plugins/eternityx/hooks/hooks.json",
     "plugins/eternityx/skills/eternityx/SKILL.md", "plugins/eternityx/bridge",
     "plugins/eternityx/connect.py", "plugins/eternityx/companion.py",
+    "plugins/eternityx/pairing.py",
+    "plugins/eternityx/pair.html",
+    "plugins/eternityx/pair.js",
+    "plugins/eternityx/runtime/adapters/__init__.py",
+    "plugins/eternityx/runtime/adapters/codex_hook.py",
+    "plugins/eternityx/runtime/adapters/device_mcp.py",
+    "plugins/eternityx/runtime/adapters/eternityx/__init__.py",
+    "plugins/eternityx/runtime/adapters/eternityx/activity.py",
+    "plugins/eternityx/runtime/adapters/eternityx/checkout.py",
+    "plugins/eternityx/runtime/adapters/eternityx/client.py",
+    "plugins/eternityx/runtime/adapters/eternityx/delivery.py",
+    "plugins/eternityx/runtime/adapters/eternityx/evidence.py",
+    "plugins/eternityx/runtime/adapters/eternityx/learning.py",
+    "plugins/eternityx/runtime/adapters/eternityx/turn_consent.py",
 }
 SPECIAL = {
-    *PLUGIN,
+    *PLUGIN, "docs/install.html",
     *BRAND_ART,
     ".gitignore", ".dockerignore", ".env.example", "THIRD_PARTY_NOTICES.md", "Dockerfile", "compose.yaml", "requirements.lock",
     "Start EternityX.command", "LICENSE", "LICENSE.md", "NOTICE", "NOTICE.md",
@@ -63,7 +78,7 @@ EXTENSIONS = {
     "docs": {".md"}, "scripts": {".py", ".sh"},
 }
 REQUIRED = {
-    *PLUGIN, "src/studio_graph.py",
+    *PLUGIN, "src/studio_graph.py", "docs/install.html",
     *BRAND_ART, "README.en.md",
     "LICENSE", "THIRD_PARTY_NOTICES.md", "scripts/docker.sh",
     "README.md", "src/eternityx.py", "src/deploy_config.py", "src/runtime_config.py", "scripts/package_release.py", "requirements.lock",
@@ -118,6 +133,10 @@ def check_source(root):
             if path.is_symlink() or not path.is_file():
                 raise ValueError(f"发现链接或特殊文件 {relative}")
             source_content(relative, path.read_bytes())
+            if relative.startswith("plugins/eternityx/runtime/"):
+                source = root / "src" / relative.removeprefix("plugins/eternityx/runtime/")
+                if source.read_bytes() != path.read_bytes():
+                    raise ValueError(f"插件内置模块与客户端源码不一致 {relative}")
             paths.add(relative)
     if REQUIRED - paths:
         raise ValueError("缺少必要源码 " + ", ".join(sorted(REQUIRED - paths)))

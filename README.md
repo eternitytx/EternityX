@@ -3,6 +3,8 @@
   <img src="docs/eternityx.svg" alt="EternityX" width="100%">
 </picture>
 
+<p align="center"><a href="https://eternitytx.github.io/EternityX/"><img src="docs/install-codex.svg" width="208" alt="Install in Codex"></a></p>
+
 <p align="center"><strong>EternityX · 1.0 Beta</strong></p>
 
 <p align="center"><strong>让 Codex、Hermes 和你的 AI 工具共用一份长期记忆。</strong></p>
@@ -46,7 +48,11 @@ sh scripts/docker.sh
 
 ## 接入你常用的工具
 
-在 Studio 的「设备与密钥」选择「一次性接入」，把提示词发给新设备上的 Codex 或 Hermes。10 分钟内回到原窗口，核对账号、空间和设备，输入新设备显示的 6 位确认码。每个客户端单独配对，长期密钥无需发给助手。仍可按服务根地址下的 `/connect.md` 手动接入，在本机终端输入设备密钥。完整安装需要 Python 3.11 或更高版本。
+1. [安装 Codex 插件](https://eternitytx.github.io/EternityX/)。首次从 GitHub 添加市场 `eternitytx/EternityX`。打开项目新对话，说「连接我的 EternityX」。
+2. 在 Studio「设备与密钥 → 一次性接入」复制服务器地址和一次性配对码。在本机配对页填写，核对项目目录，按需勾选自动记忆。请勿将配对码发到聊天中。
+3. 10 分钟内回原 Studio 核对设备并输入六位确认码。在 Codex 的 `/hooks` 审阅并信任钩子，打开新对话使用。
+
+Hermes 请单独生成一次性接入，选择 Hermes 提示词。手动安装方式见服务根地址下的 `/connect.md`。
 
 Codex 通过 Streamable HTTP 连接 `/mcp`，本地 Hook 需要本人核对并信任。Hermes 新设备使用独立配置，保留原生记忆插件，MCP 补充权限查询和草稿提议。已有自定义连接请先核对身份，避免重复安装。
 
@@ -59,7 +65,7 @@ Codex 通过 Streamable HTTP 连接 `/mcp`，本地 Hook 需要本人核对并�
 | [其他 MCP 客户端](docs/connectors.md#mcp) | 按需搜索、读取原文或提交私人草稿。自动触发取决于客户端。 |
 | [自己的应用](docs/http.md) | 通过 HTTP API 集成。跨设备访问请先配置 [HTTPS](docs/https.md)。 |
 
-[Codex 标准插件](docs/codex-plugin.md)支持按需检索和已授权的自动召回。已有 MCP 的主机可选配套模式，保留原连接和 Hooks。Hermes 使用独立配置。
+[Codex 自包含插件](docs/codex-plugin.md)内置 MCP 和 Hooks，适用于 macOS、Linux 和 Python 3.9+。已有连接请保留原配置，避免重复安装。Hermes 继续使用独立授权。
 
 Studio 在后台按项目和分支更新记忆关联。已准备好的图谱可随首次工作区读取一并返回，浏览器只缓存匿名布局坐标。首次建图或来源刚变更时需要等待更新。
 

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>连接 EternityX · Codex</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f3fa;--card:white;--ink:#211e30;--muted:#635e72;--edge:#d9d5e5;--accent:#5940bd;--label:white}
+@media(prefers-color-scheme:dark){:root{--bg:#111118;--card:#1c1b26;--ink:#f4f2ff;--muted:#c2bdcf;--edge:#454251;--accent:#c7baff;--label:#17112c}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,sans-serif;padding:6vh 16px}
+main{margin:auto;max-width:480px;background:var(--card);border:1px solid var(--edge);border-radius:24px;padding:clamp(20px,5vw,36px)}
+strong{color:var(--accent)}h1{font-size:26px;margin:.4em 0}p,small{color:var(--muted);overflow-wrap:anywhere}
+label{display:block;margin-top:16px}input:not([type=checkbox]),button{display:block;width:100%;color:inherit;background:var(--bg);border:1px solid var(--edge);border-radius:10px;padding:12px;font:inherit;margin-top:6px}
+input{accent-color:var(--accent)}button{background:var(--accent);color:var(--label);font-weight:650;border:none;cursor:pointer;margin-top:22px}
+button:disabled{opacity:.55}code{display:block;overflow-wrap:anywhere;font-size:14px;margin-left:22px}
+output{display:block;font-size:32px;letter-spacing:.14em;font-variant-numeric:tabular-nums}
+</style>
+<main>
+<strong>EternityX &nbsp; / &nbsp; Codex</strong>
+<h1 id="title">连接记忆空间</h1>
+<form id="pair" autocomplete="off" hidden>
+<p>在原 Studio 的设备页创建一次性接入。请核对服务器地址，配对码只发往该地址。</p>
+<label>服务器地址<input id="url" type="url" required placeholder="https://your-server.example" spellcheck="false"></label>
+<label>一次性配对码<input id="code" type="password" required maxlength="48" autocomplete="off" placeholder="从 Studio 粘贴"></label>
+<label><input id="confirm" type="checkbox" required> 允许在此项目及子目录自动召回<code id="folder"></code></label>
+<label><input id="learn" type="checkbox"> 允许在此范围内自动记忆</label>
+<small>仅限本人桌面主对话，仍受服务端授权和每轮隐私设置约束。按需使用 MCP 工具沿用账号权限。</small>
+<button id="submit" type="submit">开始配对</button>
+</form>
+<section aria-live="polite"><output id="pin"></output><p id="message">正在打开本机配对页…</p></section>
+</main>
+<script src="/pair.js"></script>
+</html>

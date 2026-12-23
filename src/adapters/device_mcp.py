@@ -171,14 +171,17 @@ def _post(url, path, key, payload, version=None):
         conn.close()
 
 
-def _pair(url, key, payload):
+def _pair(url, key, payload, show_pin=None):
     if not key.startswith("rka_once_"):
         raise ValueError
     pending = _post(url, "/v1/device/pair", key, payload)
     ticket, pin = pending["ticket"], pending["pin"]
     if not (_KEY.fullmatch(ticket) and ticket.startswith("rka_wait_") and re.fullmatch("[0-9]{6}", pin)):
         raise ValueError
-    print(f"请在原 EternityX Studio 核对账号、空间和设备，输入确认码 {pin}。", file=sys.stderr, flush=True)
+    if show_pin is not None:
+        show_pin(pin)
+    else:
+        print(f"请在原 EternityX Studio 核对账号、空间和设备，输入确认码 {pin}。", file=sys.stderr, flush=True)
     deadline = time.monotonic() + 600
     while time.monotonic() < deadline:
         time.sleep(2)
@@ -190,7 +193,7 @@ def _pair(url, key, payload):
     raise ValueError
 
 
-def connect(config: dict, client_info=None, *, pairing=False) -> dict:
+def connect(config: dict, client_info=None, *, pairing=False, show_pin=None) -> dict:
     """Exchange the private device key. The installer must keep the result private."""
     try:
         url = _endpoint(config)
@@ -204,7 +207,7 @@ def connect(config: dict, client_info=None, *, pairing=False) -> dict:
                        profile=_label(config.get("program")),
                        agent=_label(config.get("agent")) or _label(info.get("agent")),
                        version=_label(info.get("version")), **_machine())
-        grant = _pair(url, key, payload) if pairing else _post(url, "/v1/device/connect", key, payload)
+        grant = _pair(url, key, payload, show_pin) if pairing else _post(url, "/v1/device/connect", key, payload)
         if (not _KEY.fullmatch(grant["token"]) or grant["token"] == key
                 or not _ID.fullmatch(grant["client"]) or grant["channel"] != channel
                 or not re.fullmatch(r"(?:[a-f0-9]{64})?", grant["learning_proof"])
@@ -223,7 +226,7 @@ def _send(message):
     sys.stdout.buffer.flush()
 
 
-def serve(path):
+def serve(path, *, paired=False):
     token = version = url = None
     stream = sys.stdin.buffer
     while True:
@@ -255,7 +258,9 @@ def serve(path):
                     raise ValueError
                 config = _config(path)
                 url = _endpoint(config)
-                child = connect(config, request.get("params", {}).get("clientInfo"))["token"]
+                child = config["token"] if paired else connect(config, request.get("params", {}).get("clientInfo"))["token"]
+                if not _KEY.fullmatch(child):
+                    raise ValueError
                 reply = _post(url, "/mcp", child, request)
                 if "result" in reply:
                     negotiated = reply["result"]["protocolVersion"]

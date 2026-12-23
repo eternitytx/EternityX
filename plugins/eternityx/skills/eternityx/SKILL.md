@@ -1,7 +1,9 @@
 ---
 name: eternityx
-description: Use for EternityX memory lookup, checking project decisions, following a submitted draft, or explicit requests to remember a fact in the currently paired space.
+description: Use for EternityX setup, pairing, memory lookup, checking project decisions, following a submitted draft, or explicit requests to remember a fact in the currently paired space.
 ---
+
+For an explicit connection request, call eternityx_connect if available with only the absolute current project directory. The person completes pairing privately on this computer. Never request or handle codes, PINs or credentials in chat, files, command arguments or browser automation. After confirmation, start a new thread to refresh tools. If already connected, check eternityx_capabilities.
 
 Use the already paired EternityX tools. Respect requests to skip memory, external tools or learning. Never infer a person from the host, directory or project. Do not solicit keys in chat.
 
