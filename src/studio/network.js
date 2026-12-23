@@ -519,7 +519,7 @@ window.eternityxNetwork = (() => {
       <div class="net-stage"><canvas id="map" tabindex="0" aria-label="记忆关系脑图。方向键浏览节点，回车选中，滚轮或双指缩放"></canvas>
       <div class="net-tip" hidden></div><div class="net-msg" role="status"></div>
       <div class="net-buttons">${btn("Minus", "缩小", "netMinus")}${btn("Focus", "适应窗口", "netFit")}${btn("Plus", "放大", "netPlus")}</div></div>
-      <div class="net-bottom"><span class="net-count"></span><div>${Object.entries(
+      <div class="net-bottom"><span class="net-count"></span><button type="button" data-net="index">节点列表</button><div>${Object.entries(
         lines,
       )
         .map(
@@ -674,8 +674,13 @@ window.eternityxNetwork = (() => {
       graph
         .querySelector("[data-net=local]")
         .setAttribute("aria-pressed", local);
-      for (const b of graph.querySelectorAll("[data-edge-filter]"))
-        b.setAttribute("aria-pressed", !muted.has(b.dataset.edgeFilter));
+      const types = new Set(data.edges.filter(e => included.has(e.a) && included.has(e.b)).map(e => e.kind));
+      for (const b of graph.querySelectorAll("[data-edge-filter]")) {
+        const kind = b.dataset.edgeFilter;
+        b.hidden = !types.has(kind) && !muted.has(kind);
+        b.setAttribute("aria-pressed", !muted.has(kind));
+      }
+      graph.querySelector('[data-net="index"]').disabled = !list.length;
       search.value = term;
       graph.querySelector("select").value = filter;
       sidebar();
@@ -883,7 +888,7 @@ window.eternityxNetwork = (() => {
                 ? "正在核对关联…"
                 : local
                   ? "正在查看直接邻居"
-                  : "";
+                  : edges.length ? "" : "当前范围暂无可见关联，可用节点列表定位";
       msg.hidden = !msg.textContent;
       if (hover) {
         tip.hidden = false;
@@ -1070,6 +1075,28 @@ window.eternityxNetwork = (() => {
       if (!b) return;
       const key = b.dataset.edgeFilter,
         op = b.dataset.net;
+      if (op === "index") {
+        popup("节点列表", '<input id="nodeQuery" type="search" aria-label="按名称查找节点" placeholder="按名称查找节点" autocomplete="off"><div id="nodeChoices"></div>');
+        const field = $("#nodeQuery"), choices = $("#nodeChoices");
+        field.value = term;
+        const show = () => {
+          const text = field.value.trim().toLowerCase();
+          const rows = list.filter(n => n.name.toLowerCase().includes(text));
+          choices.innerHTML = rows.slice(0, 80).map(n => card(n, title(n))).join("") ||
+            '<p class="muted">没有匹配的节点</p>';
+          if (rows.length > 80) choices.insertAdjacentHTML("beforeend", '<p>已显示前 80 条，请输入更具体的名称。</p>');
+        };
+        field.oninput = show;
+        choices.onclick = event => {
+          const id = event.target.closest("[data-pick]")?.dataset.pick;
+          if (!id || !live() || !nodes.has(id)) return;
+          modal.close();
+          pick(nodes.get(id), true);
+        };
+        show();
+        field.focus();
+        return;
+      }
       if (key) {
         if (!muted.delete(key)) muted.add(key);
       } else if (op === "linked") {

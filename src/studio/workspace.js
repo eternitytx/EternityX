@@ -14,13 +14,15 @@ const workspace = (() => {
     ["chat", "问记忆"],
     ["reviews", "审核记录"],
     ["batches", "整理建议"],
-    ["desk", "全部活动", null, "learning", "jobs", "stats", "events"],
+    ["desk", "全部活动", "History", "learning", "jobs", "stats", "events"],
     ["calls", "召回记录"],
     ["curator", "手动整理"],
     ["conflicts", "记忆治理", null, "share", "policy", "access"],
   ];
   const mainRoutes = ["home", "list", "projects", "library"];
-  const parentOf = id => ["map", "atlas"].includes(id) ? "list" :
+  const parentOf = id => ["map", "atlas", "chat"].includes(id) ? "list" :
+    ["desk", "reviews", "calls", "curator", "conflicts", "batches"].includes(id) ? "desk" :
+
     id === "images" ? "library" : mainRoutes.includes(id) || id === "settings" ? id : "home";
   const memory = ["map", "list", "calls"];
   const consoleRoutes = {
@@ -89,8 +91,8 @@ const workspace = (() => {
     else if (returnFocus && mobile.matches) $("#openMenu").focus();
   }
   mobile.addEventListener("change", () => menu(false));
-  function destinations(parent) {
-    return mainRoutes.map(key => {
+  function destinations(parent, routes = mainRoutes) {
+    return routes.map(key => {
       const [id, name, icon] = entry(key);
       const route = id === "list" ? lastView : id;
       return `<button data-cmd="route ${route}" class="dest-${id}" ${parent === id ? 'aria-current="page"' : ""}>
@@ -102,7 +104,7 @@ const workspace = (() => {
     paint();
     const [id, label] = entry(current);
     const parent = parentOf(id);
-    const activity = ["reviews","calls","curator","conflicts"].includes(id);
+    const activity = parent === "desk" && id !== "desk";
     document.title = (window.eternityxSettings.category(current) || label) + " · EternityX Studio";
     $("header").innerHTML =
       `<button id="openMenu" class="icon" aria-label="打开导航" aria-controls="rail" data-cmd="menu">${I("Menu")}</button>
@@ -110,12 +112,13 @@ const workspace = (() => {
       ${activity ? '<button type="button" class="ws-return" data-cmd="route desk">全部活动</button>' : ""}
       ${id === "images" ? '<button type="button" class="ws-return" data-cmd="route library">资料库</button>' : ""}
       <span class="ws-label"><span aria-hidden="true">/</span>${label}</span><div class="fill"></div>
-      ${current === "home" ? "" : `<button class="ws-search" data-cmd="searchDialog" aria-label="检索记忆 ⌘K">${I("Search")}<span>搜索或提问</span><kbd>⌘ K</kbd></button>`}
+      ${current === "home" ? "" : `<button class="ws-search" data-cmd="searchDialog" aria-label="检索记忆 ⌘K">${I("Search")}<span>搜索记忆</span><kbd>⌘ K</kbd></button>`}
       <button class="primary new" aria-label="新增记忆" data-cmd="edit">${I("Plus")}<span>新增记忆</span></button>`;
     const rail = $("#rail"),
       scroll = rail.querySelector("nav")?.scrollTop;
     rail.innerHTML = `<div class="ws-brand">${brand}${btn("X", "关闭导航", "menu")}</div>
       <nav aria-label="工作空间">${destinations(parent)}</nav>
+      ${store.sharedOnly ? "" : destinations(parent, ["desk"])}
       <button class="ws-user" aria-label="设置" data-cmd="route settings" ${parent === "settings" ? 'aria-current="page"' : ""}>
         ${I("Settings2")}设置<span class="truncate">${esc(store.user)}</span></button>`;
     rail.querySelector("nav").scrollTop = scroll || 0;
@@ -130,7 +133,10 @@ const workspace = (() => {
     if (current !== key) {
       privacyDetail = current === "privacy" && ["access", "share", "projects"].includes(key) ? key : "";
       current = key;
-      if (location.hash !== "#" + key) history.pushState(null, "", "#" + key);
+      if (location.hash !== "#" + key) {
+        if (history.state?.studioLayer) history.replaceState(null, "", "#" + key);
+        else history.pushState(null, "", "#" + key);
+      }
     }
     chrome();
   }
@@ -388,7 +394,7 @@ const workspace = (() => {
   function showOverview(data) {
     const bar = $("#wsMode"), section = $("#wsAutomation"), node = $("#wsService"), changes = $("#wsChanges");
     const { mode, worker, exceptions, suspended, resume_mode: resume } = data;
-    const modes = { paused: "后台已暂停", managed: "智能托管", local: "仅本地", legacy: "沿用旧设置" };
+    const modes = { paused: "后台已暂停", managed: "智能托管", local: "仅本地", legacy: "按单项授权" };
     const count = data.connections.filter(c => c.effective).length;
     $("#wsCaptureCount").textContent=String(count);
     $("#wsTasks").textContent=worker?.running===false ? "已停止" : worker?.pending ? worker.pending+" 项" : worker?.running ? "空闲" : "—";
@@ -402,7 +408,9 @@ const workspace = (() => {
       : suspended === false);
     if (!bar.contains(document.activeElement) || bar.querySelector(":disabled")) {
       bar.innerHTML = `${action(modes[mode], "route settings", "SlidersHorizontal")}
-        ${action(learning, exceptions.capture ? "route clients" : "route settings")}${action(cloud, "route privacy", "ShieldCheck")}
+        ${action(learning, exceptions.capture ? "route clients" : "route settings")}
+        ${action(store.decisions?.delegated ? "私人草稿自动审核" : "私人草稿与审核", "route reviews", "Inbox")}
+        ${action("共享范围", "route privacy")}${action(cloud, "route privacy", "ShieldCheck")}
         ${!data.connections.length ? action("添加设备", "route clients", "Plus", "action") : ""}
         ${canSuspend ? `<button data-setting="suspend">${suspended ? "恢复后台" : "暂停后台"}</button>` : ""}`;
       const toggle = bar.querySelector("[data-setting]");

@@ -79,7 +79,8 @@ async function check(browser, width, auto=false) {
     if (!req.url().startsWith(origin)) return r.abort();
     if (/^\/(?:\w+\.(?:css|js))?$/.test(uri)) return r.fulfill({path:path.join(__dirname,"../src/studio",uri==="/"?"index.html":uri)});
     if (uri==="/studio/session") return json({session:"fixture"});
-    if (uri==="/studio/state") return json({notes,user,project:"样本",draft_reviews:checks,clients:[],calls:[],library:{},prefs:{theme:"a",mode:"light"}});
+    if (uri==="/studio/version") return json({version:"demo"});
+    if (uri==="/studio/state") return json({version:"demo",notes,user,project:"样本",draft_reviews:checks,clients:[],calls:[],library:{},prefs:{theme:"a",mode:"light"}});
     if (uri==="/studio/discovery") return json({...registered,enabled:true,groups,providers:[],version:"demo"});
     if (uri==="/studio/caretaker" && req.postDataJSON().op==="graph.snapshot") return json({nodes:[],items:[],edges:[]});
     if (uri==="/studio/dossier") return json({items:[]});
@@ -198,6 +199,7 @@ async function check(browser, width, auto=false) {
   assert.equal(await area.locator("li").count(),1);
   assert.match(await area.locator("li").innerText(),/移动端筛选/);
   await navigate(p,"reviews");
+  await p.locator("#riResults").click();
   await p.locator("[data-undo]").click();
   await p.locator(".ri-list").getByText("来源展示与优先级").waitFor();
   await navigate(p,"projects");

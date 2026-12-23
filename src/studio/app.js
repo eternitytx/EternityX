@@ -606,13 +606,28 @@ function userTyping() {
     "input,textarea,select,[contenteditable=true]",
   );
 }
+function editConnection(message) {
+  const form = $("#edit");
+  if (!modal.open || !form) return;
+  const status = form.querySelector(".sync-warning") || document.createElement("p");
+  status.role = "status";
+  status.className = "description sync-warning";
+  status.textContent = message;
+  if (!status.isConnected) form.prepend(status);
+}
 async function checkUpdates() {
   if (document.hidden || !store || !token || checking) return;
   checking = true;
   const previous = store;
   try {
     const current = await api("studio/version");
-    if (modal.open) await $("#contextPreview")?.recheck?.();
+    if (previous !== store) return;
+    if (modal.open) {
+      await $("#contextPreview")?.recheck?.();
+      if (current.version !== store.version)
+        editConnection("项目有更新。已保留输入，保存时将核对版本。");
+      else if (failedChecks) editConnection("连接已恢复，编辑尚未提交。");
+    }
     if (
       previous === store &&
       current.version !== store.version &&
@@ -625,6 +640,8 @@ async function checkUpdates() {
     failedChecks = 0;
   } catch {
     if ($("#contextPreview")) modal.close();
+    if (token && previous === store)
+      editConnection("暂时无法核对版本，输入仍在本页。请等待连接恢复后再提交。");
     if (token && ++failedChecks === 2)
       notice("暂时无法同步，请检查 EternityX 服务器连接。");
   } finally {
@@ -767,6 +784,7 @@ function render(keep = false) {
   if ($(".feed")) $(".feed").scrollTop = scroll;
   $("aside").scrollTop = detail;
   if (opened && narrow()) {
+    pushViewLayer("detail");
     $("main").inert = true;
     $("header").inert = true;
     $("#rail").inert = true;
@@ -798,11 +816,39 @@ function selectEntry(cmd, id) {
   aside.scrollTop = 0;
   paint();
   if (opened) {
+    pushViewLayer("detail");
     $("#memory main").inert = $("header").inert = $("#rail").inert = true;
     aside.querySelector("button")?.focus({ preventScroll: true });
   }
   return true;
 }
+// History carries only the surface name. Filters and the current selection
+// belong to the live document and are dropped on revocation or sign-out.
+function pushViewLayer(layer) {
+  if (location.hash !== "#" + workspace.current || history.state?.studioLayer === layer) return;
+  const state = {studioLayer:layer};
+  if (history.state?.studioLayer) history.replaceState(state, "");
+  else history.pushState(state, "");
+}
+function leaveViewLayer(layer) {
+  if (store && location.hash === "#" + workspace.current && history.state?.studioLayer === layer)
+    history.back();
+}
+window.addEventListener("popstate", event => {
+  if (!store || !token || location.hash !== "#" + workspace.current || $("#edit")) return;
+  const layer = event.state?.studioLayer;
+  if (modal.open && $("#lookup") && layer !== "lookup") modal.close();
+  if (opened && layer !== "detail") dismiss();
+  if (layer === "lookup" && !modal.open) searchDialog();
+  if (layer === "detail" && !opened && narrow() && workspace.memory) {
+    if (view === 1 && noteFor(idx)) jump(idx);
+    else if (view === 2 && store.calls.some(c => c.id === log)) showCall(log);
+    else if (view === 0 && (idx || category)) {
+      opened = true;
+      render(true);
+    }
+  }
+});
 function jump(id, graphOnly = false) {
   const n = noteFor(id);
   if (id && !n) return;
@@ -822,6 +868,7 @@ function jump(id, graphOnly = false) {
 }
 function dismiss() {
   opened = false;
+  leaveViewLayer("detail");
   if (workspace.memory && view !== 0 && $("#memory .feed")) {
     paint();
     $("#memory main").inert = false;
@@ -856,7 +903,7 @@ function categoryRows() {
 }
 function eternityxTrace(trace, props) {
   if (!trace)
-    return '<p class="description">没有可查看的分步数据。宿主注入和实际采用情况未知。</p>';
+    return '<p class="description">没有可查看的分步数据。客户端注入和模型采用均无回执。</p>';
   const ms = (us) => (us / 1000).toFixed(2) + " 毫秒";
   const deep = trace.lookup;
   const optimized = trace.optimization;
@@ -911,7 +958,8 @@ function eternityxTrace(trace, props) {
   const elapsed = deep ? deep.ms + " 毫秒" : (optimized?.preflight ? "最后一次本地检索 " : "") + ms(trace.total_us);
   return `<section class="block" id="eternityxTrace"><h3>${trace.automatic ? "自动上下文" : "主动检索"} · ${esc(elapsed)}</h3>
     ${facts.length ? props(facts) : ""}
-    <p class="description">服务端返回 ${esc(trace.returned)} 条，最多 ${esc(trace.limit)} 条。宿主是否注入、模型是否采用均未知。</p>
+    <p class="description">服务端返回 ${esc(trace.returned)} 条，最多 ${esc(trace.limit)} 条<br>
+      客户端注入 · 未知（无回执）<br>模型采用 · 未知（无回执）</p>
     ${reason ? `<p class="description">${reason}</p>` : ""}
     <details class="dk-note"><summary>查看筛选过程</summary>
     ${props([
@@ -977,7 +1025,7 @@ function previewContext() {
       const summary = `<p class="description">${esc(call.client)} · ${esc(fmt(call.at))} · ${data.client_access === "write" ? "读写" : "只读"}凭证尾号 ${esc(data.client_suffix)}</p>
         <p>当时返回 ${esc(data.returned)} 条，当前可预览 ${data.items.length} 条</p>
         <p class="description">策略 ${esc(data.policy)} · 最多 ${esc(data.limit)} 条 · 每条最多 ${esc(data.budget)} 字符</p>
-        <p class="description">仅还原服务端返回的片段。宿主是否注入、模型是否采用均未知。</p>`;
+        <p class="description">仅还原服务端返回的片段。客户端注入和模型采用均无回执。</p>`;
       const warning = hidden ? `<p class="description">${esc(hidden)} 条因权限、版本或可见性变化以及内容冲突等原因无法回看。</p>` : "";
       const cards = data.items.map(n => `<article class="milestone evidence-card">
         <strong>第 ${esc(n.position)} 条 · v${esc(n.revision)} · ${esc(n.source)}</strong>
@@ -1051,6 +1099,10 @@ function details() {
  ${owner ? `<div class="crud">${privateRecord(n) && n.status === "draft" ? action("项目复核", "reviews " + n.id, "Inbox", "action") : ""}${privateRecord(n) ? action("证据版本", "recordHistory " + n.id, "History") : ""}${action(n.status === "draft" && !privateRecord(n) ? "复核" : "编辑", `edit ${n.id}`, "PencilLine", "action")}${action("版本", `historyFor ${n.id}`, "History")}${n.status !== "archived" ? action("归档", `archiveNote ${n.id}`, "Archive") : ""}</div>` : ""}
  ${props([
    ["状态", statuses[n.status]],
+   ...(n.kind === "decision" ? [
+     ["决定依据", n.record?.evidence || "未记录依据"],
+     ["决定日期", n.decided_at || n.occurred_at || "未记录决定时间"],
+   ] : []),
    ["记录来源", n.client],
    ["归属", n.owner],
    ["可见范围", scopeName(n)],
@@ -1066,6 +1118,8 @@ function details() {
      : []),
    ...(n.origin ? [["来源编号", n.origin]] : []),
  ])}
+ ${owner && n.kind === "decision" && n.scope === "private" && n.status !== "archived" && !n.record?.evidence
+    ? action("补充项目依据", `editEvidence ${n.id}`, "PencilLine", "linkwide") : ""}
  ${owner && n.client === "OpenViking" ? action("核对原始来源", `showSources ${n.id}`, "FolderOpen", "linkwide") : ""}
  ${!view ? branches.relations(n.id) : `<section class="block"><h3>直接关联 <small>${near.length}</small></h3>${near.map((m) => item(m)).join("") || '<p class="muted">暂无关联</p>'}</section>`}
  ${called ? action("查看召回依据", `showCall ${called.id}`, "History", "linkwide") : ""}`
@@ -1096,6 +1150,13 @@ function updateRows() {
   const feed = $("#memory .feed");
   if (!feed) return;
   const notes = store.notes.filter(n => filter === n.status && matchesFilter(n, query));
+  const amount = $("#memory .heading h1 small");
+  if (amount) {
+    const filtered = !!query.trim();
+    amount.classList.toggle("match-count", filtered);
+    amount.textContent = (filtered ? "匹配 " + notes.length + " 条 · " : "") + "空间共 " + store.notes.length + " 条";
+  }
+
   if (!notes.length) {
     feed.innerHTML = empty(
       query ? "没有匹配的记忆" : "暂无" + statuses[filter] + "记忆",
@@ -1515,19 +1576,24 @@ function validReceipt(entry) {
 // The review queue is scoped to this mounted page. Never persist private text,
 // filters, temporary deferrals or undo state in history or browser storage.
 function reviewInbox() {
-  workspace.mount("reviews", store.decisions?.delegated ? "审核记录" : "待审核", `
+  workspace.mount("reviews", "审核记录", `
     <div id="reviewInbox">
       <div class="ri-top">
-        <span id="riCount"></span>
+        <div class="ri-sections" role="group" aria-label="审核分区">
+          <button id="riDrafts" aria-controls="riDraftPanel"></button>
+          <button id="riResults" aria-controls="riResultsPanel"></button>
+        </div>
+        <button class="action" data-cmd="route batches">整理建议</button>
         <button class="action" data-cmd="reviews">项目复核与撤销</button>
         <button class="action" data-cmd="route conflicts">冲突核对</button>
         <button id="riReload" class="action">刷新</button>
       </div>
       <div class="ri-status" role="status"></div>
-      <div class="ri-auto"></div>
-      <div class="ri-grid">
+      <section class="ri-auto" id="riResultsPanel" aria-labelledby="riResults" hidden></section>
+      <div class="ri-grid" id="riDraftPanel" aria-labelledby="riDrafts">
         <div class="ri-sidebar">
           <input aria-label="筛选待审草稿" type="search" placeholder="搜索标题、内容或来源" autocomplete="off">
+          <small id="riCount"></small>
           <div class="ri-list" aria-label="草稿列表"></div>
         </div>
         <div class="ri-detail" aria-label="草稿详情"></div>
@@ -1538,14 +1604,18 @@ function reviewInbox() {
     status = box.querySelector(".ri-status"), reload = $("#riReload"),
     deferred = new Set(), session = token;
   const live = () => box.isConnected && token === session;
-  let selected, lastAction, busy = false, blocked = false;
+  let selected, lastAction, receiptId, showResults, busy = false, blocked = false;
+  const draftPanel = $("#riDraftPanel"), recent = $("#riResultsPanel");
+  const draftsButton = $("#riDrafts"), resultsButton = $("#riResults");
+  draftsButton.onclick = () => { showResults = false; renderQueue(); };
+  resultsButton.onclick = () => { showResults = true; renderQueue(); };
   const normalized = s => String(s || "").normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase();
 
   function reviewSteps(record) {
     if (!Array.isArray(record?.steps)) return "";
     return record.steps.map(({tool,focus,count})=>{
       if (tool==="verified") return "已核对实际记录";
-      if (tool==="decide") return "Astra 判断";
+      if (tool==="decide") return "模型判断";
       if (!["search_history","inspect_turn"].includes(tool)) return "";
       const label = tool==="search_history" ? "查历史记忆" : "核对原话";
       const clause = /^C[1-9]\d?$/.test(focus) ? "第"+focus.slice(1)+"项 · " : "";
@@ -1567,42 +1637,70 @@ function reviewInbox() {
       return n && n.revision===r.revision && n.scope==="private" && n.owner===store.user &&
         ((r.state==="approved" && n.status==="active") || (["duplicate","archived","merged","failed","pending"].includes(r.state) && n.status==="archived"));
     });
-    const recent=box.querySelector(".ri-auto");
-    recent.innerHTML=resolved.length ? `<div class="ri-summary"><b>审核记录 · ${resolved.length}</b>
-      <select aria-label="草稿审核记录">${resolved.map((r,i)=>`<option value="${i}">${esc(r.outcome==="partial" ? "部分生效 · 待补证" : r.outcome==="retry" && r.state==="pending" ? "待补证" : labels[r.state] || "待审")}${r.model?" · "+esc(r.model):""}${r.reason?" · "+esc(r.reason):""} · ${esc(noteFor(r.id).title)}</option>`).join("")}</select>
-      <button class="action" data-view>查看依据</button><button class="action" data-undo>撤销处理</button></div>
-      <small data-review-steps aria-live="polite"></small>` : "";
-    if (resolved.length) {
-      const decision=()=>resolved[Number(recent.querySelector("select").value)];
-      const chosen=()=>noteFor(decision().id);
-      const canChange=()=>!["merged","pending","failed"].includes(decision().state);
-      recent.querySelector("[data-view]").onclick=()=>historyFor(chosen().id);
-      const undo = recent.querySelector("[data-undo]");
-      function updateAction() {
-        const trace = recent.querySelector("[data-review-steps]");
-        trace.textContent = reviewSteps(decision());
-        trace.hidden = !trace.textContent;
-        undo.hidden = !canChange() && !(decision().state==="merged" && decision().related_id && noteFor(decision().related_id));
-        undo.textContent = decision().state==="merged" ? "查看合并结果" : !store.decisions?.delegated ? "撤销处理" :
-          chosen().record ? "查看档案" : chosen().status==="active" ? "撤销生效" : "恢复生效";
+    showResults ??= !!resolved.length && (!!store.decisions?.delegated || !items.length);
+    draftsButton.textContent = "私人草稿 " + items.length;
+    resultsButton.textContent = "自动审核记录 " + resolved.length;
+    draftsButton.setAttribute("aria-pressed", String(!showResults));
+    resultsButton.setAttribute("aria-pressed", String(showResults));
+    draftPanel.hidden = showResults;
+    recent.hidden = !showResults;
+    recent.replaceChildren();
+    if (showResults) {
+      list.replaceChildren();
+      detail.replaceChildren();
+      if (!resolved.length) {
+        recent.textContent = "暂无可查看的自动审核记录。";
+        return;
       }
-      updateAction();
-      recent.querySelector("select").onchange=updateAction;
-      undo.onclick=()=>{
-        if (!canChange()) {
-          const r=decision();
-          if (r.state==="merged" && r.related_id && noteFor(r.related_id)) historyFor(r.related_id);
+      const resultLabel = r => r.outcome === "partial" ? "部分生效 · 待补证" :
+        r.outcome === "retry" && r.state === "pending" ? "待补证" : labels[r.state] || "待审";
+      recent.innerHTML = `<select aria-label="草稿审核记录" ${resolved.length === 1 ? "hidden" : ""}>${resolved.map((r,i) =>
+        `<option value="${i}" ${r.id === receiptId ? "selected" : ""}>${esc(noteFor(r.id).title)} · ${esc(resultLabel(r))}</option>`
+      ).join("")}</select><article aria-live="polite"></article>`;
+      const picker = recent.querySelector("select"), card = recent.querySelector("article");
+      function updateReceipt() {
+        const r = resolved[Number(picker.value)], note = noteFor(r.id);
+        receiptId = r.id;
+        if (!note || note.revision !== r.revision || note.owner !== store.user || note.scope !== "private") {
+          card.textContent = "记录已变化，请刷新后核对。";
           return;
         }
-        const note=chosen();
-        if (store.decisions?.delegated && note.record) return historyFor(note.id);
-        change(note,store.decisions?.delegated ? note.status==="active"?"archived":"active" : "draft",note.id);
-      };
+        const merged = r.state === "merged" && r.related_id && noteFor(r.related_id);
+        const delegated = store.decisions?.delegated;
+        const active = note.status === "active";
+        const command = merged ? "查看合并结果" : ["merged","pending","failed"].includes(r.state) ? "" :
+          !delegated ? "撤销处理" : note.record ? "查看档案" : active ? "撤销生效" : "恢复生效";
+        const trace = reviewSteps(r);
+        card.innerHTML = `<h3>${esc(note.title)}</h3>
+          <div class="ri-label">${esc(resultLabel(r))} · 仅自己可见 · v${esc(note.revision)}</div>
+          ${active ? `<h4>已生效内容</h4><p class="bodycopy">${esc(note.body)}</p>` : ""}
+          ${r.reason ? `<h4>${r.outcome === "partial" ? "审核依据与待补证项" : "审核依据"}</h4><p class="bodycopy">${esc(r.reason)}</p>` : ""}
+          ${r.outcome === "partial" && !r.reason?.includes("待补证") ? '<p class="description">回执未列出具体待补证分句，可从版本记录核对原文。</p>' : ""}
+          ${r.retryable ? '<p class="ri-label">条件满足后可重新审核。</p>' : ""}
+          <small>${r.model ? "审核模型 · " + esc(r.model) : "无模型回执"} · ${dossierTime(note.updated)}</small>
+          ${trace ? `<small data-review-steps>${esc(trace)}</small>` : ""}
+          <div class="ri-actions"><button class="action" data-view>查看版本</button>
+            ${command ? `<button class="action" data-undo>${command}</button>` : ""}</div>`;
+        card.querySelector("[data-view]").onclick = () => historyFor(note.id);
+        const undo = card.querySelector("[data-undo]");
+        if (!undo) return;
+        undo.setAttribute("aria-label", command + "「" + note.title + "」");
+        undo.disabled = blocked;
+        undo.onclick = () => {
+          if (!live() || noteFor(note.id) !== note) return;
+          if (merged) return historyFor(r.related_id);
+          if (delegated && note.record) return historyFor(note.id);
+          change(note, delegated ? active ? "archived" : "active" : "draft", note.id);
+        };
+      }
+      picker.onchange = updateReceipt;
+      updateReceipt();
+      return;
     }
     const term = normalized(input.value);
     const queue = items.filter(n => !term || [n.title, n.body, n.client, n.record?.topic].some(v => normalized(v).includes(term)))
       .sort((a,b) => Number(deferred.has(a.id)) - Number(deferred.has(b.id)));
-    $("#riCount").textContent = (term ? queue.length + " / " : "") + items.length + " 条私人草稿";
+    $("#riCount").textContent = term ? "匹配 " + queue.length + " 条" : "";
     const n = queue.find(x => x.id === selected) || queue[0];
     selected = n?.id;
     const y = list.scrollTop, x = list.scrollLeft;
@@ -1694,11 +1792,12 @@ function reviewInbox() {
   async function change(note, target, next) {
     if (!live() || busy || blocked || noteFor(note.id) !== note) return;
     const {id, revision, title, body, kind} = note;
-    const action = {active:"确认仅对本人生效", archived:"归档草稿", draft:"恢复为私人草稿并停止召回"}[target];
+    const action = {active:"确认仅对本人生效", archived:note.status === "active" ? "撤销生效并归档" : "归档草稿", draft:"恢复为私人草稿并停止召回"}[target];
     if (!confirm(action + "「" + title + "」？")) return;
     busy = true;
     reload.disabled = true;
-    box.querySelector(".ri-grid").inert = true;
+    draftPanel.inert = recent.inert = true;
+    draftsButton.disabled = resultsButton.disabled = true;
     status.textContent = "正在提交…";
     try {
       const result = await api("memories", {
@@ -1713,6 +1812,7 @@ function reviewInbox() {
       await refresh(false, false, live);
       if (!live()) return;
       if (noteFor(id)?.revision !== result.revision) throw new Error();
+      if (target === "draft") showResults = false;
       message({active:"已生效",archived:"已归档",draft:"已恢复为草稿"}[target] + " · " + title);
     } catch {
       if (!live()) return;
@@ -1721,7 +1821,8 @@ function reviewInbox() {
     } finally {
       busy = false;
       reload.disabled = false;
-      box.querySelector(".ri-grid").inert = false;
+      draftPanel.inert = recent.inert = false;
+      draftsButton.disabled = resultsButton.disabled = false;
       renderQueue();
     }
   }
@@ -3040,6 +3141,7 @@ async function dossierDialog(preferred) {
 function recordFields(record) {
   return `<div>
     <label class="check"><input type="checkbox" id="withRecord" ${record ? "checked" : ""}>加入项目档案（仅自己可见）</label>
+    <p class="description" id="decisionHint" hidden>加入项目档案后可填写证据摘要。未记录的决定时间会留空。</p>
     <fieldset id="recordFields" hidden disabled>
       <label>项目主题<input name="topic" required maxlength="80" autocomplete="off" value="${esc(record?.topic)}"></label>
       <div class="libline">记录阶段<select name="stage" aria-label="记录阶段">
@@ -3063,6 +3165,7 @@ function bindRecordFields(form) {
   const shared = form.querySelector('[name="scope"][value="shared"]');
   const update = () => {
     fields.disabled = fields.hidden = !enabled.checked;
+    form.querySelector("#decisionHint").hidden = enabled.checked || form.elements.kind.value !== "decision" || enabled.disabled;
     shared.disabled = $("#checkScope").disabled = enabled.checked;
     if (enabled.checked) form.elements.scope.value = "private";
     form.elements.evidence.required =
@@ -3107,6 +3210,8 @@ function edit(id, topic, candidate) {
     panel.querySelector('[type="submit"]').textContent = "保存草稿并重新复核";
     $("#withRecord").disabled = true;
   }
+  const initialFields = JSON.stringify([...new FormData(panel)]);
+  panel.hasChanges = () => JSON.stringify([...new FormData(panel)]) !== initialFields;
   panel.addEventListener("input", () => {
     hint.hidden = true;
   });
@@ -3318,9 +3423,10 @@ function openRecent(id) {
   $("#memory .entry.on")?.scrollIntoView({block:"nearest"});
 }
 function searchDialog(initial = "") {
+  pushViewLayer("lookup");
   popup(
-    "检索生效记忆",
-    `<form id="lookup"><div class="row"><input type="search" name="query" aria-label="检索关键词" maxlength="2000" required autocomplete="off" placeholder="输入关键词或一句话"><button type="submit" class="primary">检索</button></div></form>${archiveTotal() ? action("查阅历史资料", "libraryDialog", "Files", "linkwide") : ""}<div id="found"></div>`,
+    "搜索记忆",
+    `<form id="lookup"><div class="row"><input type="search" name="query" aria-label="检索关键词" maxlength="2000" required autocomplete="off" placeholder="输入关键词或一句话"><button type="submit" class="primary">搜索</button></div></form>${archiveTotal() ? action("查阅历史资料", "libraryDialog", "Files", "linkwide") : ""}<div id="found"></div>`,
   );
   $("#lookup input").focus();
   const ask = document.createElement("button");
@@ -3334,7 +3440,14 @@ function searchDialog(initial = "") {
     await refresh();
     if (!form.isConnected) return;
     $("#found").innerHTML =
-      d.items.map((n) => item(n, n.keyword ? "词项与向量" : "向量", "openRecent")).join("") ||
+      d.items.map(n => {
+        const current = noteFor(n.id);
+        if (n.authorized === false || current?.status !== "active" ||
+            (n.revision != null && n.revision !== current.revision)) return "";
+        const excerpt = String(n.body ?? n.content ?? "").trim().slice(0,160);
+        return `<article class="search-hit">${item(n, n.keyword ? "词项与向量" : "向量", "openRecent")}
+          <p class="match-text">${esc(excerpt)}</p><small>${esc(current.client || "记忆")}</small></article>`;
+      }).join("") ||
       '<p class="muted">没有匹配的生效记忆。</p>';
     $("#found").addEventListener("click", (e) => {
       if (e.target.closest("button")) modal.close();
@@ -3780,6 +3893,13 @@ const commands = {
   viewAs: (v) => viewAs(Number(v)),
   setTheme,
   edit,
+  editEvidence: id => {
+    const n = noteFor(id);
+    if (!n || n.kind !== "decision" || n.scope !== "private" || n.owner !== store.user ||
+        n.status === "archived") return;
+    edit(id);
+    $("#edit")?.querySelector(n.record ? '[name="evidence"]' : "#withRecord")?.focus();
+  },
   dossierDialog,
   reviews,
   recordHistory,
@@ -3835,7 +3955,7 @@ const commands = {
     query = "";
     render();
   },
-  close: () => modal.close(),
+  close: () => { if (allowEditorClose()) modal.close(); },
   latest: () => applyTime(events.length - 1),
 };
 document.addEventListener(
@@ -3898,8 +4018,18 @@ darkQuery.onchange = () => {
     document.body.className =
       "b " + (darkQuery.matches ? "dark" : "light") + " login-page";
 };
+function allowEditorClose() {
+  return !$("#edit")?.hasChanges?.() || confirm("放弃未保存的修改？取消可继续编辑。");
+}
+modal.addEventListener("cancel", event => {
+  if (!allowEditorClose()) event.preventDefault();
+});
 modal.addEventListener("close", () => {
   if (!modal.open) {
+    if ($("#lookup") && !opened) {
+      leaveViewLayer("lookup");
+      ($(".ws-search") || $("#wsLookup input"))?.focus({preventScroll:true});
+    }
     modal.replaceChildren();
     const next = editRoute;
     editRoute = "";
@@ -4408,6 +4538,7 @@ function libraryDialog(initial = {}) {
     filterBtn.querySelector("span").textContent = count || "";
     root.querySelector(".err").textContent = "";
     prev.disabled = next.disabled = true;
+    $(".pagectrl .row").hidden = true;
     $(".pagectrl .row small").textContent = "";
     $(".pagectrl > small").textContent = "查阅中…";
     docs.replaceChildren();
@@ -4421,6 +4552,7 @@ function libraryDialog(initial = {}) {
       items = data.items;
       const pages = Math.max(1, Math.ceil(data.total / data.limit));
       $(".pagectrl > small").textContent = number(data.total) + " 条结果";
+      $(".pagectrl .row").hidden = pages <= 1;
       $(".pagectrl .row small").textContent = `${page + 1} / ${pages}`;
       prev.disabled = !page;
       next.disabled = page + 1 >= pages;
@@ -4437,8 +4569,10 @@ function libraryDialog(initial = {}) {
           </span>${I("ChevronRight")}</button>`,
           )
           .join("") ||
-        `<div class="libempty">${I(state.sealed ? "LockKeyhole" : "Files")}<b>${state.sealed ? "没有匹配的密钥引用" : "没有匹配的资料"}</b>
-          <p class="description">试试其他关键词或切换分类。</p><button class="action">清除全部条件</button></div>`;
+        (!state.query && !state.topic && !state.subtopic && !count
+          ? `<div class="libempty">${I("Files")}<b>当前空间暂无可见资料</b></div>`
+          : `<div class="libempty">${I(state.sealed ? "LockKeyhole" : "Files")}<b>${state.sealed ? "没有匹配的密钥引用" : "没有匹配的资料"}</b>
+          <p class="description">试试其他关键词或切换分类。</p><button class="action">清除全部条件</button></div>`);
       const reset = docs.querySelector(".libempty button");
       if (reset) reset.onclick = () => clear(false);
       if (selectEdge && items.length && document.activeElement === document.body) {
@@ -4450,6 +4584,10 @@ function libraryDialog(initial = {}) {
       if (!current()) return;
       $(".pagectrl > small").textContent = "查阅失败";
       root.querySelector(".err").textContent = e.message;
+      const retry = document.createElement("button");
+      retry.textContent = "重试";
+      retry.onclick = () => go(page);
+      docs.replaceChildren(retry);
     }
   };
   // Opening the preview can put the second click over another pane.

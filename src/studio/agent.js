@@ -294,7 +294,7 @@ function openCurator(jobId) {
       ? "已选内容包含仅本地记忆。取消选择这些记忆后才能使用云端。"
       : guidance[mode];
     const count = selection.size;
-    $a("#agentCount").textContent = `已选 ${count} / 8 条`;
+    $a("#agentCount").textContent = `已选 ${count} 条 · 每次最多 8 条`;
     $a('[data-agent="clear"]').hidden = !count;
     for (const box of root.querySelectorAll("[data-note]")) {
       box.disabled = !selection.has(box.dataset.note) && count === 8;

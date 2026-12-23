@@ -138,6 +138,7 @@
       status = find("#phStatus"),
       cancel = find('[data-photo="cancel"]');
     const upload = find('[data-photo="upload"]');
+    const unavailable = "图片处理工具不可用，暂不能上传或用参考图搜索。文字搜索仍可用，工具恢复后请刷新。";
     upload.hidden = true;
     let review = null,
       engine = {},
@@ -363,6 +364,10 @@
       const top = quiet ? out.scrollTop : scroll;
       form.hidden = !!selection && mode === "upload";
       stage.hidden = false;
+      for (const button of [upload, find('[data-photo="pick"]')]) {
+        button.disabled = engine.ready === false;
+        button.title = button.disabled ? unavailable : button.getAttribute("aria-label");
+      }
       const availability =
         engine.vlm && engine.model
           ? "云端识别需逐次确认 · " + esc(engine.provider) + " · " + esc(engine.model)
@@ -370,7 +375,7 @@
       const title =
         request.op === "similar" ? "相似图片" : request.op === "search" ? "搜索结果" : "全部图片";
       out.innerHTML = `<div class="ph-row"><h3>${title} <small>${items.length} / ${esc(total)}</small></h3>${request.op !== "list" ? button("reset", "全部图片", "ArrowLeft") : button("refresh", "刷新", "RotateCcw")}</div>
-  <p class="ph-meta">${availability}<br>文字和参考图仅在 EternityX 服务器检索，可拖放或粘贴图片${engine.ready === false ? " · 图片处理工具不可用" : ""}</p>
+  <p class="ph-meta">${availability}<br>${engine.ready === false ? unavailable : "文字和参考图仅在 EternityX 服务器检索，可拖放或粘贴图片"}</p>
   ${
     items.length
       ? `<div class="ph-grid">${items
@@ -382,7 +387,9 @@
    <div class="ph-tags">${x.legacy ? "历史附件 · " : ""}${origin(x)} · ${x.enabled ? "客户端可检索" : "仅自己"}${request.op !== "list" && Number.isFinite(x.score) ? " · 相关度 " + x.score.toFixed(2) : ""}${request.op !== "list" && array(x.matched).length ? " · " + x.matched.map(label).join("、") : ""}</div></button>`;
           })
           .join("")}</div>`
-      : `<div class="ph-empty">${I("Photo")}<h3>${request.op === "list" ? "这里还没有图片" : "没有找到匹配的图片"}</h3><p>${request.op === "list" ? (review ? "当前没有归属待核的图片。" : "拖入或粘贴 PNG、JPEG 图片，预览后选择上传或搜索。") : "试试更短的关键词，或换一张参考图。"}</p>${button(request.op === "list" && review === false ? "upload" : "reset", request.op === "list" && review === false ? "选择图片" : "返回图片库")}</div>`
+      : engine.ready === false && request.op === "list"
+        ? `<div class="ph-empty">${I("Photo")}<h3>暂无可见图片</h3></div>`
+        : `<div class="ph-empty">${I("Photo")}<h3>${request.op === "list" ? "这里还没有图片" : "没有找到匹配的图片"}</h3><p>${request.op === "list" ? (review ? "当前没有归属待核的图片。" : "拖入或粘贴 PNG、JPEG 图片，预览后选择上传或搜索。") : "试试更短的关键词，或换一张参考图。"}</p>${button(request.op === "list" && review === false ? "upload" : "reset", request.op === "list" && review === false ? "选择图片" : "返回图片库")}</div>`
   }
   ${request.op === "list" ? `<div class="ph-row">${request.offset ? button("prev", "上一页", "ChevronLeft") : "<span></span>"}${request.offset + items.length < total && items.length ? button("next", "下一页", "ChevronRight") : ""}</div>` : ""}`;
       out.scrollTop = top;
@@ -463,6 +470,7 @@
     }
     async function choose(files, type) {
       if (!live() || writes.has(busy) || detail) return;
+      if (engine.ready === false) return tell(unavailable, true);
       stop();
       selection = null;
       stage.replaceChildren();
@@ -573,6 +581,7 @@
         case "upload":
         case "pick":
           if (cmd === "upload" && review !== false) return;
+          if (engine.ready === false) return tell(unavailable, true);
           if (detail) {
             stop();
             reset();
@@ -692,7 +701,7 @@
       root.addEventListener(event, (e) => {
         e.preventDefault();
         if (event === "dragleave" && root.contains(e.relatedTarget)) return;
-        root.classList.toggle("drag", !detail && event === "dragover");
+        root.classList.toggle("drag", engine.ready !== false && !detail && event === "dragover");
         if (event === "drop" && !detail) choose(e.dataTransfer.files, "pick");
       });
     query.focus();

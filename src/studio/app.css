@@ -1984,7 +1984,43 @@ body.login-page .signin-panel {
   gap: 8px;
   align-items: center;
 }
-#riCount {margin-right:auto;color:var(--sub)}
+#reviewInbox .ri-sections {
+  display:flex;
+  flex-wrap:wrap;
+  gap:4px;
+  margin-right:auto;
+  background:var(--soft);
+  padding:4px;
+  border-radius:12px;
+}
+#reviewInbox .ri-sections button {padding:8px 12px;min-height:36px;height:auto}
+#reviewInbox .ri-sections [aria-pressed="true"] {color:var(--accent);background:var(--panel);font-weight:600}
+#reviewInbox #riCount {margin:0 14px 10px}
+#reviewInbox #riCount:empty, #reviewInbox .ri-grid[hidden] {display:none}
+#reviewInbox .ri-auto {margin-top:20px;max-width:780px}
+#reviewInbox .ri-auto select {
+  width:100%;
+  min-height:44px;
+  font:inherit;
+  color:var(--text);
+  padding-inline:12px;
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:10px;
+}
+#reviewInbox .ri-auto select[hidden] {display:none}
+#reviewInbox .ri-auto select[hidden] + article {margin-top:0}
+#reviewInbox .ri-auto article {
+  margin-top:14px;
+  background:var(--panel);
+  border:1px solid var(--line);
+  padding:var(--ri-pad) var(--ri-pad) 0;
+  border-radius:14px;
+}
+#reviewInbox .ri-auto h3 {margin:0 0 6px}
+#reviewInbox .ri-auto h4 {margin:18px 0 4px}
+#reviewInbox .ri-auto .bodycopy {margin:0 0 12px}
+#reviewInbox .ri-auto .ri-actions {margin-top:16px;padding:10px 0}
 #reviewInbox :is(.action,.primary) {padding:8px 13px;min-height:36px;height:auto}
 #reviewInbox .ri-status:not(:empty) {margin-top:14px;color:var(--accent)}
 #reviewInbox .ri-grid {
@@ -2049,8 +2085,10 @@ body.login-page .signin-panel {
   #reviewInbox .ri-list [aria-current] {box-shadow:inset 0 -2px var(--accent)}
   #reviewInbox .ri-detail {overflow:visible}
   #reviewInbox .ri-empty {padding-top:16px}
-  #reviewInbox .ri-top #riCount {width:100%}
-  #reviewInbox :is(.action,.primary) {padding:8px 10px;min-height:40px}
+  #reviewInbox .ri-sections {width:100%}
+  #reviewInbox .ri-sections button {flex:1 0 auto;padding:8px;font-size:14px;min-height:44px}
+  #reviewInbox :is(.action,.primary) {padding:8px 10px;min-height:44px}
+  #reviewInbox .ri-top {gap:4px}
 }
 
 #devicePair [hidden], #deviceManager [data-pair-device][hidden] { display: none !important; }

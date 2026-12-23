@@ -119,6 +119,30 @@ class AskTests(unittest.TestCase):
         self.assertFalse(data["needs_review"])
         self.assertTrue(self.ask("项目进度如何", topic="青枫")["sources"])
 
+    def test_timing_quotes_an_arrangement_without_certifying_completion(self):
+        note = self.save("例行安排", "青藤项目改到每周四下午 3 点验收。周三核对清单。")
+        self.save("另一空间", "青藤项目安排在周日验收。", self.actor("a", "else", "studio"))
+        for query in ("青藤项目何时验收？", "青藤项目什么时候验收？"):
+            answer = self.ask(query)
+            self.assertEqual([s["id"] for s in answer["sources"]], [note["id"]])
+            self.assertTrue(answer["needs_review"])
+            self.assertIn("每周四下午 3 点验收」[1]", answer["answer"].splitlines()[0])
+            self.assertIn("无法确认已完成验收", answer["answer"])
+        for query in ("青藤项目是否已验收？", "青藤项目是否已完成验收？"):
+            status = self.ask(query)
+            self.assertTrue(status["answer"].startswith("当前引用无法确认已完成验收"))
+
+    def test_schedule_requires_the_same_milestone_and_an_uncancelled_time(self):
+        self.save("青藤项目", "每周三安排测试。验收时间待定。")
+        self.save("青藤项目验收", "原定周一验收，现已取消。")
+        answer = self.ask("青藤项目何时验收？")
+        self.assertNotIn("排期原文", answer["answer"])
+        self.assertTrue(answer["needs_review"])
+        self.project("发版节奏", "预计周三上线。", "proposed", "", branch="alpha")
+        result = self.ask("青枫何时上线？", topic="青枫", branch="alpha")
+        self.assertIn("发布排期原文", result["answer"])
+        self.assertFalse(self.ask("青枫何时上线？", topic="青枫", branch="beta")["sources"])
+
     def test_no_model_long_tail_and_stale_revisions(self):
         body = "背景。" * 450 + "旧版导出工具在右侧菜单。"
         note = self.save("使用说明", body)

@@ -41,10 +41,21 @@ async function check(browser, width) {
       });
     if (uri === "/studio/session")
       return r.fulfill({ json: { session: "fixture" } });
+    if (uri === "/studio/version")
+      return r.fulfill({ json: { version: String(writes.length) } });
     if (uri === "/studio/state")
       return r.fulfill({
         json: {
+          version:String(writes.length),
           notes,
+          decisions: {
+            delegated:false,
+            items:[
+              {id:notes[0].id,revision:1,state:"approved",model:"synthetic",outcome:"partial",
+               reason:"已采纳第1项。待补证。第2项，缺少日期依据。",retryable:true},
+              {id:notes[3].id,revision:1,state:"approved",model:"不可见",reason:"其他人的决定"},
+            ],
+          },
           draft_reviews: [
             {id: notes[1].id, revision:1, model:"demo", state:"manual", contextual:true, count:2,
              reason:"请确认仅对平板启用双列布局。<img src=x>"},
@@ -83,9 +94,22 @@ async function check(browser, width) {
     await p.locator("#reviewInbox").getByText("其他人的草稿").count(),
     0,
   );
-  assert.match(await p.locator(".ri-why").innerText(), /SOTA 审核.*模型建议复核.*已核对原始上下文/);
+  assert.match(await p.locator(".ri-why").innerText(), /demo.*模型建议复核.*已核对原始上下文/);
   assert.match(await p.locator(".ri-why p").innerText(), /平板启用双列布局/);
   assert.equal(await p.locator(".ri-why img").count(), 0);
+  assert.equal(await p.locator("#riDrafts").innerText(),"私人草稿 2");
+  assert.equal(await p.locator("#riResults").innerText(),"自动审核记录 1");
+  await p.locator("#riResults").click();
+  const result = p.locator("#riResultsPanel");
+  assert.equal(await p.locator("#riDraftPanel").isVisible(),false);
+  assert.equal(await result.locator("h3").innerText(), notes[0].title);
+  assert.match(await result.innerText(), /部分生效.*待补证/);
+  assert.match(await result.innerText(), /第2项，缺少日期依据/);
+  assert.doesNotMatch(await result.innerText(), /其他人的决定/);
+  assert.equal(await result.locator("[data-undo]").getAttribute("aria-label"),"撤销处理「课程案例」");
+  await p.locator("#riDrafts").click();
+  assert.equal(await result.isVisible(),false);
+  assert.deepEqual(writes,[]);
   await p.locator("#riLater").click();
   assert.match(await p.locator(".ri-why").innerText(), /本地检查.*依据不足/);
   assert.match(await p.locator(".ri-why p").innerText(), /缺少完整/);

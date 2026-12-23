@@ -126,6 +126,7 @@ window.eternityxDesk = function (initial = "home", target = {}) {
     pageNo = 0,
     depth = "auto",
     draft = tab === "chat" && typeof target.query === "string" ? target.query : "",
+    askScope = "",
     conversation = [],
     cloud = false,
     provider = "",
@@ -710,7 +711,23 @@ window.eternityxDesk = function (initial = "home", target = {}) {
       <p class="dk-text">${esc(excerpt)}</p>
       ${full && full !== excerpt ? `<details><summary>查看同版本${full === n.body ? "原文" : "证据"}</summary><p class="dk-text">${esc(full)}</p></details>` : ""}</details>`;
   }
+  const subjectSlot = "【填写主题】";
+  const starters = ["最近有哪些决定？", "上次约定的交付范围是什么？", "还有哪些待办？"];
+  function askScopes() {
+    const scopes = new Map();
+    for (const note of arr(store.notes)) {
+      if (!own(note) || !note.record?.topic) continue;
+      const {topic, branch = ""} = note.record;
+      scopes.set(JSON.stringify([topic, branch]), {topic, branch});
+    }
+    return scopes;
+  }
   function chat() {
+    const scopes = askScopes();
+    const topic = scopes.get(askScope)?.topic;
+    const options = [["", "当前空间"], ...Array.from(scopes, ([key, s]) =>
+      [key, s.topic + (s.branch ? " · " + s.branch : " · 无分支")])];
+    if (askScope && !topic) options.push([askScope, "原范围已变化，请重新选择"]);
     const allowed = model.automation?.cloud === true && depth !== "fast";
     if (!allowed) cloud = false;
     return `<div class="dk-row"><h3>问记忆</h3>${btn("console", "选择原文提问", "ScanLine", "ask")}</div>
@@ -719,7 +736,8 @@ window.eternityxDesk = function (initial = "home", target = {}) {
           .map(
             (turn) => `<div class="dk-prompt">${esc(turn.query)}</div>
         <article><small>${routeLabel(turn)} · ${depths[turn.depth]}</small>
-        ${turn.needs_review ? "<strong>依据不足，以下内容待核对</strong>" : ""}
+        ${turn.needs_review ? `<strong>${arr(turn.sources).length ? "引用内容待核对" :
+          arr(turn.steps).some(step => String(step).includes("未检索")) ? "本次未检索" : "没有可直接引用的结果"}</strong>` : ""}
         <p class="dk-text">${safe(turn.answer)}</p>
         ${arr(turn.sources)
           .map((s, i) => sourceCard(s, i, turn.needs_review || s.needs_review))
@@ -733,10 +751,12 @@ window.eternityxDesk = function (initial = "home", target = {}) {
         }</article>`,
           )
           .join("") || `<div class="dk-starters"><h3>想找回哪段记忆？</h3>
-          <p>输入问题，从当前空间查找原文和证据。</p>
-          <div>${["最近确认了哪些决定？","上次约定的交付范围是什么？","哪些项目还有待办？"].map(q=>btn("example",q,"",q)).join("")}</div></div>`
+          <p>${topic ? "示例使用下方所选项目。" : scopes.size ? "选择项目，或使用示例后补充主题。" : "选择示例后填入项目名或关键词。"}</p>
+          <div>${starters.map(q=>btn("example", (topic || "") + q, "", q)).join("")}</div></div>`
       }</div>
-      <form class="dk-form" data-form="ask"><textarea aria-label="问题" name="query" minlength="2" maxlength="400" required rows="3" placeholder="例如，上次确认的交付范围是什么？">${esc(draft)}</textarea>
+      <form class="dk-form" data-form="ask">
+      ${options.length > 1 ? select("askScope", "检索范围", options, askScope) : ""}
+      <textarea aria-label="问题" name="query" minlength="2" maxlength="400" required rows="3" placeholder="例如，离线地图的交付范围是什么？">${esc(draft)}</textarea>
       <div class="dk-actions">${select("depth", "检索深度", Object.entries(depths), depth)}
       <label><input name="cloud" type="checkbox" ${cloud ? "checked" : ""} ${allowed ? "" : "disabled"}> 云端咨询</label>
       <button class="primary">${cloud ? "确认咨询" : "本地查询"}</button></div>
@@ -792,6 +812,11 @@ window.eternityxDesk = function (initial = "home", target = {}) {
     learning = null;
     const n = ++seq;
     if (next !== tab) {
+      if (tab === "chat") {
+        draft = askScope = "";
+        conversation = [];
+        cloud = false;
+      }
       accessOpen = false;
       target = {};
       preview = null;
@@ -925,6 +950,15 @@ window.eternityxDesk = function (initial = "home", target = {}) {
   }
   async function ask(data) {
     const query = data.query.trim();
+    const scope = askScopes().get(askScope);
+    if (askScope && !scope) return message("检索范围已变化，请重新选择项目。", true);
+    if (query.includes(subjectSlot) || (!scope && starters.includes(query))) {
+      message("请先填写项目名或关键词。", true);
+      const input = find('textarea[name="query"]');
+      input.focus();
+      input.setSelectionRange(0, query.startsWith(subjectSlot) ? subjectSlot.length : 0);
+      return;
+    }
     if (query.length < 2) return message("请输入至少两个字。", true);
     const online = depth !== "fast" && model.automation?.cloud === true && !!data.cloud;
     if (
@@ -937,7 +971,7 @@ window.eternityxDesk = function (initial = "home", target = {}) {
     form.inert = true;
     message(online ? "正在咨询…" : "正在检索…");
     try {
-      const fields = { query, ...(depth !== "auto" || online ? { depth } : {}) };
+      const fields = { query, ...scope, ...(depth !== "auto" || online ? { depth } : {}) };
       const result = online
         ? await call("consult", fields, n)
         : await api("ask", fields, "POST", () => live(n));
@@ -1018,13 +1052,16 @@ window.eternityxDesk = function (initial = "home", target = {}) {
         const field = find('textarea[name="query"]');
         if (tab !== "chat" || !field) return;
         if (field.value.trim() && !confirm("用示例问题替换当前输入？")) return;
-        field.value = draft = v;
+        const topic = askScopes().get(askScope)?.topic;
+        field.value = draft = (topic || subjectSlot) + v;
         field.focus();
+        if (!topic) field.setSelectionRange(0, subjectSlot.length);
         return;
       }
       case "clearChat":
         seq++;
         conversation = [];
+        askScope = "";
         draft = "";
         cloud = false;
         break;
@@ -1161,6 +1198,17 @@ window.eternityxDesk = function (initial = "home", target = {}) {
       case "event":
         auditFilter = f.value;
         break;
+      case "askScope": {
+        if (tab !== "chat") return;
+        const scopes = askScopes();
+        const old = scopes.get(askScope)?.topic || subjectSlot;
+        askScope = f.value;
+        const example = starters.find(q => draft === old + q);
+        if (example) draft = (scopes.get(askScope)?.topic || subjectSlot) + example;
+        cloud = false;
+        message("");
+        break;
+      }
       case "depth":
         depth = f.value;
         break;

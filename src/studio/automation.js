@@ -3,7 +3,7 @@
 // All scopes come from the current Studio session. No preview, receipt or
 // evidence is kept in browser storage or reused after changing spaces.
 window.eternityxAutomation = (() => {
-  const modes = { legacy: "沿用旧设置", paused: "暂停", local: "仅本地", managed: "智能托管" };
+  const modes = { legacy: "按单项授权", paused: "暂停", local: "仅本地", managed: "智能托管" };
   const models = { local: "本地规则", flash: "Flash", astra: "SOTA" };
   const briefStates = {
     paused: "暂无生效来源", budget: "超出预算", binding: "模型配置已变化", restricted: "没有可外发片段",
@@ -428,7 +428,7 @@ window.eternityxAutomation = (() => {
     }).join("");
     return `<section class="au-history au-daily">
       <div class="au-daily-title"><h2>每日整理</h2><small>${dailyClock(d, mode)}${d.full_read && sota ? " · " + esc(sota.valid ? sota.options.find(o => o.slot === sota.slot)?.model || "" : "请核对强模型") : ""}</small>
-        ${action("查看审核","route batches","List","action")}
+        ${action("整理建议","route batches","List","action")}
         ${action("调整计划","route daily","Clock3","action")}</div>
       ${lines ? `<div class="au-dates" role="group" aria-label="最近七次定时整理">${runs.map((r,i)=>
         `<button type="button" data-run="${i}" aria-pressed="${!i}">${esc(r.day)}</button>`).join("")}</div>
@@ -1187,7 +1187,8 @@ window.eternityxAutomation = (() => {
         <section class="au-lines" aria-label="整理进展">
           ${line("route jobs", "后台任务", queueLine(d))}
           ${line("learning pending", d.sota?.delegated ? "Astra 学习队列" : "待审核记忆", `${count(learning.pending)} 条，含冲突 ${count(learning.conflicts)} 条`)}
-          ${line("route batches", "SOTA 审核", "待核对与自动关联")}
+          ${line("route reviews", "审核记录", "私人草稿与自动审核结果")}
+          ${line("route batches", "整理建议", "待核对与自动关联")}
           ${line(project.cmd, "项目变化", project.label)}
           ${line(ignored ? "learning ignored " + ignored.id : skips.length ? "route jobs" : "learning ignored", "跳过原因", skip)}
           ${line("route stats", "累计用量", spend(d.usage))}
@@ -1329,10 +1330,15 @@ window.eternityxAutomation = (() => {
     if (d.mode !== "managed") return "已授权，托管未启用";
     return "已授权";
   }
+  function roleSummary(d, key) {
+    const role = d.roles?.[key];
+    const option = role?.valid && role.options?.find(o => o.slot === role.slot);
+    return [option?.model, modelState(d,key)].filter(Boolean).join(" · ");
+  }
   function modelRows(d) {
     return `<dl class="au-models">
-      <dt>SOTA</dt><dd>规划复杂检索，整理长期变化与冲突</dd><dd>${modelState(d,"astra")}</dd>
-      <dt>Flash</dt><dd>改写查询，提炼片段与分类</dd><dd>${modelState(d,"flash")}</dd>
+      <dt>SOTA</dt><dd>审核草稿，规划复杂检索</dd><dd>${esc(roleSummary(d,"astra"))}</dd>
+      <dt>Flash</dt><dd>改写查询，提炼片段与分类</dd><dd>${esc(roleSummary(d,"flash"))}</dd>
       <dt>本地向量</dt><dd>检索相近记忆，辅助比对</dd><dd>仅本地处理</dd>
     </dl>`;
   }
@@ -1410,7 +1416,7 @@ window.eternityxAutomation = (() => {
     const current = state.valid && state.options.find(o => o.slot === state.slot);
     const enabled = write && state.available && state.options.length;
     const unconfigured = !state.options.length && d.providers.some(p => p.key === role && p.configured === false);
-    const hint = current ? "当前使用 " + esc(current.model) + " · " + esc(current.host) :
+    const hint = current ? "已绑定 " + esc(current.model) + " · " + esc(current.host) + " · " + modelState(d,role) :
       unconfigured ? "未配置，请先接入模型。" : "绑定需核对，已停止此角色的新调用。";
     const description = light ? "片段分类、关联初筛和查询改写" : "草稿审核、入库关联、全库整理和复杂检索";
     return `<form class="role-picker" data-setting="model_role" data-role="${role}">
@@ -1437,7 +1443,8 @@ window.eternityxAutomation = (() => {
       ${managedLink(d)}
       <small>两个角色可使用同一模型。按角色沿用预算，实际费用取决于所选模型。单独授权的问答、图片和旧版计划保持原设置。</small>
       <div class="dk-row"><h3>SOTA 审核</h3>
-      ${action("查看审核","route batches","ArrowRight","action")}</div>
+      ${action("审核记录","route reviews","ArrowRight","action")}
+      ${action("整理建议","route batches","ArrowRight","action")}</div>
       ${active && active.slot!==d.roles?.astra?.slot ? `<small>已单独指定审核模型 ${esc(active.model)}，保存 SOTA 角色后统一生效。</small>` : ""}
       ${s.instant ? `<p>入库关联 · ${s.valid && s.available && s.automatic ? "已启用" : "已暂停"}<small>私人记忆生效后，后台最多选取 6 条相关记忆交给强模型核对。每日全库整理继续补漏。</small></p>` : ""}
       <form data-setting="sota_review">
@@ -1450,7 +1457,7 @@ window.eternityxAutomation = (() => {
           <label><input type="checkbox" name="drafts" ${s.drafts ? "checked" : ""}>自动审核已核对来源的 Codex 项目需求</label>
           <small>只发送通过外发检查的精选需求和对应用户原话。来源核验通过的低风险需求可以生效，完全重复的草稿归档。</small>
           <label><input type="checkbox" name="delegated" ${s.delegated ? "checked" : ""} ${active?.slot==="astra" ? "" : "disabled"}>由 Astra 做最终决定</label>
-          <small>接管本空间现有和新增的私人草稿、学习候选与整理建议。依据不足时不采纳，受限内容仅在本地处理。原文和决定可追溯。关闭后恢复原审核方式。</small>
+          <small>接管本空间现有和新增的私人草稿、学习候选与整理建议。有依据的部分可先采纳，其余内容可待补证或拒绝。受限内容仅在本地处理。关闭后恢复原审核方式。</small>
         </fieldset>
         ${eligible ? '<button type="submit" class="primary">保存审核设置</button>' : `<small>需先核对全库整理授权与运行状态。</small>${action("每日整理","route daily","ArrowRight","action")}`}
       </form></section>`;
@@ -1493,7 +1500,7 @@ window.eternityxAutomation = (() => {
       <strong>${title}</strong><small>${esc(hint)}</small>${I("ChevronRight")}</button>`;
     const daily = d.daily;
     const schedule = integer(daily?.hour) && daily.hour <= 23 ? dailyClock(daily,d.mode,false) : "计划待核对";
-    const roles = `SOTA 规划（${modelState(d,"astra")}） · Flash 执行（${modelState(d,"flash")}） · 本地向量检索`;
+    const roles = `SOTA 审核与规划（${roleSummary(d,"astra")}） · Flash 提炼（${roleSummary(d,"flash")}）`;
     return `<div class="settings-index">
       ${link("writing","采集与入库策略",window.eternityxLearning?.policySummary?.(d) || "入库策略待核对")}
       ${link("daily","每日整理",schedule)}
@@ -1523,6 +1530,7 @@ window.eternityxAutomation = (() => {
     ].filter(Boolean).join(" · ");
     const globalRow = `<section class="au-setting-row settings-global"><div><h3>全局模式 · ${modes[d.mode]}</h3>
         <small>${esc(hint)}</small>
+        <small>私人入库按下方策略执行。项目共享与模型外发单独核对授权。</small>
         ${!write ? "<small>无法核对设置版本，请刷新后再修改。</small>" : ""}
       </div><div class="au-actions">
         ${write && typeof d.suspended === "boolean" && (resume || d.mode !== "paused") ?
@@ -2196,7 +2204,7 @@ window.eternityxAutomation = (() => {
         groups.manual = d.sota?.delegated ? "Astra 处理中" : "需要你判断";
         const rows = page.items;
         root.innerHTML = `${modeBar(d)}
-          <div class="dk-row"><h2>SOTA 审核</h2>${action("审核设置","route sota","Settings2")}${action("核对记忆冲突", "route conflicts", "GitBranch")}</div>
+          <div class="dk-row"><h2>整理建议</h2>${action("审核记录","route reviews","Inbox")}${action("审核设置","route sota","Settings2")}${action("核对记忆冲突", "route conflicts", "GitBranch")}</div>
           <div class="au-buckets" role="group" aria-label="审核状态">${Object.entries(groups).map(([key,label]) =>
             `<button type="button" data-bucket="${key}" aria-pressed="${key===bucket}">${label} <b>${page.partial ? "…" : count(page.counts[key])}</b></button>`).join("")}</div>
           <p>${bucket==="automatic" ? "强模型根据两条有效原文建立私人关联。疑似重复的记忆各自保留，可随时撤销关联。" :

@@ -47,6 +47,8 @@ _INTENT = {
 }
 # A release plan is a subject, not a request to confirm a release.
 _RELEASE_PLAN = re.compile(r"(?:上线|发布)的?(?:计划|安排)|(?:计划|安排)(?:上线|发布)")
+_SCHEDULED = re.compile(r"排期|安排|定于|定在|改到|改为|改至|暂定|预计|计划|每(?:周|星期|月|天|日)|将于")
+_UNSET = re.compile(r"取消|作废|尚未|未定|待定|不再|暂缓|延期|推迟|改期|原定|已完成|已通过|[?？]")
 _HABIT = re.compile(r"习惯(?=是|如何|怎样|什么|[?？]|$)")
 _ROUTINE = re.compile(r"习惯|偏好|通常|总是|一般会|固定|定期|每(?:次|隔|天|日|周|月|年|星期)")
 _FILLER = re.compile(
@@ -448,10 +450,18 @@ def collect(store, c, p: Request):
     focus = query.replace(ranking.normalize(p.topic), " ") if p.topic else query
     focus, plan = _RELEASE_PLAN.subn(" ", focus)
     focus, habit = _HABIT.subn(" ", focus)
+    # In 完成验收 / 验收已完成 the verb modifies the named milestone.
+    focus = re.sub(r"完成(?=验收|测试|上线|发布)|(?<=验收|测试|上线|发布)(?:是否)?(?:已经?)?完成", "", focus)
     intents = [key for key, pattern in _INTENT.items() if re.search(pattern, focus)]
     stage = intents[0] if intents else None
+    timing = bool(stage and (routes._TIME.search(focus) or routes._CLOCK_QUERY.search(focus)
+                             or re.search(r"时间|排期", focus)))
     for pattern in _INTENT.values():
         focus = re.sub(pattern, " ", focus)
+    if timing:
+        # Keep the subject as the search anchor. The original query still
+        # supplies exact date, time and identifier constraints.
+        focus = re.sub(r"何时|什么时候|哪一天|哪天|几号|几点|时间|排期", " ", focus)
     focus = routes.reformulate(_FILLER.sub(" ", focus))
     deployment = routes.deployment_host(query) if p.depth == "explore" else ""
     if deployment:
@@ -460,7 +470,7 @@ def collect(store, c, p: Request):
     steps = ["核对查询范围 · 问题缺少可检索的主题或关键词，本次未检索，返回 0 条"]
     overview = p.topic and (stage or re.search("进展|进度|状态", query) or query == ranking.normalize(p.topic))
     if not words and not overview and not plan:
-        return _empty(steps, "请提供具体的主题或关键词。")
+        return _empty(steps, "请先选择项目或在问题中补充主题和关键词。")
     # For a pure stage/overview request keep newest-first order. A vector
     # match to an older statement must not eclipse a newer release statement.
     latest = bool(re.search(r"(?:最近|最新)一次", query))
@@ -534,7 +544,7 @@ def collect(store, c, p: Request):
             trace.paths = routes.citation_paths(selected)
         if deployment and not trace.paths:
             return trace.finish(_empty(steps, "本次未找到可完整引用的服务部署路径。"), reason="缺少完整路径或引用名额")
-    result = _answer(hits, selected, steps, intents, plan)
+    result = _answer(hits, selected, steps, intents, plan, timing)
     if trace.paths:
         result["answer"] += "\n显式关联路径 " + "、".join(trace.paths) + "。箭头表示记录中的关联方向。"
         if deployment:
@@ -542,7 +552,21 @@ def collect(store, c, p: Request):
     return trace.finish(result, selected)
 
 
-def _answer(hits, selected, steps, intents, plan):
+def _schedule_quotes(selected, stage):
+    """Only cite direct, visible passages with a milestone and time in the same clause."""
+    for i, hit in enumerate(selected, 1):
+        text = hit.source["excerpt"]
+        if hit.weak or hit.omitted or _UNSET.search(text):
+            continue
+        for sentence in re.split(r"[。！？；;\n]", text):
+            for clause in re.split(r"[,，]", sentence):
+                if (re.search(_INTENT[stage], clause) and _SCHEDULED.search(clause)
+                        and (routes._TIME_EVIDENCE.search(clause) or tools._DATE.search(clause))):
+                    yield i, sentence.strip()
+                    break
+
+
+def _answer(hits, selected, steps, intents, plan, timing=False):
     lines = []
     first = hits[0].source
     review = any(h.source["title"] == first["title"] and h.source["excerpt"] != first["excerpt"]
@@ -553,7 +577,27 @@ def _answer(hits, selected, steps, intents, plan):
     shown = {hit.source["stage"] for hit in selected if not hit.weak}
     missing = [_STAGE[key] for key in intents if key not in available]
     skipped = [_STAGE[key] for key in intents if key in available and key not in shown]
-    if missing:
+    # A timetable can answer a timing question, never certify an outcome.
+    stage = intents[0] if len(intents) == 1 else None
+    schedule = list(_schedule_quotes(selected, stage)) if missing and stage in {
+        "accepted", "tested", "released", "implemented"
+    } else []
+    quoted = None
+    if schedule:
+        name = _STAGE[stage].removesuffix("记录")
+        if len(schedule) == 1 and not review:
+            index, sentence = schedule[0]
+            when = f"{name}排期原文「{sentence}」[{index}]。"
+            source = selected[index - 1]
+            if source.source["excerpt"] == sentence and not source.certainty and not source.proof:
+                quoted = index
+        else:
+            refs = "、".join(dict.fromkeys(f"[{i}]" for i, _ in schedule))
+            when = f"请核对{name}排期 {refs}。"
+        status = f"当前引用无法确认已{'实现' if stage == 'implemented' else '完成' + name}。"
+        lines.append(when + status if timing else status + when)
+        review = True
+    elif missing:
         lines.append(f"未找到对应的{'、'.join(missing)}，以下原文仅供核对。")
         review = True
     if skipped:
@@ -569,6 +613,8 @@ def _answer(hits, selected, steps, intents, plan):
             label += "（本人确认）" if certainty == "confirmed" else "（自述）"
         if src["stage"] == "proposed" or certainty == "reported":
             review = True
+        if i == quoted:
+            continue
         if hit.weak:
             label = "待核对线索 · " + label
             review = True

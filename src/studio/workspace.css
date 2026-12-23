@@ -1248,3 +1248,77 @@ body.b.light #shell { --accent: #195fc1; --tint: #e4efff; }
 }
 #dossier .pj-manual { border-top:1px solid var(--line); margin-top:16px; }
 #discovery .pj-evolution:has(+ .pj-sources) { margin-bottom:2px; }
+
+/* Studio navigation, results and compact filters. Keep selection native. */
+#rail .dest-desk {
+  flex: none; justify-content: flex-start; margin: 6px 12px; padding: 0 13px; gap: 12px;
+  min-height: 44px; font-size: 14px; border-radius: 8px;
+}
+#rail .dest-desk[aria-current] { background: var(--tint); color: var(--accent); font-weight: 600; }
+#wsProjects { align-self: start; }
+.ws-monitor { align-items: start; }
+.ws-welcome { flex-wrap: wrap; }
+.ws-welcome h1, .ws-welcome button { white-space: nowrap; }
+#wsMode { flex-wrap: wrap; }
+#memory .heading > div { min-width: 0; }
+#memory .heading .row { flex-wrap: wrap; }
+#memory .heading h1 small.match-count { display: inline; font-size: 13px; font-weight: 400; }
+#memory .net-bottom button[hidden], .pagectrl .row[hidden] { display: none; }
+#memory .net-bottom [data-net="index"] { color: var(--accent); }
+#nodeChoices .item { width: 100%; display: flex; text-align: left; gap: 10px; padding-block: 10px; }
+#nodeChoices .item span { flex: 1; }
+#nodeChoices small { display: block; color: var(--sub); }
+#nodeQuery { width: 100%; }
+#found p.match-text { color: var(--text); line-height: 1.6; margin: 0; overflow-wrap: anywhere; text-align: start; }
+#found .lookup-receipt { margin-top: 14px; overflow-wrap: anywhere; }
+#found .search-hit { min-width: 0; }
+#found .search-hit .item { min-width: 0; max-width: 100%; }
+#found .search-hit .item .truncate { min-width: 0; }
+#memory .memory-directory select, #memory .net-bar select, .libline select:not([multiple]), #reviewInbox .ri-auto select {
+  appearance: none;
+  padding-right: 32px;
+  text-overflow: ellipsis;
+  background-image: linear-gradient(45deg, transparent 48%, currentColor 50% 65%, transparent 67%),
+    linear-gradient(-45deg, transparent 48%, currentColor 50% 65%, transparent 67%);
+  background-size: 6px 7px;
+  background-position: right 17px center, right 12px center;
+  background-repeat: no-repeat;
+}
+@media (forced-colors:active) {
+  #memory .memory-directory select, #memory .net-bar select, .libline select:not([multiple]), #reviewInbox .ri-auto select {
+    appearance: auto; background-image: none; padding-right: 6px;
+  }
+}
+@media (max-width: 680px) {
+  #memory .heading { display: flex; flex-flow: column nowrap; gap: 4px; align-items: stretch; height: auto; }
+  #memory .catalog .tabs { height: auto; }
+  #memory .heading .row { position: relative; }
+  #memory .heading h1 { padding-right: 44px; min-height: 36px; align-content: center; }
+  #memory .heading .row > [data-cmd="reloadData"] { position: absolute; right: 0; bottom: calc(100% + 1px); }
+  #memory .heading .row > [data-cmd="reloadData"]:only-child { position: static; }
+  #memory .heading .row:has(> [data-cmd="reloadData"]:only-child) { width: auto; }
+  #memory .heading:has(> .row > [data-cmd="reloadData"]:only-child) { flex-direction: row; }
+  #memory .heading:has(> .row > [data-cmd="reloadData"]:only-child) > div:first-child { flex: 1; }
+  #memory .heading > div { flex: none; width: 100%; }
+  #memory .heading .row { justify-content: flex-start; gap: 4px; }
+  #memory .heading .row > button:last-child { margin-left: auto; }
+  #memory .heading .row > button, #memory .memory-views button, .memory-views button,
+  #memory .catalog .tabs button, #memory .memory-directory summary, #memory .net-bar :is(button,select,label),
+  #memory .net-bottom button, #memory .net-switch button, .ws-welcome button, #wsMode button,
+  .login-page details summary, .libline select, #memory .memory-directory select { min-height: 44px; }
+  #memory .heading .row > button, #memory .memory-views button { min-width: 44px; white-space: nowrap; }
+  #memory .heading .row > .action { padding-inline: 8px; }
+  #memory .net-bar { flex-wrap: wrap; }
+  #memory .net-bar label { flex: 1 1 100px; }
+  #memory .net-bar select { min-width: 102px; }
+  #memory .memory-directory summary, .login-page details summary { line-height: 44px; }
+  #shell header :is(.new,.ws-search,#openMenu) { min-width:44px; min-height:44px; }
+  .ws-welcome h1 { flex-grow: 1; }
+  #wsMode button { font-size: 13px; }
+}
+
+@media (max-width: 364px) {
+  #memory .net-bar { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); }
+  #memory .heading .row { justify-content:space-between; gap:2px; }
+  #memory .heading .row > .action { padding-inline:4px; }
+}
