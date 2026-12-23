@@ -45,7 +45,7 @@ window.eternityxLearning = function ({ panel, scroll, message, live, target = {}
   const button = (cmd, label, icon = "", cls = "", disabled = false) =>
     `<button type="button" data-learn="${cmd}" class="${cls}" ${disabled ? "disabled" : ""}>${icon ? I(icon) : ""}${esc(label)}</button>`;
   const selected = new Set();
-  let data, automation, confirmation, generation = 0, saving = false, lane = "all", offset = 0, focus = 0, timer;
+  let data, automation, automationIssue, confirmation, generation = 0, saving = false, lane = "all", offset = 0, focus = 0, timer;
   if (Object.hasOwn(lanes, target.lane)) lane = target.lane;
   const current = id => id === generation && live() && root.isConnected && user === store?.user && project === store?.project;
   const request = (payload, id) => api("studio/learning", payload, "POST", () => current(id));
@@ -96,7 +96,7 @@ window.eternityxLearning = function ({ panel, scroll, message, live, target = {}
     try {
       const [result, policy] = await Promise.all([
         request({ op: "overview", lane, offset, limit: 20 }, id),
-        window.eternityxAutomation?.optional(() => current(id)),
+        window.eternityxAutomation?.optional(() => current(id), message => { automationIssue = message; }),
       ]);
       if (!current(id)) return;
       if (!valid(result)) throw Error();
@@ -171,7 +171,7 @@ window.eternityxLearning = function ({ panel, scroll, message, live, target = {}
   function render() {
     const { queue, usage } = data;
     const wait = queue.oldest_seconds > 0 ? `，最早已等待 ${count(queue.oldest_seconds)} 秒` : "";
-    const heading = window.eternityxAutomation?.modeBar(automation) || action("自动记忆设置","route settings","SlidersHorizontal","action");
+    const heading = window.eternityxAutomation?.modeBar(automation, true, undefined, automationIssue, true) || action("自动记忆设置","route settings","SlidersHorizontal","action");
     root.innerHTML = `
       <div class="lm-record-head lm-heading"><h2>今日自动记忆</h2>
         <span>排队 ${count(queue.queued)} 条，处理中 ${count(queue.running)} 条，失败 ${count(queue.failed)} 条${wait}</span>

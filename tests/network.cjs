@@ -199,6 +199,11 @@ const state = {
       return loc("canvas#map").evaluate(canvas => canvas.dots);
     };
     const before = await positions();
+    await page.evaluate(() => { window.priorCanvas = document.querySelector("canvas#map"); });
+    state.version += "activity";
+    await page.evaluate(() => checkUpdates());
+    assert.equal(await page.evaluate(() => store.version), state.version);
+    assert(await page.evaluate(() => window.priorCanvas === document.querySelector("canvas#map")));
     for (const route of ["list", "home"]) {
       await navigate(page, route);
       // An MCP retrieval advances Studio activity while the user is away.

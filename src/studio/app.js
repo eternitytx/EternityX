@@ -99,7 +99,32 @@ function forgetSession() {
   if (modal.open) modal.close();
   modal.replaceChildren();
 }
-async function api(path, body, method = body ? "POST" : "GET", stillCurrent, cancelSignal) {
+// Batch only reads waiting for dispatch. A later response must get a fresh check.
+const pendingChecks = new Map();
+function sharedCheck(path, body, live) {
+  const state = store, session = token;
+  const current = () => token === session &&
+    (state === store || (state && state.user === store?.user && state.project === store?.project &&
+      state.protection_epoch === store?.protection_epoch));
+  let batch = pendingChecks.get(path);
+  if (!batch?.current()) {
+    const callers = [];
+    const valid = () => current() && callers.some(fn => !fn || fn());
+    const request = new Promise(resolve => setTimeout(resolve, 0)).then(() => {
+      if (pendingChecks.get(path) === batch) pendingChecks.delete(path);
+      if (valid()) return api(path, body, body ? "POST" : "GET", valid, undefined, true);
+    });
+    batch = { callers, current, request };
+    pendingChecks.set(path, batch);
+  }
+  batch.callers.push(live);
+  return batch.request.then(data => current() && (!live || live()) ? data : undefined);
+}
+async function api(path, body, method = body ? "POST" : "GET", stillCurrent, cancelSignal, dispatched = false) {
+  if (!dispatched && !cancelSignal && (
+      (path === "studio/version" && method === "GET" && !body) ||
+      (path === "studio/automation" && method === "POST" && body?.op === "overview" && Object.keys(body).length === 1)))
+    return sharedCheck(path, body, stillCurrent);
   const sessionAtSend = token;
   const r = await fetch(studioPath(path), {
     method,
@@ -110,6 +135,7 @@ async function api(path, body, method = body ? "POST" : "GET", stillCurrent, can
       path === "studio/caretaker" && body?.op === "consult" ? 90000 :
       path === "studio/automation" && ["astra_full","astra_reasons","suggestions"].includes(body?.op) ? 60000 :
       path === "studio/discovery" ? 35000 :
+      path === "studio/automation" && body?.op === "overview" ? 20000 :
       path === "studio/model-gateway" ? 55000 :
       path === "studio/refine" ? 32000 : 12000),
     headers: {
@@ -583,9 +609,10 @@ function sameGraph(next) {
     const prior = store.notes[i];
     return n.id === prior.id && n.revision === prior.revision && n.status === prior.status &&
       n.scope === prior.scope && n.owner === prior.owner && n.title === prior.title &&
-      n.kind === prior.kind && n.body === prior.body && n.updated === prior.updated &&
-      JSON.stringify(n.record) === JSON.stringify(prior.record) &&
-      JSON.stringify(n.related) === JSON.stringify(prior.related);
+      n.kind === prior.kind && n.updated === prior.updated && n.body === prior.body &&
+      (Number.isSafeInteger(n.revision) || (
+        JSON.stringify(n.record) === JSON.stringify(prior.record) &&
+        JSON.stringify(n.related) === JSON.stringify(prior.related)));
   });
 }
 async function refresh(initial = false, background = false, stillCurrent, readOnly = false) {
@@ -602,6 +629,8 @@ async function refresh(initial = false, background = false, stillCurrent, readOn
   } else if (!initial && (background || readOnly) && sameGraph(saved)) {
     graphOwners.set(saved, graphOwner());
   } else if (store && !$("#graph")) branches.invalidate();
+  const preserveMap = background && !view && !idx && !category && store &&
+    graphOwners.has(saved) && graphOwner(saved) === graphOwner() && !!$("#memory canvas#map");
   store = saved;
   if (saved.graph_prefetch && !saved.sharedOnly) branches.warm();
   if (initial) {
@@ -621,7 +650,7 @@ async function refresh(initial = false, background = false, stillCurrent, readOn
     restoreMemoryView(scope);
     workspace.init();
   } else {
-    workspace.update();
+    workspace.update(preserveMap);
     $("#reviewInbox")?.recheck?.();
     $("#discovery")?.recheck?.();
     $("#auBatches, .au-effect")?.recheck?.();
@@ -674,7 +703,17 @@ async function checkUpdates() {
     checking = false;
   }
 }
-setInterval(checkUpdates, 5000);
+let lastActivity = Date.now();
+for (const type of ["pointerdown","keydown","wheel","visibilitychange"])
+  document.addEventListener(type, () => { lastActivity = Date.now(); }, { passive:true });
+function idleStudio() { return Date.now() - lastActivity > 60000 && !modal.open; }
+let nextPoll = 0;
+setInterval(() => {
+  if (!idleStudio() || Date.now() >= nextPoll) {
+    nextPoll = Date.now() + 15000;
+    checkUpdates();
+  }
+}, 5000);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && $("#contextPreview")) modal.close();
   checkUpdates();
@@ -749,10 +788,17 @@ const clientIcon = (name) =>
     : name.toLowerCase().includes("hermes")
       ? "Feather"
       : "Cable";
-const active = () =>
-  store.notes.filter(
+const activeSets = new WeakMap();
+function active() {
+  const limit = view === 0 ? until : "";
+  const hit = activeSets.get(store);
+  if (hit && hit.limit === limit && hit.notes === store.notes) return hit.rows;
+  const rows = store.notes.filter(
     (n) => n.status === "active" && (view !== 0 || !until || n.updated <= until),
   );
+  activeSets.set(store, {limit, notes:store.notes, rows});
+  return rows;
+}
 function related(n) {
   const allowed = active();
   return allowed.filter(

@@ -54,7 +54,16 @@ window.eternityxAutomation = (() => {
     return () => root.isConnected && token === login && store?.user === user && store?.project === project;
   }
   async function read(live) {
-    const d = await send({ op: "overview" }, live);
+    let d;
+    try {
+      d = await send({ op: "overview" }, live);
+    } catch (error) {
+      if (!(error instanceof TypeError || error?.name === "TimeoutError" ||
+          [500,502,503,504].includes(error?.status))) throw error;
+      await new Promise(resolve => setTimeout(resolve, 400));
+      if (!live()) return;
+      d = await send({ op: "overview" }, live);
+    }
     if (!live()) return;
     if (!d || d.project !== store.project || d.owner !== store.user || !Object.hasOwn(modes, d.mode) ||
         !integer(d.generation) || !d.exceptions || !d.managed || !d.events || !d.usage ||
@@ -62,20 +71,25 @@ window.eternityxAutomation = (() => {
           d.existing.authorized > d.existing.eligible)) ||
         !Array.isArray(d.learning?.items) || !Array.isArray(d.connections) || !d.connections.every(c => id(c?.id)) ||
         !Array.isArray(d.providers) || !d.providers.every(p => ["flash", "astra"].includes(p?.key)))
-      throw Error();
+      throw Object.assign(new Error("整理状态校验失败"), {invalidOverview:true});
     return d;
   }
   // Keep existing Studio controls reachable on an older service. Never treat
   // an authorization denial as an older service or keep a prior policy visible.
-  async function optional(live) {
+  async function optional(live, onFailure) {
     try {
       return await read(live);
     } catch (e) {
       if (e?.status === 401 || e?.status === 403) throw e;
+      if (live()) onFailure?.(failure(e));
       return null;
     }
   }
   function failure(e, write = false) {
+    if (!write && e?.invalidOverview) return "整理状态与当前空间或服务版本不匹配。";
+    if (!write && e?.name === "TimeoutError") return "读取整理状态超时。";
+    if (!write && e instanceof TypeError) return "连接中断，请检查网络。";
+    if (!write && e?.status >= 500) return "整理服务暂时不可用（" + Number(e.status) + "）。";
     if ([401, 403].includes(e?.status)) return "无法核实身份或来源授权，请检查当前空间和连接。";
     if (e?.status === 409) return "策略、来源或版本已变化。请重新读取后核对。";
     if ([404, 405].includes(e?.status)) return "当前服务未提供全局整理，请检查服务版本。";
@@ -114,8 +128,9 @@ window.eternityxAutomation = (() => {
       : "普通托管暂无可外发的来源";
     return capture + "，" + scope + (enabledBriefs(d.exceptions.briefs).length ? "。项目摘要另按授权执行。" : "。");
   }
-  function modeBar(d, scopeLink = true, title = "后台整理") {
-    if (!d) return '<div class="au-mode" role="status">全局整理状态暂不可用，请刷新核对。</div>';
+  function modeBar(d, scopeLink = true, title = "后台整理", reason = "", learningView = false) {
+    if (!d) return `<div class="au-mode" role="status">${esc(reason || "暂时无法读取整理状态。")}
+      <button type="button" class="action" ${learningView ? 'data-learn="reload"' : 'data-d="refresh"'}>重试</button></div>`;
     return `<div class="au-mode">
       <div><button type="button" data-cmd="route settings">${esc(title)} · ${modes[d.mode]} ${I("ChevronRight")}</button>
       <small>${esc(modeDetail(d))}</small></div>

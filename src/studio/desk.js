@@ -115,7 +115,7 @@ window.eternityxDesk = function (initial = "home", target = {}) {
     busy = false,
     model = {},
     learning = null,
-    automationState,
+    automationState, automationIssue,
     startPack = null,
     accessOpen = false,
     directory,
@@ -259,7 +259,7 @@ window.eternityxDesk = function (initial = "home", target = {}) {
       <details class="dk-runtime"><summary>${service}${worker?.pending ? " · " + count(worker.pending) + " 个任务未完成" : ""} · 运行详情</summary>
         <div class="dk-row"><small>${esc(project)} / ${esc(user)}${model.release ? " · " + safe(model.release) : ""}</small>
           <span>本地自动巡检 · <b>${patrol}</b></span></div>
-        ${window.eternityxAutomation?.modeBar(automationState) || ""}
+        ${window.eternityxAutomation?.modeBar(automationState, true, undefined, automationIssue) || ""}
         ${health()}
       </details>`;
   }
@@ -285,7 +285,7 @@ window.eternityxDesk = function (initial = "home", target = {}) {
     ${events(all.filter((e) => !auditFilter || e.kind === auditFilter))}`;
   }
   function jobs() {
-    return `${window.eternityxAutomation?.modeBar(automationState) || ""}${automationState ? window.eternityxAutomation.queue(automationState) : ""}
+    return `${window.eternityxAutomation?.modeBar(automationState, true, undefined, automationIssue) || ""}${automationState ? window.eternityxAutomation.queue(automationState) : ""}
     <div class="dk-row"><h3>本地巡检</h3>${btn("run", "执行一次", "ScanLine")}</div>
     <div class="dk-actions">${go("access", "巡检与主动咨询授权")}${btn("console", "自动记忆", "Clock3", "jobs")}${btn("curator", "整理与复核", "Layers")}</div>
     <div class="dk-columns"><section><h3>目标清单</h3>${goals(arr(model.goals))}</section>
@@ -866,7 +866,7 @@ window.eternityxDesk = function (initial = "home", target = {}) {
         call(op, {}, n),
         tab === "jobs" ? agent("list", n).catch(() => null) : null,
         ["home", "jobs", "stats", "access"].includes(tab)
-          ? window.eternityxAutomation?.optional(() => live(n)) : null,
+          ? window.eternityxAutomation?.optional(() => live(n), message => { automationIssue = message; }) : null,
         sync ? refresh(false, false, () => live(n)) : null,
       ]);
       if (!live(n)) return;

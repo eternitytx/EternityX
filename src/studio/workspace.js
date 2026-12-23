@@ -194,7 +194,12 @@ const workspace = (() => {
     else if (current && current !== "home" && !memory.includes(current))
       navigate(previousMemory || "home");
   }
-  function update() {
+  function update(preserveMap = false) {
+    if (preserveMap && current === memory[0] && $("#memory .heading")) {
+      chrome();
+      $("#memory .heading").outerHTML = heading();
+      return;
+    }
     if (current === "home") dashboard(true);
     else if (memory.includes(current)) render(true);
     else chrome();
