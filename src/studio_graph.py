@@ -5,6 +5,7 @@ from datetime import datetime
 import hashlib
 import json
 import logging
+import sys
 import threading
 import time
 
@@ -267,6 +268,24 @@ def _build(db, actor, queue, parts):
 
 
 @contextmanager
+def _interactive_build():
+    # A cold projection does CPU work alongside many short file/SQLite
+    # operations in the request threads. Let those threads resume promptly
+    # after I/O. Only one graph builder runs per service. Restore the process
+    # scheduling hint even on cancellation, without changing timeouts.
+    previous = sys.getswitchinterval()
+    interval = 0.0002
+    changed = previous > interval
+    if changed:
+        sys.setswitchinterval(interval)
+    try:
+        yield
+    finally:
+        if changed and abs(sys.getswitchinterval() - interval) < 0.000002:
+            sys.setswitchinterval(previous)
+
+
+@contextmanager
 def _projection(store, actor):
     if hasattr(store, "studio_projection"):
         with store.studio_projection(actor, vectors=True) as db:
@@ -361,7 +380,7 @@ class Snapshots:
             hit = self._lookup(actor)
             if hit is not None:
                 return hit
-            with _projection(self.store, actor) as db:
+            with _interactive_build(), _projection(self.store, actor) as db:
                 key = self._key(db, actor)
                 who = key[0]
                 row = db.execute("SELECT parts FROM studio_graph_parts WHERE project=? AND owner=?", who).fetchone()
@@ -387,7 +406,7 @@ class Snapshots:
             self.ready[who] = (key, result)
             return result
 
-    def tick(self, *, summaries_only=False):
+    def tick(self):
         with self.store.db() as db:
             actors = [dict(r) for r in db.execute("""
                 SELECT c.id,c.project,c.user,c.access,c.private,c.client,c.auto,c.expires,
@@ -421,27 +440,18 @@ class Snapshots:
                                                    (*who,json.dumps(self.pending[who],separators=(",",":"))))
                                         self.pending.pop(who,None)
                             continue
-                    # Prepare the small aggregate separately. Do not let a
-                    # cold graph rebuild block login or the first heartbeat.
+                    # Warm scoped counts before starting the larger projection.
                     with self.store.db() as db:
                         db.execute("BEGIN")
                         require_reader(db, actor)
                         self.source_summary(db, actor, None)
-                        if summaries_only:
-                            version(db, who, self.queue)
-                    if not summaries_only:
-                        self.read(actor, warm=True)
+                    self.read(actor, warm=True)
             except (PermissionError, ValueError):
                 self.ready.pop(who, None)
             except Exception as exc:
                 LOG.warning("Studio graph refresh deferred (%s)", type(exc).__name__)
 
     def run(self):
-        try:
-            self.tick(summaries_only=True)
-        except Exception:
-            LOG.warning("Studio summary warmup deferred")
-        self.queue.wait_for_opening(self.queue.stop, 7)
         while not self.queue.stop.is_set():
             try:
                 self.tick()
