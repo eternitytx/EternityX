@@ -171,6 +171,8 @@ def app_for(store, port, network=None, *, agent_providers=None):
             or "transfer-encoding" in req.headers
         ):
             return JSONResponse({"detail": "请求过大"}, 413)
+        if req.scope["path"] in ("/", "/v1/login", "/v1/studio/state", "/v1/studio/version"):
+            queue.studio_opening()
         r = await studio_timing.dispatch(req, next_handler)
         r.headers.update(
             {

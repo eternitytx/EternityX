@@ -216,6 +216,7 @@ class Queue:
                 LOG.warning("EternityX SOTA profiles unavailable")
         self.providers = dict(providers)
         self.stop = threading.Event()
+        self._studio_activity = 0.0
         self.wake = {False: threading.Event(), True: threading.Event()}
         self.workers = []
         self.archive = None
@@ -598,11 +599,22 @@ class Queue:
                 LOG.warning("Agent scheduling deferred (%s)", type(exc).__name__)
             self.wake[cloud].wait(2 if not cloud else 15)
 
+    def studio_opening(self):
+        self._studio_activity = time.monotonic()
+
     def _start_worker(self, cloud, queued):
         # Let the initial workspace and graph warm before periodic scans contend
         # for the writer. Explicit work and shutdown interrupt the idle wait.
         if not queued:
-            self.wake[cloud].wait(8 if cloud else 5)
+            # Start once Studio has gone quiet, with a firm limit even if
+            # multiple tabs keep opening. Never delay a subsequent tick.
+            started = time.monotonic()
+            quiet = 8 if cloud else 5
+            while not self.stop.is_set():
+                latest = min(started + 10, max(started, self._studio_activity))
+                delay = latest + quiet - time.monotonic()
+                if delay <= 0 or self.wake[cloud].wait(delay):
+                    break
         if not self.stop.is_set():
             self.loop(cloud)
 
@@ -610,6 +622,7 @@ class Queue:
     async def running(self):
         # One EternityX service per data directory. A restart never replays cloud consent.
         self.stop.clear()
+        self._studio_activity = 0.0
         for event in self.wake.values():
             event.clear()
         with self.store.db(True) as db:
