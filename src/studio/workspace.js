@@ -65,7 +65,7 @@ const workspace = (() => {
   function init() {
     $("#app").innerHTML = `<div id="shell"><header></header>
       <div id="rail"></div><button id="veil" data-cmd="menu" aria-label="收起目录" tabindex="-1"></button>
-      <div id="memory" hidden></div><section id="page" tabindex="-1" role="main"></section></div>`;
+      <nav id="mdNav" aria-label="快捷导航"></nav><div id="memory" hidden></div><section id="page" tabindex="-1" role="main"></section></div>`;
     // An explicit link always wins. New accounts have no saved memory view.
     const preferred = store.prefs.view;
     lastView = preferred === 0 ? "map" : "list";
@@ -82,7 +82,7 @@ const workspace = (() => {
     const returnFocus = $("#rail").contains(document.activeElement);
     shell.classList.toggle("expanded", open);
     $("#rail").inert = mobile.matches && !open;
-    for (const node of [page(), $("#memory"), $("header")]) node.inert = open;
+    for (const node of [page(), $("#memory"), $("header"), $("#mdNav")]) node.inert = open;
     $("#openMenu").setAttribute("aria-expanded", String(open));
     if (open) {
       const chosen = $("#rail [aria-current]");
@@ -99,6 +99,44 @@ const workspace = (() => {
         ${I(icon)}<span>${name}</span></button>`;
     }).join("");
   }
+  // Only a color name is stored locally. Account preferences still own layout and contrast mode.
+  const palettes = { auto:"默认", iris:"鸢尾", ocean:"海蓝", jade:"青玉", rose:"莓果", amber:"琥珀" };
+  function usePalette(key) {
+    document.documentElement.dataset.palette = Object.hasOwn(palettes,key) ? key : "auto";
+  }
+  try { usePalette(localStorage.getItem("eternityx.appearance")); } catch { usePalette("auto"); }
+
+  function paletteMenu() {
+    const selected = document.documentElement.dataset.palette;
+    return `<button type="button" id="mdColor" popovertarget="mdPalette" aria-label="主题色" title="主题色">
+      <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c2.2 0 2.7-1.6 1.8-3.1-1-1.6.2-3.2 2-3.2h1.9c5.5 0 4.5-11.7-5.7-11.7Z"/><g fill="currentColor" stroke="none"><circle cx="7" cy="12.2" r="1.35"/><circle cx="10" cy="8.2" r="1.35"/><circle cx="15.2" cy="8.4" r="1.35"/></g></svg></button>
+      <div popover id="mdPalette" role="group" aria-label="主题色">
+      <h2>主题色</h2><div>${Object.entries(palettes).map(([key,label]) =>
+        `<button type="button" data-palette="${key}" aria-pressed="${selected === key}"><span>${I("Check")}</span>${label}</button>`).join("")}</div>
+      <small>仅在此浏览器生效</small></div>`;
+  }
+  function chooseColor(event) {
+    const choice = event.target.closest("button[data-palette]");
+    if (!choice) return;
+    usePalette(choice.dataset.palette);
+    for (const button of event.currentTarget.querySelectorAll("button"))
+      button.setAttribute("aria-pressed", String(button === choice));
+    try { localStorage.setItem("eternityx.appearance", choice.dataset.palette); }
+    catch { event.currentTarget.querySelector("small").textContent = "仅本次打开有效"; }
+  }
+
+  function graphLink() {
+    return `<button class="md-orbit" data-cmd="route map" aria-label="打开记忆图谱">
+      <svg aria-hidden="true" viewBox="0 0 210 106" fill="none" stroke="currentColor">
+        <g transform="rotate(-15 105 53)">
+          <path d="M105 53C40 -16 6 102 61 86S155 -17 179 37 123 78 105 53Z" stroke-width="2.4"/>
+          <ellipse cx="105" cy="54" rx="98" ry="26" opacity=".45" transform="rotate(30 105 54)"/>
+          <ellipse cx="105" cy="54" rx="86" ry="37" opacity=".35" transform="rotate(-9 105 54)"/>
+          <g fill="currentColor" stroke="none"><circle cx="61" cy="86" r="5"/><circle cx="179" cy="37" r="4"/>
+            <path d="M105 31Q107 51 127 53Q107 55 105 75Q103 55 83 53Q103 51 105 31Z"/></g>
+        </g><path d="M46 8v16m-8-8h16M178 73v12m-6-6h12" stroke-width="2" stroke-linecap="round"/>
+      </svg><span>${I("Waypoints")}记忆图谱${I("ArrowRight")}</span></button>`;
+  }
   function chrome() {
     if (!$("#shell")) return;
     paint();
@@ -113,6 +151,7 @@ const workspace = (() => {
       ${id === "images" ? '<button type="button" class="ws-return" data-cmd="route library">资料库</button>' : ""}
       <span class="ws-label"><span aria-hidden="true">/</span>${label}</span><div class="fill"></div>
       ${current === "home" ? "" : `<button class="ws-search" data-cmd="searchDialog" aria-label="检索记忆 ⌘K">${I("Search")}<span>搜索记忆</span><kbd>⌘ K</kbd></button>`}
+      ${paletteMenu()}
       <button class="primary new" aria-label="新增记忆" data-cmd="edit">${I("Plus")}<span>新增记忆</span></button>`;
     const rail = $("#rail"),
       scroll = rail.querySelector("nav")?.scrollTop;
@@ -121,6 +160,12 @@ const workspace = (() => {
       ${store.sharedOnly ? "" : destinations(parent, ["desk"])}
       <button class="ws-user" aria-label="设置" data-cmd="route settings" ${parent === "settings" ? 'aria-current="page"' : ""}>
         ${I("Settings2")}设置<span class="truncate">${esc(store.user)}</span></button>`;
+    $("#mdPalette").onclick = chooseColor;
+    if (!("showPopover" in HTMLElement.prototype)) {
+      $("#mdColor").hidden = true;
+      $("#mdPalette").hidden = true;
+    }
+    $("#mdNav").innerHTML = destinations(parent);
     rail.querySelector("nav").scrollTop = scroll || 0;
     menu(false);
     rail.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
@@ -187,6 +232,7 @@ const workspace = (() => {
     return window.eternityxDesk(key === "desk" ? "home" : key);
   }
   function escape() {
+    if ("showPopover" in HTMLElement.prototype && $("#mdPalette")?.matches(":popover-open")) return;
     if ($("#shell")?.classList.contains("expanded")) menu(false);
     else if (opened) dismiss();
     else if (current === "private" || (privacyDetail && current === privacyDetail)) navigate("privacy");
@@ -329,14 +375,15 @@ const workspace = (() => {
       "home",
       "首页",
       `<div class="ws-home">
-      <div class="ws-welcome"><h1>记忆中控台</h1><div class="fill"></div>
+      <div class="md-hero"><div class="md-lookup"><div class="ws-welcome"><h1>记忆空间</h1><div class="fill"></div>
         ${btn("RotateCcw", "刷新", "reloadData")}</div>
       <form id="wsLookup" role="search">
-        ${I("Search")}<input type="search" placeholder="搜索记忆或输入问题" aria-label="搜索记忆或输入问题" autocomplete="off" maxlength="2000">
+        ${I("Search")}<input type="search" placeholder="搜索记忆或提问" aria-label="搜索记忆或输入问题" autocomplete="off" maxlength="2000">
         <button type="submit" value="search" class="primary">搜索</button>
         <button type="submit" value="ask">${I("MessageSquareText")}问记忆</button>
       </form>
-      <div id="wsMode">正在读取后台状态…</div>
+      </div>${graphLink()}</div>
+      <div id="wsMode" role="status">正在读取后台状态…</div>
       ${newest ? `<div class="ws-inbox pending">${I("Inbox")}
         <div><h2>${num(drafts.length)} 条草稿待审核</h2><p class="truncate">${esc(newest.title || "未命名草稿")}</p></div>
         ${action("开始审核", "route reviews", "ArrowRight", "action")}</div>` : ""}
