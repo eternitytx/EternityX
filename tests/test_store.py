@@ -349,6 +349,29 @@ class MemoryTests(unittest.TestCase):
             invoke.assert_called_once_with("记忆片段")
             self.assertFalse(self.s.state(self.owner)["notes"])
 
+    def test_studio_precomputed_source_summary(self):
+        from types import SimpleNamespace
+        import studio_graph
+
+        cache = studio_graph.Snapshots(SimpleNamespace(store=self.s))
+        other = self.grant("B", "Studio", "studio", True)
+        with self.s.db(True) as db:
+            studio_graph.install(db)
+            db.execute("INSERT INTO sources VALUES(" + ",".join(["?"] * 18) + ")",
+                       ("s", "k", "h", "", "", "", "", "project", "A", "private",
+                        "work", "library", "title", "text", "", "", "", ""))
+            self.assertEqual(cache.source_summary(db, self.owner, None), (1, 1))
+            counts = {}
+            cache.source_summary(db, self.owner, counts)
+            self.assertEqual(counts, {"work": 1})
+            self.assertEqual(cache.source_summary(db, other, None), (0, None))
+            db.execute("UPDATE sources SET scope='shared', category='topic'")
+            counts = {}
+            self.assertEqual(cache.source_summary(db, other, counts), (1, 1))
+            self.assertEqual(counts, {"topic": 1})
+            db.execute("DELETE FROM sources")
+            self.assertEqual(cache.source_summary(db, self.owner, None), (0, None))
+
     def test_auth_and_http_revocation(self):
         with TestClient(app_for(self.s, 19741)) as http:
             self.assertEqual(http.get("/v1/studio/state").status_code, 401)

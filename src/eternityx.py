@@ -26,7 +26,7 @@ from starlette.routing import Route
 import http_api
 import web_portal
 import spaces
-from file_guard import configured
+from file_guard import configured, local_scan
 import library
 import pending_drafts
 from adapters.eternityx.drafts import DraftError
@@ -258,20 +258,28 @@ def app_for(store, port, network=None, *, agent_providers=None):
 
     @app.post("/v1/login")
     def login(p: Ticket):
-        c = store.auth(p.ticket, True)
-        review = c["client"] == image_library.REVIEW
-        return {
-            "token": store.issue(
-                c["user"],
-                c["project"],
-                image_library.REVIEW if review else "Studio",
-                "studio",
-                True,
-                False,
-                900 if review else 12 * 3600,
-                register=False,
-            )
-        }
+        # Consume the verified ticket and issue its scoped session atomically.
+        # No gap between the two writes for background work or membership changes.
+        with studio_timing.phase("exchange"), store.db(True) as db, local_scan():
+            c = store.auth(p.ticket, True, _db=db)
+            review = c["client"] == image_library.REVIEW
+            try:
+                token = store.issue(
+                    c["user"],
+                    c["project"],
+                    image_library.REVIEW if review else "Studio",
+                    "studio",
+                    True,
+                    False,
+                    900 if review else 12 * 3600,
+                    register=False, _db=db,
+                )
+            except PermissionError as exc:
+                # A revoked membership still consumes this single-use ticket.
+                denied = exc
+            else:
+                return {"token": token}
+        raise denied
 
     @app.get("/v1/capabilities")
     def capabilities(c=Depends(actor)):

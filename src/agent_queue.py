@@ -294,7 +294,7 @@ class Queue:
             identity,
         ).fetchone()[0]
         return dict(
-            running=len(self.workers) == 2
+            running=len(self.workers) == 3
             and all(t.is_alive() for t in self.workers)
             and not self.stop.is_set(),
             pending=pending,
@@ -598,10 +598,20 @@ class Queue:
                 LOG.warning("Agent scheduling deferred (%s)", type(exc).__name__)
             self.wake[cloud].wait(2 if not cloud else 15)
 
+    def _start_worker(self, cloud, queued):
+        # Let the initial workspace and graph warm before periodic scans contend
+        # for the writer. Explicit work and shutdown interrupt the idle wait.
+        if not queued:
+            self.wake[cloud].wait(8 if cloud else 5)
+        if not self.stop.is_set():
+            self.loop(cloud)
+
     @asynccontextmanager
     async def running(self):
         # One EternityX service per data directory. A restart never replays cloud consent.
         self.stop.clear()
+        for event in self.wake.values():
+            event.clear()
         with self.store.db(True) as db:
             ledger.recover(db)
             astra_register.recover(db)
@@ -623,11 +633,12 @@ class Queue:
                    updated=? WHERE state IN ('queued','checking','thinking','verifying')""",
                 (stamp(),),
             )
+            queued = db.execute("SELECT 1 FROM agent_jobs WHERE state='queued' LIMIT 1").fetchone() is not None
         await asyncio.to_thread(self.maintain_archive, force=True)
         workers = [
             threading.Thread(
-                target=self.loop,
-                args=(cloud,),
+                target=self._start_worker,
+                args=(cloud, queued and not cloud),
                 name="eternityx-" + ("model" if cloud else "local"),
                 daemon=True,
             )

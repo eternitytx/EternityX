@@ -8,6 +8,7 @@ import threading
 import time
 
 import atlas
+import library
 import evolution
 import file_guard
 from ranking import require_reader
@@ -41,6 +42,14 @@ def install(db):
       DELETE FROM studio_graph_parts WHERE project=OLD.project AND owner=OLD.user;
     END;
     """)
+    # Shared sources may belong to another owner. Invalidate counts for
+    # every viewer transactionally, including source moves and replacements.
+    db.execute("""CREATE TABLE IF NOT EXISTS studio_source_clock(
+                id INTEGER PRIMARY KEY CHECK(id=1), stamp BLOB NOT NULL)""")
+    db.execute("INSERT OR IGNORE INTO studio_source_clock VALUES(1,randomblob(16))")
+    for op in ("INSERT", "UPDATE", "DELETE"):
+        db.execute(f"""CREATE TRIGGER IF NOT EXISTS studio_sources_{op} AFTER {op} ON sources
+                    BEGIN UPDATE studio_source_clock SET stamp=randomblob(16) WHERE id=1; END""")
     for table in _INPUTS + ["project_records", "r02_fields", "managed_refs", "agent_dispatch"]:
         fields = {r[1] for r in db.execute(f"PRAGMA table_info({table})")}
         if not fields:
@@ -218,6 +227,26 @@ class Snapshots:
         self.ready = {}
         self.lock = threading.Lock()
         self.pending = {}
+        self.summaries = {}
+
+    def source_summary(self, db, actor, categories):
+        # The graph worker fills this as part of its normal version check.
+        # Cache only aggregates, never source text, sessions or access decisions.
+        tag = file_guard.local_context_tag("studio-sources")
+        if not db.in_transaction or not actor["private"]:
+            return library.summary(db, actor, categories=categories)
+        who = actor["project"], actor["user"]
+        stamp = db.execute("SELECT stamp FROM studio_source_clock WHERE id=1").fetchone()[0]
+        key = stamp, tag
+        entry = self.summaries.get(who)
+        if entry is None or entry[0] != key:
+            counts = {}
+            result = library.summary(db, actor, categories=counts)
+            entry = key, result, counts
+            self.summaries[who] = entry
+        if categories is not None:
+            categories.update(entry[2])
+        return entry[1]
 
     def _key(self, db, actor, graph_version=None):
         if (actor.get("access") != "studio" or not actor.get("private") or not actor.get("id")
@@ -291,6 +320,8 @@ class Snapshots:
                 WHERE c.access='studio' AND c.private=1 AND (c.expires=0 OR c.expires>?)
                   AND c.client<>'Studio Picture Review' ORDER BY c.created""", (time.time(),))]
         active = {(a["project"], a["user"]): a for a in actors}
+        for who in set(self.summaries) - active.keys():
+            self.summaries.pop(who, None)
         for who in set(self.ready) - active.keys():
             self.ready.pop(who, None)
             self.pending.pop(who, None)

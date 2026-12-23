@@ -53,17 +53,26 @@ def eligibility(c, admin=False):
     )
 
 
-def counts(db, c):
+def summary(db, c, *, categories=None):
+    """Read the visible source version and optional Studio counts in one pass."""
     sql, args = eligibility(c, True)
-    return {
-        r[0]: r[1]
-        for r in db.execute(
-            "SELECT category,COUNT(*) FROM sources WHERE "
-            + sql
-            + " GROUP BY category ORDER BY COUNT(*) DESC,category",
-            args,
-        )
-    }
+    if categories is None:
+        return tuple(db.execute("SELECT count(*),max(rowid) FROM sources WHERE " + sql, args).fetchone())
+    total, last = 0, None
+    for category, count, latest in db.execute(
+        "SELECT category,count(*),max(rowid) FROM sources WHERE " + sql
+        + " GROUP BY category ORDER BY count(*) DESC,category", args
+    ):
+        categories[category] = count
+        total += count
+        last = latest if last is None else max(latest, last)
+    return total, last
+
+
+def counts(db, c):
+    categories = {}
+    summary(db, c, categories=categories)
+    return categories
 
 
 def search(

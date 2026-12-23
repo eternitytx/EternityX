@@ -21,6 +21,7 @@ from file_guard import known
 from ranking import VectorIndex, feature_cache, fragments, rank, require_reader, terms
 from sharing import decide, pending_reason
 import library
+import studio_timing
 import automation_policy
 import memory_events
 import dossier
@@ -207,6 +208,7 @@ class Store:
         *,
         register=True,
         network=False,
+        _db=None,
     ):
         if not all(
             isinstance(v, str)
@@ -225,7 +227,7 @@ class Store:
             raise PermissionError("Studio 身份不能用于网络接口")
         key = "rka_" + secrets.token_urlsafe(33) if network else secrets.token_urlsafe(36)
         uid = new_id()
-        with self.db(True) as db:
+        with (self.db(True) if _db is None else nullcontext(_db)) as db:
             if not db.execute(
                 "SELECT 1 FROM members WHERE project=? AND user=?", (project, user)
             ).fetchone():
@@ -256,8 +258,8 @@ class Store:
                 db.execute("INSERT INTO network_grants VALUES(?)", (uid,))
         return key
 
-    def auth(self, key, ticket=False, *, network=False, web_label=None, device=False):
-        with self.db(ticket) as db:
+    def auth(self, key, ticket=False, *, network=False, web_label=None, device=False, _db=None):
+        with (self.db(ticket) if _db is None else nullcontext(_db)) as db:
             c = db.execute(
                 "SELECT *,EXISTS(SELECT 1 FROM network_grants WHERE client_id=clients.id) AS network FROM clients WHERE hash=?",
                 (digest(key),),
@@ -908,7 +910,7 @@ class Store:
     def version(self, db, c):
         return self._versions(db, c)[0]
 
-    def _versions(self, db, c):
+    def _versions(self, db, c, *, categories=None):
         # Scope the change signal to exactly what the current member may see.
         if c["access"] != "studio":
             raise PermissionError("仅限管理界面")
@@ -932,10 +934,10 @@ class Store:
             "SELECT id FROM clients WHERE project=? AND user=? AND access IN ('read','write') ORDER BY id",
             identity,
         )
-        where, args = library.eligibility(c, True)
-        docs = tuple(
-            db.execute("SELECT count(*),max(rowid) FROM sources WHERE " + where, args).fetchone()
-        )
+        graph_cache = getattr(getattr(self, "_catalog_queue", None), "graph", None)
+        with studio_timing.phase("library"):
+            docs = (graph_cache.source_summary(db, c, categories) if graph_cache is not None
+                    else library.summary(db, c, categories=categories))
         # The activity feed advances on every retrieval. A read does not change
         # the graph. Derive both signals from this one authorized transaction.
         if c["private"] and getattr(self, "_catalog_queue", None) is not None:
@@ -954,7 +956,8 @@ class Store:
             db.execute("BEGIN")
             import draft_review
             import astra_decisions
-            notes = self.visible(db, c)
+            with studio_timing.phase("notes"):
+                notes = self.visible(db, c)
             for row in dossier.rows(db, c, False):
                 notes[row["id"]]["record"] = json.loads(row["payload"])
             calls = []
@@ -1018,7 +1021,9 @@ class Store:
             pref = db.execute(
                 "SELECT value FROM prefs WHERE user=? AND project=?", (c["user"], c["project"])
             ).fetchone()
-            version, graph_version = self._versions(db, c)
+            categories = {}
+            with studio_timing.phase("state_version"):
+                version, graph_version = self._versions(db, c, categories=categories)
             queue = getattr(self, "_catalog_queue", None)
             graph = queue.graph.inline(db, c, graph_version) if with_graph and graph_version and queue else None
             return dict(
@@ -1031,7 +1036,7 @@ class Store:
                 notes=list(notes.values()),
                 draft_reviews=draft_review.view(db,c,notes),
                 decisions=astra_decisions.history(db,c,notes),
-                library=library.counts(db, c),
+                library=categories,
                 calls=calls,
                 clients=clients,
                 prefs=json.loads(pref[0]) if pref else {},
