@@ -326,7 +326,9 @@ const workspace = (() => {
     if (!root) return;
     const live=()=>root.isConnected && snapshot===store;
     try {
-      const data=await discoverySnapshot();
+      const prepared = await branches.homeProjects();
+      if (!live()) return;
+      const data = prepared || await discoverySnapshot();
       if (!live()) return;
       const {journeys,suggestions,proposals}=projectOptions(data);
       const total=projectTotal(journeys);
@@ -349,10 +351,25 @@ const workspace = (() => {
         : `<p class="description">${!data.enabled?"开启项目发现后，可以按私人记忆中的项目线索生成建议。":data.pending?"正在分析 "+Number(data.pending)+" 条记忆。":"暂无可合并的依据。先添加一条带项目名称的记录。"}</p>
            ${data.enabled ? action("新建项目记录","newMilestone","Plus","action") : action("配置项目发现","route projects","ArrowRight","action")}`}`;
       const visible=[lead,...listed];
-      root.onclick=e=>{
+      root.onclick=async e=>{
         const b=e.target.closest("button");
         if (!b || !live()) return;
-        if (b.hasAttribute("data-build")) evolutionPreview(data,visible[b.dataset.build]);
+        if (b.hasAttribute("data-build")) {
+          // The graph is display-only. Open the editor with a freshly
+          // authorized project version and reselect by project and branch.
+          const ready = () => live() && b.isConnected && !modal.open;
+          if (b.disabled || !ready()) return;
+          b.disabled = true;
+          try {
+            const fresh = await api("studio/discovery", {op:"overview"}, "POST", ready);
+            if (ready()) evolutionPreview(discoveryView(fresh), visible[b.dataset.build]);
+          } catch {
+            if (ready()) notice("未能核对最新项目依据，请重试。");
+          } finally {
+            if (b.isConnected) b.disabled = false;
+          }
+          return;
+        }
         if (b.hasAttribute("data-follow")) {
           const p=visible[b.dataset.follow];
           dossierDialog({topic:p.name,branch:p.branch,journey:p.key});
@@ -515,11 +532,35 @@ const workspace = (() => {
       };
     }
     if (!changes.contains(document.activeElement)) changes.innerHTML = recentChanges(data.learning.items);
-    if (!section.contains(document.activeElement) && !section.querySelector("details[open],.au-catalog[aria-busy]")) {
-      section.innerHTML = window.eternityxAutomation.home(data);
+    const details = $("#wsDetails");
+    const full = value => {
+      details.ontoggle = null;
+      section.innerHTML = window.eternityxAutomation.home(value);
       arrangeOverview(section);
-      const catalog = window.eternityxAutomation.bindCatalog(section,data);
-      window.eternityxAutomation.bindCurator(section,catalog);
+      const catalog = window.eternityxAutomation.bindCatalog(section, value);
+      window.eternityxAutomation.bindCurator(section, catalog);
+    };
+    if (!section.contains(document.activeElement) && !section.querySelector("details[open],.au-catalog[aria-busy]")) {
+      if (data.catalog !== null || data.curator !== null) full(data);
+      else {
+        const request = homeRequest;
+        const live = () => section.isConnected && request === homeRequest && current === "home";
+        let loading = false;
+        section.textContent = "正在核对整理明细…";
+        details.ontoggle = async () => {
+          if (!details.open || !live() || loading) return;
+          loading = true;
+          try {
+            const next = await window.eternityxAutomation.read(live);
+            if (live()) full(next);
+          } catch (error) {
+            if (live()) section.textContent = window.eternityxAutomation.failure(error);
+          } finally {
+            loading = false;
+          }
+        };
+        if (details.open) details.ontoggle();
+      }
     }
     if (node.contains(document.activeElement)) return;
     const auto = exceptions.patrol;
@@ -547,7 +588,7 @@ const workspace = (() => {
     const request = ++homeRequest;
     const live = () => request === homeRequest && node.isConnected;
     try {
-      const data = await automation.read(live);
+      const data = await automation.read(live, !$("#wsDetails").open);
       if (live()) showOverview(data);
     } catch (error) {
       if (live()) overviewFailure(automation.failure(error));

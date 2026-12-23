@@ -229,9 +229,25 @@ const branches = (() => {
     offset = dx = dy = 0;
     zoom = 1;
   }
+  let loadedAt = 0;
+  async function homeProjects() {
+    const owner = graphOwner();
+    if (!store?.graph_prefetch || loadedFor !== owner) return;
+    if (state === "loading") await request?.done;
+    if (!store || owner !== graphOwner() || owner !== loadedFor ||
+        state !== "ready" || Date.now() - loadedAt >= 60000) return;
+    const projects = snapshot.projects;
+    if (projects?.enabled === false) return discoveryView(projects);
+    if (projects?.enabled && !projects.auto_status && !projects.archives?.length &&
+        Number.isSafeInteger(projects.home_pending) && projects.home_pending >= 0)
+      return discoveryView({...projects, pending:projects.home_pending});
+    if (projects?.home_status && Array.isArray(projects.auto_projects))
+      return discoveryView({...projects, auto_status:projects.home_status});
+  }
   function warm() {
     if (loadedFor !== graphOwner()) {
       loadedFor = graphOwner();
+      loadedAt = Date.now();
       treeSnapshot = undefined;
       const inline = store.graph_snapshot;
       delete store.graph_snapshot;
@@ -245,7 +261,7 @@ const branches = (() => {
       snapshot = empty;
       const ticket = (request = {});
       const live = () => ticket === request && loadedFor === graphOwner();
-      api("studio/caretaker", { op: "graph.snapshot" }, "POST", live)
+      ticket.done = api("studio/caretaker", { op: "graph.snapshot" }, "POST", live)
         .then((data) => {
           if (!live()) return;
           if (
@@ -488,5 +504,5 @@ const branches = (() => {
     if (target === current) open(target.parent || tree.root);
     else open(target);
   }
-  return { leave, invalidate, resume, focus, warm, prepare, selected, directory, mount, activate, relations };
+  return { leave, invalidate, resume, focus, warm, homeProjects, prepare, selected, directory, mount, activate, relations };
 })();

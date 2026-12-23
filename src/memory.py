@@ -10,7 +10,7 @@ import threading
 import time
 import uuid
 from collections import OrderedDict
-from contextlib import contextmanager, nullcontext
+from contextlib import closing, contextmanager, nullcontext
 from pathlib import Path
 
 import numpy as np
@@ -83,6 +83,7 @@ class Store:
         self.features = feature_cache()
         self.vectors = VectorIndex()
         self.search_gate = threading.Lock()
+        self._studio_reads = threading.BoundedSemaphore(2)
         # Access only under search_gate. No text, retrieval results or permissions.
         self.checked_context = OrderedDict()
         with self.db() as db:
@@ -155,6 +156,44 @@ class Store:
                 yield db
         finally:
             db.close()
+
+    @contextmanager
+    def studio_projection(self, actor, *, vectors=False):
+        """Keep expensive graph reads out of the live SQLite writer's commit path."""
+        if actor["access"] != "studio" or not actor["private"]:
+            raise PermissionError("仅限本人私人空间")
+        with self._studio_reads, local_scan(), self.db() as live:
+            live.execute("BEGIN")
+            require_reader(live, actor)
+            generation = live.execute("PRAGMA data_version").fetchone()[0]
+            # Bound memory even for unusually large archives. Keep the original
+            # transactional read on builds without SQLite serialization support.
+            names = ("main", "indexdb") if vectors else ("main",)
+            size = sum(live.execute(f"PRAGMA {name}.page_count").fetchone()[0] *
+                       live.execute(f"PRAGMA {name}.page_size").fetchone()[0] for name in names)
+            if size > 128 * 1024**2 or (vectors and not hasattr(live, "serialize")):
+                yield live
+                require_reader(live, actor)
+                return
+            with closing(sqlite3.connect(":memory:")) as view:
+                view.row_factory = sqlite3.Row
+                live.backup(view)
+                if vectors:
+                    view.execute("ATTACH DATABASE ':memory:' AS indexdb")
+                    view.deserialize(live.serialize(name="indexdb"), name="indexdb")
+                live.rollback()
+                view.execute("PRAGMA temp_store=MEMORY")
+                view.execute("PRAGMA query_only=ON")
+                view.execute("BEGIN")
+                import managed_evidence
+                with managed_evidence.studio_snapshot(view, (actor["project"], actor["user"])):
+                    yield view
+                # Before delivery, revalidate the actor against a fresh transaction.
+                live.execute("BEGIN")
+                require_reader(live, actor)
+                if live.execute("PRAGMA data_version").fetchone()[0] != generation:
+                    if self._versions(view, actor)[1] != self._versions(live, actor)[1]:
+                        raise ValueError("工作区已更新，请重新加载。")
 
     def issue(
         self,

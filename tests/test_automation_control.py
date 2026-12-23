@@ -54,6 +54,16 @@ class SpaceControl(TestCase):
     def cmd(self, command, **kw):
         return api.manage(self.queue, self.admin, command(**kw))
 
+    def test_compact_overview_uses_same_policy_without_home_projections(self):
+        full = self.cmd(api.Overview, op="overview")
+        with patch.object(api.curator, "overview", side_effect=AssertionError), \
+                patch.object(api.auto_catalog, "overview", side_effect=AssertionError):
+            data = self.cmd(api.Overview, op="overview", compact=True)
+        for key in ("project", "owner", "settings_version", "connections", "generation", "mode"):
+            self.assertEqual(data[key], full[key])
+        with self.assertRaises(PermissionError):
+            api.manage(self.queue, self.codex, api.Overview(op="overview", compact=True))
+
     def switch(self, mode, providers=(), **kw):
         options = dict(mode=mode, providers=list(providers), **kw)
         preview = self.cmd(api.Preview, op="preview", **options)

@@ -644,7 +644,7 @@ function openCurator(jobId) {
                   ? Math.max(0, page - 1)
                   : page;
           if (cmd === "init" || cmd === "home") {
-            await refresh();
+            await refresh(false, false, valid, true);
             if (!valid()) return;
           }
           const fresh = await send("list", { offset: nextPage * 12 });

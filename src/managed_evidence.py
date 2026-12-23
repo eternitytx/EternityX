@@ -6,6 +6,8 @@ quotes are reconstructed from current, permitted source revisions.
 
 import json
 import re
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 import agent_routing as routing
 import agent_tools as tools
@@ -17,7 +19,32 @@ import project_evidence
 from ranking import normalize
 
 
+_snapshot = ContextVar("studio_evidence_snapshot", default=None)
+
+
+@contextmanager
+def studio_snapshot(db, who):
+    """Share one calculation across batches in a single read-only Studio view."""
+    if not db.in_transaction or not db.execute("PRAGMA query_only").fetchone()[0]:
+        raise ValueError("Expected a read-only snapshot")
+    token = _snapshot.set((db, who, db.total_changes, {}))
+    try:
+        yield
+    finally:
+        _snapshot.reset(token)
+
+
 def weights(db, who):
+    view = _snapshot.get()
+    if (view and view[0] is db and view[1] == who and db.in_transaction
+            and view[2] == db.total_changes):
+        if "weights" not in view[3]:
+            view[3]["weights"] = _weights(db, who)
+        return view[3]["weights"].copy()
+    return _weights(db, who)
+
+
+def _weights(db, who):
     actor = dict(project=who[0], user=who[1], private=True, access="studio")
     hints = dict(evolution.hints(db, actor))
     exclusions = getattr(evolution, "projection_exclusions", None)

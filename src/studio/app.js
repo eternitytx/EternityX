@@ -106,16 +106,17 @@ function sharedCheck(path, body, live) {
   const current = () => token === session &&
     (state === store || (state && state.user === store?.user && state.project === store?.project &&
       state.protection_epoch === store?.protection_epoch));
-  let batch = pendingChecks.get(path);
+  const key = body?.compact ? path + ":compact" : path;
+  let batch = pendingChecks.get(key);
   if (!batch?.current()) {
     const callers = [];
     const valid = () => current() && callers.some(fn => !fn || fn());
     const request = new Promise(resolve => setTimeout(resolve, 0)).then(() => {
-      if (pendingChecks.get(path) === batch) pendingChecks.delete(path);
+      if (pendingChecks.get(key) === batch) pendingChecks.delete(key);
       if (valid()) return api(path, body, body ? "POST" : "GET", valid, undefined, true);
     });
     batch = { callers, current, request };
-    pendingChecks.set(path, batch);
+    pendingChecks.set(key, batch);
   }
   batch.callers.push(live);
   return batch.request.then(data => current() && (!live || live()) ? data : undefined);
@@ -123,7 +124,8 @@ function sharedCheck(path, body, live) {
 async function api(path, body, method = body ? "POST" : "GET", stillCurrent, cancelSignal, dispatched = false) {
   if (!dispatched && !cancelSignal && (
       (path === "studio/version" && method === "GET" && !body) ||
-      (path === "studio/automation" && method === "POST" && body?.op === "overview" && Object.keys(body).length === 1)))
+      (path === "studio/automation" && method === "POST" && body?.op === "overview" &&
+       (Object.keys(body).length === 1 || (body.compact === true && Object.keys(body).length === 2)))))
     return sharedCheck(path, body, stillCurrent);
   const sessionAtSend = token;
   const r = await fetch(studioPath(path), {
@@ -134,8 +136,10 @@ async function api(path, body, method = body ? "POST" : "GET", stillCurrent, can
     signal: cancelSignal || AbortSignal.timeout(
       path === "studio/caretaker" && body?.op === "consult" ? 90000 :
       path === "studio/automation" && ["astra_full","astra_reasons","suggestions"].includes(body?.op) ? 60000 :
+      path === "studio/state" && !store ? 60000 :
+      path === "studio/caretaker" && body?.op === "graph.snapshot" ? 60000 :
       path === "studio/discovery" ? 35000 :
-      path === "studio/automation" && body?.op === "overview" ? 20000 :
+      path === "studio/automation" && body?.op === "overview" ? 45000 :
       path === "studio/model-gateway" ? 55000 :
       path === "studio/refine" ? 32000 : 12000),
     headers: {
@@ -3771,7 +3775,7 @@ function deviceManager() {
     root.querySelectorAll("button,input").forEach(b => b.disabled = true);
     status.textContent = reading ? "正在读取设备与连接…" : "正在更新设备…";
     const read = async () => {
-      const data = await window.eternityxAutomation?.read(live);
+      const data = await window.eternityxAutomation?.read(live, true);
       return data?.owner === user && data.project === project && unique(data.connections) ? data : null;
     };
     try {

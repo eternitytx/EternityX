@@ -1,6 +1,7 @@
 """Local EternityX server and operator CLI."""
 
 import runtime_config
+from ranking import require_reader
 import argparse
 import json
 import os
@@ -31,6 +32,7 @@ import pending_drafts
 from adapters.eternityx.drafts import DraftError
 from assist import Assistant
 import studio_agent
+import studio_timing
 import session_context
 import studio_images
 import image_features
@@ -169,7 +171,7 @@ def app_for(store, port, network=None, *, agent_providers=None):
             or "transfer-encoding" in req.headers
         ):
             return JSONResponse({"detail": "请求过大"}, 413)
-        r = await next_handler(req)
+        r = await studio_timing.dispatch(req, next_handler)
         r.headers.update(
             {
                 "Cache-Control": "no-store",
@@ -202,7 +204,8 @@ def app_for(store, port, network=None, *, agent_providers=None):
             return request.scope["eternityx_actor"]
         if not authorization or authorization.scheme.lower() != "bearer":
             raise HTTPException(401, "需要凭证", headers={"WWW-Authenticate": "Bearer"})
-        return store.auth(authorization.credentials)
+        with studio_timing.phase("auth"):
+            return store.auth(authorization.credentials)
 
     def admin(c=Depends(actor)):
         if c["access"] != "studio":
@@ -440,9 +443,12 @@ def app_for(store, port, network=None, *, agent_providers=None):
     def version(c=Depends(admin)):
         with store.db() as db:
             db.execute("BEGIN")
-            return {"version": store.version(db, c)}
+            require_reader(db, c)
+            with studio_timing.phase("version"):
+                return {"version": store.version(db, c)}
 
     @app.get("/v1/studio/state")
+    @studio_timing.phase("state")
     def state(request: Request, c=Depends(admin)):
         local_login = False
         if network and network.web and c["client"] == "Studio":

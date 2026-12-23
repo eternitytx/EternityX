@@ -19,6 +19,7 @@ import filing
 import auto_catalog
 import catalog_view
 import curator
+import studio_timing
 import keeper_state
 import learn_api
 import learn_store as records
@@ -38,6 +39,7 @@ LABELS = {"legacy": "沿用旧设置", "paused": "暂停", "local": "仅本地",
 
 class Overview(records.Strict):
     op: Literal["overview"]
+    compact: bool = False
 
 
 class AstraFullPage(records.Strict):
@@ -601,7 +603,7 @@ def switch(db, who, queue, cmd):
     return dict(mode=cmd.mode, generation=generation, updated=at)
 
 
-def dashboard(db, queue, who):
+def dashboard(db, queue, who, *, compact=False):
     from keeper import report
 
     row = policy.record(db, who)
@@ -691,8 +693,8 @@ def dashboard(db, queue, who):
         events=memory_events.stats(db, who),
         managed=managed,
         daily=astra_daily.overview(db, who, queue),
-        catalog=auto_catalog.overview(db, who, queue),
-        curator=curator.overview(db, who, queue),
+        catalog=None if compact else auto_catalog.overview(db, who, queue),
+        curator=None if compact else curator.overview(db, who, queue),
         recovery_hints=managed_learning.recovery_hints(db, who),
         usage=totals,
         projects=project_changes,
@@ -706,15 +708,18 @@ def manage(queue, actor, cmd):
         raise PermissionError("仅本人私人空间的管理凭证可以调整整理方式。")
     who = records.identity(actor)
     writing = isinstance(cmd, (Apply, Review, SemanticReview, Replay, Setting, CatalogChange))
-    with queue.store.db(writing) as db, local_scan():
-        if not writing:
+    snapshot = isinstance(cmd, Overview) and hasattr(queue.store, "studio_projection")
+    connection = queue.store.studio_projection(actor, vectors=True) if snapshot else queue.store.db(writing)
+    with connection as db, local_scan():
+        if not writing and not db.in_transaction:
             db.execute("BEGIN")
         import agent_queue
 
         if not agent_queue.authorized(db, who, actor["id"]):
             raise PermissionError("管理会话已过期或离开当前空间。")
         if isinstance(cmd, Overview):
-            return dashboard(db, queue, who)
+            with studio_timing.phase("compact" if cmd.compact else "full"):
+                return dashboard(db, queue, who, compact=cmd.compact)
         if isinstance(cmd, Preview):
             return preview(db, who, queue, cmd)
         if isinstance(cmd, AstraFullPage):

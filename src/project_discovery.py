@@ -361,8 +361,9 @@ def manage(store, actor, cmd, providers=None, *, queue=None):
     if not actor["private"] or actor["access"] != "studio":
         raise PermissionError("仅限本人私人空间")
     reading = cmd.op in ("overview", "handover", "impact")
-    with store.db(not reading) as db:
-        if reading:
+    snapshot = cmd.op == "overview"
+    with (store.studio_projection(actor, vectors=True) if snapshot else store.db(not reading)) as db:
+        if reading and not snapshot:
             db.execute("BEGIN")
         if not db.execute("SELECT 1 FROM members WHERE project=? AND user=?", who).fetchone():
             raise PermissionError("空间不可用")

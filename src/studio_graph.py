@@ -149,6 +149,8 @@ def _projects(db, actor, queue):
         links = []
         for row in group["links"]:
             link = _pick(row, "id revision branch state conflict reason")
+            if row.get("derived"):
+                link["derived"] = True
             if row.get("anchors"):
                 link["anchors"] = refs(row["anchors"])
             if row.get("support"):
@@ -160,11 +162,23 @@ def _projects(db, actor, queue):
         result["auto_projects"] = [dict(_pick(p, "identity name branch"), refs=refs(p["refs"]))
                                    for p in view.get("auto_projects") or []]
         result["auto_status"] = bool(view.get("auto_status"))
+        # The home panel needs counts and state, not the project editor.
+        # Never replace a redacted project preview with original note text.
+        if (view.get("auto_status") and not any("preview" in ref
+                for project in view.get("auto_projects") or [] for ref in project["refs"])):
+            result["home_status"] = _pick(view["auto_status"],
+                "hour state origin day scanned eligible analyzed excluded")
         result["auto_families"] = [
             dict(_pick(f, "name branch parent"), children=[
                 dict(identity=e["identity"], evidence=refs(e["evidence"])) for e in f["children"]])
             for f in view.get("auto_families") or []]
     else:
+        # Plain links need only the same pending count as the overview.
+        # Private archives may have separate presentation rules.
+        if not view.get("archives"):
+            result["home_pending"] = db.execute(
+                "SELECT count(*)" + project_discovery.PENDING + " AND n.project=? AND n.owner=?",
+                who).fetchone()[0]
         result["archives"] = [dict(_pick(p, "name branch"), evidence=refs(p.get("evidence", [])),
                                    timeline=refs(p.get("timeline", []))) for p in view.get("archives", [])]
         result["semantics"] = dict(items=[
@@ -222,11 +236,14 @@ class Snapshots:
             return entry[1]
 
     def _lookup(self, actor):
+        # Never scan the library for an entry which does not exist. The
+        # build still validates the reader before projection and delivery.
+        entry = self.ready.get((actor["project"], actor["user"]))
+        if entry is None:
+            return
         with self.store.db() as db:
             db.execute("BEGIN")
-            key = self._key(db, actor)
-            entry = self.ready.get(key[0])
-            if entry and entry[0] == key:
+            if entry[0] == self._key(db, actor):
                 return entry[1]
 
     @file_guard.local_scan()

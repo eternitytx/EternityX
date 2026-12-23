@@ -78,7 +78,7 @@ EXTENSIONS = {
     "docs": {".md"}, "scripts": {".py", ".sh"},
 }
 REQUIRED = {
-    *PLUGIN, "src/studio_graph.py", "docs/install.html",
+    *PLUGIN, "src/studio_graph.py", "src/studio_timing.py", "docs/install.html",
     *BRAND_ART, "README.en.md",
     "LICENSE", "THIRD_PARTY_NOTICES.md", "scripts/docker.sh",
     "README.md", "src/eternityx.py", "src/deploy_config.py", "src/runtime_config.py", "scripts/package_release.py", "requirements.lock",

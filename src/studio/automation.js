@@ -53,16 +53,18 @@ window.eternityxAutomation = (() => {
     const login = token, { user, project } = store;
     return () => root.isConnected && token === login && store?.user === user && store?.project === project;
   }
-  async function read(live) {
+  async function read(live, compact = false) {
+    const request = compact ? { op: "overview", compact: true } : { op: "overview" };
     let d;
     try {
-      d = await send({ op: "overview" }, live);
+      d = await send(request, live);
     } catch (error) {
-      if (!(error instanceof TypeError || error?.name === "TimeoutError" ||
+      // A timed-out projection can still be running on the server.
+      if (!(error instanceof TypeError ||
           [500,502,503,504].includes(error?.status))) throw error;
       await new Promise(resolve => setTimeout(resolve, 400));
       if (!live()) return;
-      d = await send({ op: "overview" }, live);
+      d = await send(request, live);
     }
     if (!live()) return;
     if (!d || d.project !== store.project || d.owner !== store.user || !Object.hasOwn(modes, d.mode) ||
@@ -78,7 +80,8 @@ window.eternityxAutomation = (() => {
   // an authorization denial as an older service or keep a prior policy visible.
   async function optional(live, onFailure) {
     try {
-      return await read(live);
+      // Settings and status panels never render the home catalog or curator.
+      return await read(live, true);
     } catch (e) {
       if (e?.status === 401 || e?.status === 403) throw e;
       if (live()) onFailure?.(failure(e));
