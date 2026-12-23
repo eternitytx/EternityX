@@ -602,19 +602,18 @@ class Queue:
     def studio_opening(self):
         self._studio_activity = time.monotonic()
 
+    def wait_for_opening(self, wake, quiet):
+        # Only periodic work waits. Bounded even when many tabs are open.
+        started = time.monotonic()
+        while not self.stop.is_set():
+            latest = min(started + 10, max(started, self._studio_activity))
+            delay = latest + quiet - time.monotonic()
+            if delay <= 0 or wake.wait(delay):
+                break
+
     def _start_worker(self, cloud, queued):
-        # Let the initial workspace and graph warm before periodic scans contend
-        # for the writer. Explicit work and shutdown interrupt the idle wait.
         if not queued:
-            # Start once Studio has gone quiet, with a firm limit even if
-            # multiple tabs keep opening. Never delay a subsequent tick.
-            started = time.monotonic()
-            quiet = 8 if cloud else 5
-            while not self.stop.is_set():
-                latest = min(started + 10, max(started, self._studio_activity))
-                delay = latest + quiet - time.monotonic()
-                if delay <= 0 or self.wake[cloud].wait(delay):
-                    break
+            self.wait_for_opening(self.wake[cloud], 8 if cloud else 5)
         if not self.stop.is_set():
             self.loop(cloud)
 

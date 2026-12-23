@@ -908,12 +908,18 @@ class Store:
             return hits
 
     def version(self, db, c):
-        return self._versions(db, c)[0]
+        with local_scan():
+            return self._versions(db, c)[0]
 
     def _versions(self, db, c, *, categories=None):
         # Scope the change signal to exactly what the current member may see.
         if c["access"] != "studio":
             raise PermissionError("仅限管理界面")
+        queue = getattr(self, "_catalog_queue", None)
+        if c["private"] and getattr(queue, "graph", None) is not None:
+            import studio_graph
+            return studio_graph.workspace_versions(db, c, queue, categories)
+        # Standalone stores and shared-only viewers retain scoped projections.
         where, args = self.permission(c)
         notes = tuple(
             db.execute(
@@ -934,15 +940,8 @@ class Store:
             "SELECT id FROM clients WHERE project=? AND user=? AND access IN ('read','write') ORDER BY id",
             identity,
         )
-        graph_cache = getattr(getattr(self, "_catalog_queue", None), "graph", None)
         with studio_timing.phase("library"):
-            docs = (graph_cache.source_summary(db, c, categories) if graph_cache is not None
-                    else library.summary(db, c, categories=categories))
-        # The activity feed advances on every retrieval. A read does not change
-        # the graph. Derive both signals from this one authorized transaction.
-        if c["private"] and getattr(self, "_catalog_queue", None) is not None:
-            import studio_graph
-            notes += (studio_graph.version(db, identity, self._catalog_queue),)
+            docs = library.summary(db, c, categories=categories)
         client_ids = [r[0] for r in clients]
         version = digest(json.dumps((notes, docs, last[0] if last else None, client_ids)))[:24]
         graph = digest(json.dumps((identity, notes, docs, client_ids)))[:24] if c["private"] else None

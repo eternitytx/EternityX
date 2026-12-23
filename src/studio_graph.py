@@ -1,4 +1,5 @@
 """Studio's local, disposable graph. Never grants access or feeds retrieval."""
+from bisect import bisect_right
 from contextlib import contextmanager
 from datetime import datetime
 import hashlib
@@ -9,6 +10,7 @@ import time
 
 import atlas
 import library
+import studio_timing
 import evolution
 import file_guard
 from ranking import require_reader
@@ -42,6 +44,7 @@ def install(db):
       DELETE FROM studio_graph_parts WHERE project=OLD.project AND owner=OLD.user;
     END;
     """)
+    _install_workspace_clocks(db)
     # Shared sources may belong to another owner. Invalidate counts for
     # every viewer transactionally, including source moves and replacements.
     db.execute("""CREATE TABLE IF NOT EXISTS studio_source_clock(
@@ -75,6 +78,58 @@ def install(db):
                 END""")
 
 
+def _install_workspace_clocks(db):
+    # Installation is O(1) in existing records. Random generations survive
+    # rollback/restore without publishing a count of another member's edits.
+    db.execute("""CREATE TABLE IF NOT EXISTS studio_workspace_clock(
+        project TEXT NOT NULL, owner TEXT NOT NULL, channel TEXT NOT NULL,
+        stamp TEXT NOT NULL, PRIMARY KEY(project,owner,channel))""")
+    for table, channel, predicate in (
+        ("notes", "shared", "{r}.scope='shared' AND {r}.status='active'"),
+        ("sources", "shared", "{r}.scope='shared' AND {r}.lane='library'"),
+        ("clients", "access", "{r}.access IN ('read','write')"),
+        ("calls", "activity", "1"),
+    ):
+        owner = "''" if channel == "shared" else "{r}.user"
+        for op, ref in (("INSERT", "NEW"), ("DELETE", "OLD"), ("UPDATE", "OLD"), ("UPDATE", "NEW")):
+            db.execute(f"""CREATE TRIGGER IF NOT EXISTS studio_ws_{table}_{op}_{ref}
+                AFTER {op} ON {table} WHEN {predicate.format(r=ref)}
+                BEGIN INSERT INTO studio_workspace_clock
+                VALUES({ref}.project,{owner.format(r=ref)},'{channel}',hex(randomblob(16)))
+                ON CONFLICT(project,owner,channel) DO UPDATE SET stamp=excluded.stamp; END""")
+        if channel == "shared":
+            # INSERT OR REPLACE can silently remove a shared row without
+            # firing DELETE. Mark the previous audience before replacement.
+            db.execute(f"""CREATE TRIGGER IF NOT EXISTS studio_ws_{table}_replace
+                BEFORE INSERT ON {table} BEGIN
+                INSERT INTO studio_workspace_clock
+                SELECT p.project,'','shared',hex(randomblob(16)) FROM {table} p
+                WHERE p.id=NEW.id AND {predicate.format(r="p")}
+                ON CONFLICT(project,owner,channel) DO UPDATE SET stamp=excluded.stamp; END""")
+
+
+def _stamp(db, who, channel):
+    row = db.execute("""SELECT stamp FROM studio_workspace_clock
+                       WHERE project=? AND owner=? AND channel=?""", (*who, channel)).fetchone()
+    return row[0] if row else ""
+
+
+def workspace_versions(db, actor, queue, categories):
+    # Only private, authenticated Studio reads take this path. Content is
+    # still filtered on every state read. A version never conveys authority.
+    who = actor["project"], actor["user"]
+    if categories is not None:
+        with studio_timing.phase("library"):
+            queue.graph.source_summary(db, actor, categories)
+    with studio_timing.phase("clock"):
+        tag = file_guard.local_context_tag("graph")
+        inputs = (who, version(db, who, queue), tag.hex() if tag else "")
+        graph = hashlib.sha256(json.dumps(inputs).encode()).hexdigest()[:24]
+        activity = _stamp(db, who, "activity")
+        workspace = hashlib.sha256((graph + activity).encode()).hexdigest()[:24]
+    return workspace, graph
+
+
 def version(db, who, queue):
     row = db.execute("SELECT stamp FROM studio_graph_clock WHERE project=? AND owner=?", who).fetchone()
     current = getattr(queue, "_astra_indexes", {}).get(who)
@@ -82,16 +137,18 @@ def version(db, who, queue):
     # validity boundary must stop contributing even on an idle server.
     writers = tuple(r[0] for r in db.execute("""SELECT id FROM clients WHERE project=? AND user=?
         AND access='write' AND private=1 AND (expires=0 OR expires>?) ORDER BY id""", (*who,time.time())))
+    # Optional schemas may be installed after the worker starts. Keep the
+    # live audit boundary even when no trigger existed on their first write.
+    audit = None
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='r02_audit'").fetchone():
+        audit = db.execute("SELECT max(seq) FROM r02_audit WHERE project=? AND owner=?", who).fetchone()[0]
     windows = ()
     if db.execute("SELECT 1 FROM sqlite_master WHERE name='r02_fields'").fetchone():
-        windows = tuple(db.execute("""SELECT count(*),sum(f.revision),
-            sum(COALESCE(julianday(json_extract(f.payload,'$.valid_from')) <= julianday('now'),1)),
-            sum(COALESCE(julianday(json_extract(f.payload,'$.valid_until')) <= julianday('now'),0))
-            FROM r02_fields f JOIN notes n ON n.id=f.note AND n.revision=f.revision
-            WHERE n.project=? AND n.owner=? AND json_valid(f.payload)""", who).fetchone())
+        windows = queue.graph.validity(db, who, row[0] if row else "")
     # The Astra register may finish after the transaction which enqueued it.
     return (row[0] if row else "", current[0].hex() if current else "", writers, windows,
-            datetime.now(evolution.ZONE).date().isoformat())
+            datetime.now(evolution.ZONE).date().isoformat(), audit,
+            _stamp(db, (who[0], ""), "shared"), _stamp(db, who, "access"))
 
 
 class Parts:
@@ -228,6 +285,25 @@ class Snapshots:
         self.lock = threading.Lock()
         self.pending = {}
         self.summaries = {}
+        self.boundaries = {}
+
+    def validity(self, db, who, stamp):
+        # Keep only transition times, never a cached eligibility decision.
+        # Lazily created optional tables without triggers use a live read.
+        cached = self.boundaries.get(who)
+        if cached is None or cached[0] != stamp:
+            rows = db.execute("""SELECT julianday(json_extract(f.payload,'$.valid_from')),
+                    julianday(json_extract(f.payload,'$.valid_until'))
+                FROM r02_fields f JOIN notes n ON n.id=f.note AND n.revision=f.revision
+                WHERE n.project=? AND n.owner=? AND json_valid(f.payload)""", who)
+            edges = tuple(sorted(t for row in rows for t in row if t is not None))
+            if db.in_transaction and db.execute("""SELECT 1 FROM sqlite_master WHERE type='trigger'
+                    AND name='studio_graph_r02_fields_INSERT_NEW'""").fetchone():
+                self.boundaries[who] = stamp, edges
+        else:
+            edges = cached[1]
+        now = db.execute("SELECT julianday('now')").fetchone()[0]
+        return len(edges), bisect_right(edges, now)
 
     def source_summary(self, db, actor, categories):
         # The graph worker fills this as part of its normal version check.
@@ -311,7 +387,7 @@ class Snapshots:
             self.ready[who] = (key, result)
             return result
 
-    def tick(self):
+    def tick(self, *, summaries_only=False):
         with self.store.db() as db:
             actors = [dict(r) for r in db.execute("""
                 SELECT c.id,c.project,c.user,c.access,c.private,c.client,c.auto,c.expires,
@@ -320,6 +396,8 @@ class Snapshots:
                 WHERE c.access='studio' AND c.private=1 AND (c.expires=0 OR c.expires>?)
                   AND c.client<>'Studio Picture Review' ORDER BY c.created""", (time.time(),))]
         active = {(a["project"], a["user"]): a for a in actors}
+        for who in set(self.boundaries) - active.keys():
+            self.boundaries.pop(who, None)
         for who in set(self.summaries) - active.keys():
             self.summaries.pop(who, None)
         for who in set(self.ready) - active.keys():
@@ -343,13 +421,27 @@ class Snapshots:
                                                    (*who,json.dumps(self.pending[who],separators=(",",":"))))
                                         self.pending.pop(who,None)
                             continue
-                    self.read(actor, warm=True)
+                    # Prepare the small aggregate separately. Do not let a
+                    # cold graph rebuild block login or the first heartbeat.
+                    with self.store.db() as db:
+                        db.execute("BEGIN")
+                        require_reader(db, actor)
+                        self.source_summary(db, actor, None)
+                        if summaries_only:
+                            version(db, who, self.queue)
+                    if not summaries_only:
+                        self.read(actor, warm=True)
             except (PermissionError, ValueError):
                 self.ready.pop(who, None)
             except Exception as exc:
                 LOG.warning("Studio graph refresh deferred (%s)", type(exc).__name__)
 
     def run(self):
+        try:
+            self.tick(summaries_only=True)
+        except Exception:
+            LOG.warning("Studio summary warmup deferred")
+        self.queue.wait_for_opening(self.queue.stop, 7)
         while not self.queue.stop.is_set():
             try:
                 self.tick()

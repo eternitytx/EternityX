@@ -450,6 +450,7 @@ def app_for(store, port, network=None, *, agent_providers=None):
         return result
 
     @app.get("/v1/studio/version")
+    @studio_timing.phase("version_request")
     def version(c=Depends(admin)):
         with store.db() as db:
             db.execute("BEGIN")

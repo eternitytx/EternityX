@@ -349,6 +349,83 @@ class MemoryTests(unittest.TestCase):
             invoke.assert_called_once_with("记忆片段")
             self.assertFalse(self.s.state(self.owner)["notes"])
 
+    def test_studio_version_crosses_validity_without_writes(self):
+        from types import SimpleNamespace
+        import studio_graph
+
+        note = self.put()
+        q = SimpleNamespace(store=self.s)
+        with self.s.db(True) as db:
+            db.execute("CREATE TABLE r02_fields(note TEXT,revision INTEGER,payload TEXT)")
+            studio_graph.install(db)
+            db.execute("INSERT INTO r02_fields VALUES(?,1,?)",
+                       (note["id"], '{"valid_until":"2030-01-01T00:00:00Z"}'))
+        self.s._catalog_queue = q
+        q.graph = studio_graph.Snapshots(q)
+        with self.s.db(True) as db:
+            edge = db.execute("SELECT julianday('2030-01-01')").fetchone()[0]
+            before = edge - 1
+            db.create_function("julianday", 1, lambda value: before if value == "now" else (edge if value else None))
+            first = self.s.version(db, self.owner)
+            before = edge
+            expired = self.s.version(db, self.owner)
+            self.assertNotEqual(first, expired)
+            db.execute("UPDATE r02_fields SET payload='{}'")
+            self.assertNotEqual(expired, self.s.version(db, self.owner))
+            self.assertEqual(q.graph.boundaries[("project", "A")][1], ())
+
+    def test_workspace_clocks_are_transactional_and_scoped(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        import studio_graph
+
+        other = self.grant("B", "Studio", "studio", True)
+        q = SimpleNamespace(store=self.s)
+        with self.s.db(True) as db:
+            studio_graph.install(db)
+        self.s._catalog_queue = q
+        q.graph = studio_graph.Snapshots(q)
+
+        def read(actor):
+            with self.s.db() as db, patch.object(q.graph, "source_summary", side_effect=AssertionError):
+                db.execute("BEGIN")
+                sql = []
+                db.set_trace_callback(sql.append)
+                result = self.s.version(db, actor)
+                self.assertFalse(any("FROM notes " in statement or "FROM sources " in statement
+                                     for statement in sql))
+                return result
+
+        baseline = read(other)
+        initial = read(self.owner)
+        note = self.put()
+        self.assertNotEqual(initial, read(self.owner))
+        self.assertEqual(baseline, read(other))
+        state = self.s.state(self.owner)
+        self.assertEqual(state["version"], read(self.owner))
+        with self.s.db(True) as db:
+            db.execute("UPDATE notes SET scope='shared' WHERE id=?", (note["id"],))
+            self.assertNotEqual(baseline, self.s.version(db, other))
+            db.rollback()
+        self.assertEqual(baseline, read(other))
+        with self.s.db(True) as db:
+            db.execute("UPDATE notes SET scope='shared' WHERE id=?", (note["id"],))
+        shared = read(other)
+        self.assertNotEqual(baseline, shared)
+        with self.s.db(True) as db:
+            db.execute("""INSERT OR REPLACE INTO notes SELECT id,project,owner,client,title,body,kind,
+                       'private',status,related,revision,created,updated,idem,origin FROM notes WHERE id=?""",
+                       (note["id"],))
+        self.assertNotEqual(shared, read(other))
+        state = self.s.state(self.owner)
+        with self.s.db(True) as db:
+            db.execute("INSERT INTO calls VALUES('call','project','A','test','1','hello','[]')")
+        self.assertNotEqual(state["version"], read(self.owner))
+        self.assertEqual(state["graph_version"], self.s.state(self.owner)["graph_version"])
+        previous = read(self.owner)
+        self.grant("A", "Read only", "read")
+        self.assertNotEqual(previous, read(self.owner))
+
     def test_studio_precomputed_source_summary(self):
         from types import SimpleNamespace
         import studio_graph
