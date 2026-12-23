@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>安装 EternityX · Codex</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f5fa;--card:#fff;--ink:#1c1b2d;--sub:#625e73;--a:#573ab6;--line:#dedce8}
+@media(prefers-color-scheme:dark){:root{--bg:#121119;--card:#1e1d28;--ink:#f5f4fe;--sub:#c2bfd6;--a:#c5b8ff;--line:#403e51}}
+*{box-sizing:border-box}body{margin:auto;background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,sans-serif;max-width:700px;padding:8vh 20px}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}strong{font-size:22px;letter-spacing:-1px}
+h1{font-size:clamp(30px,6vw,44px);letter-spacing:-.04em;line-height:1.25;margin:1.5em 0 .4em}
+p,footer{color:var(--sub)}section{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;margin:24px 0}
+a{color:var(--a);text-underline-offset:4px}.go,button{display:inline-block;background:var(--a);color:var(--card);padding:10px 18px;border:0;border-radius:12px;font:inherit;font-weight:600;text-decoration:none;cursor:pointer}code{display:block;overflow-wrap:anywhere;background:var(--bg);padding:14px;border-radius:10px;margin:14px 0}
+summary{cursor:pointer}details{margin-top:18px}footer{font-size:14px}
+</style>
+<header><strong>EternityX</strong><a href="https://github.com/eternitytx/EternityX">GitHub ↗</a></header>
+<main>
+<h1>给 Codex 接上长期记忆</h1>
+<p>本机 macOS 或 Linux · Python 3.9+ · 支持插件的 Codex<br>已配置 EternityX MCP 或 Hooks 的主机，请保留原连接。</p>
+<section>
+<a class="go" href="codex://new?prompt=%E5%9C%A8%E5%BD%93%E5%89%8D%E4%B8%BB%E6%9C%BA%E6%A3%80%E6%9F%A5%E6%98%AF%E5%90%A6%E5%B7%B2%E6%9C%89%20EternityX%20MCP%E3%80%81%E9%85%8D%E5%A5%97%E6%8F%92%E4%BB%B6%E6%88%96%20Hooks%EF%BC%8C%E8%8B%A5%E6%9C%89%E5%88%99%E4%BF%9D%E7%95%99%E5%8E%9F%E9%85%8D%E7%BD%AE%E5%B9%B6%E5%81%9C%E6%AD%A2%E5%AE%89%E8%A3%85%E3%80%82%E5%90%A6%E5%88%99%E8%AF%B7%E4%BB%8E%20GitHub%20%E6%B7%BB%E5%8A%A0%20eternitytx%2FEternityX%20%E5%B8%82%E5%9C%BA%E5%B9%B6%E5%AE%89%E8%A3%85%E6%8F%92%E4%BB%B6%E3%80%82%E5%91%BD%E4%BB%A4%E4%B8%BA%20codex%20plugin%20marketplace%20add%20eternitytx%2FEternityX%20--ref%20main%20%26%26%20codex%20plugin%20add%20eternityx%40eternityx%20%E3%80%82%E5%AE%8C%E6%88%90%E5%90%8E%E6%8F%90%E7%A4%BA%E6%88%91%E5%9C%A8%E9%A1%B9%E7%9B%AE%E6%96%B0%E5%AF%B9%E8%AF%9D%E4%B8%AD%E8%BF%9E%E6%8E%A5%20EternityX%E3%80%82%E4%B8%8D%E8%A6%81%E8%AF%BB%E5%8F%96%E6%88%96%E7%B4%A2%E8%A6%81%E5%87%AD%E6%8D%AE%EF%BC%8C%E4%B8%8D%E8%A6%81%E8%87%AA%E5%8A%A8%E4%BF%A1%E4%BB%BB%20Hooks%E3%80%82">首次安装 · 在 Codex 中打开</a>
+<p>打开预填的安装请求，核对仓库并发送。Codex 会添加 GitHub 市场并安装插件。需要本机已安装 Codex CLI。</p>
+<a href="codex://plugins/install/eternityx?marketplace=eternityx">已添加市场？直接打开插件安装页 ↗</a>
+<details><summary>也可以在终端用一条命令安装</summary><code id="command">codex plugin marketplace add eternitytx/EternityX --ref main &amp;&amp; codex plugin add eternityx@eternityx</code>
+<button onclick="navigator.clipboard.writeText(document.querySelector('code').textContent).then(()=>this.textContent='已复制',()=>this.textContent='请手动复制上方命令')">复制安装命令</button></details>
+</section>
+<h2>在项目里完成配对</h2>
+<p>打开项目新对话，说「连接我的 EternityX」。在本机配对页填写服务器地址和 Studio 生成的一次性配对码，核对目录并选择是否自动记忆。回到 Studio 确认设备后，在 Codex 的 /hooks 审阅并信任钩子。</p>
+<p>本页不接收服务器地址、配对码或密钥。请勿在聊天中发送这些信息。</p>
+</main>
+<footer><a href="https://github.com/eternitytx/EternityX/blob/main/docs/codex-plugin.md">配对和卸载指南</a><a href="https://github.com/eternitytx/EternityX/blob/main/README.en.md">English guide</a></footer>
+</html>
