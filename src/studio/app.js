@@ -565,7 +565,29 @@ function restoreMemoryView(scope) {
 let refreshId = 0,
   checking = false,
   failedChecks = 0;
-async function refresh(initial = false, background = false, stillCurrent) {
+// Keep the graph (including pending reads) within one authenticated view.
+// The server stamp omits calls. Exact visible rows also cover redaction and
+// membership changes that may not change the aggregate revision count.
+const graphOwners = new WeakMap();
+function graphOwner(state = store) {
+  if (!state) return null;
+  if (!graphOwners.has(state)) graphOwners.set(state, {});
+  return graphOwners.get(state);
+}
+function sameGraph(next) {
+  if (!store || !store.graph_version || store.graph_version !== next.graph_version ||
+      store.sharedOnly || next.sharedOnly || store.user !== next.user || store.project !== next.project ||
+      store.protection_epoch !== next.protection_epoch || store.notes.length !== next.notes.length) return false;
+  return next.notes.every((n, i) => {
+    const prior = store.notes[i];
+    return n.id === prior.id && n.revision === prior.revision && n.status === prior.status &&
+      n.scope === prior.scope && n.owner === prior.owner && n.title === prior.title &&
+      n.kind === prior.kind && n.body === prior.body && n.updated === prior.updated &&
+      JSON.stringify(n.record) === JSON.stringify(prior.record) &&
+      JSON.stringify(n.related) === JSON.stringify(prior.related);
+  });
+}
+async function refresh(initial = false, background = false, stillCurrent, readOnly = false) {
   const current = ++refreshId;
   const saved = await api("studio/state", undefined, "GET", stillCurrent);
   const scope = initial ? await scopeForView(saved) : "";
@@ -576,6 +598,8 @@ async function refresh(initial = false, background = false, stillCurrent) {
     branches.leave(true);
     resetMemoryView();
     idx = category = categoryQuery = query = log = until = "";
+  } else if (!initial && (background || readOnly) && sameGraph(saved)) {
+    graphOwners.set(saved, graphOwner());
   } else if (store && !$("#graph")) branches.invalidate();
   store = saved;
   if (initial) {
@@ -2481,11 +2505,11 @@ function discoveryView(data) {
 }
 const discoveryReads = new WeakMap();
 function discoverySnapshot() {
-  const snapshot = store, session = token;
+  const snapshot = graphOwner(), session = token;
   const cached = discoveryReads.get(snapshot);
   if (cached && Date.now() - cached.at < 60000) return cached.request;
   const request = api("studio/discovery", {op:"overview", version:""}, "POST",
-    () => store === snapshot && token === session).then(discoveryView).catch(e => {
+    () => graphOwner() === snapshot && token === session).then(discoveryView).catch(e => {
       if (discoveryReads.get(snapshot)?.request === request) discoveryReads.delete(snapshot);
       throw e;
     });
@@ -2566,7 +2590,7 @@ function evolutionPreview(data, initial) {
       try {
         const next=await api("studio/discovery",{op:"accept",ids,version:data.version},"POST",live);
         if (!live()) return;
-        discoveryReads.delete(store);
+        discoveryReads.delete(graphOwner());
         branches.invalidate();
         const saved=projectOptions(next).journeys.find(q=>q.key===p.key);
         modal.close();
@@ -2891,7 +2915,7 @@ function discoveryPanel(root, onSelect, preferred) {
       const data = await (!view && action==="overview" && !preferred?.discover ? discoverySnapshot() : fresh().then(discoveryView));
       const current = data?.auto_status ? {mode:"managed"} : await window.eternityxAutomation?.optional(visible);
       if (!visible()) return;
-      discoveryReads.set(store,{at:Date.now(),request:Promise.resolve(data)});
+      discoveryReads.set(graphOwner(),{at:Date.now(),request:Promise.resolve(data)});
       if (action !== "overview") branches.invalidate();
       else if (view && view.version !== data.version) window.eternityxNetwork?.reset();
       view = data;
@@ -3437,7 +3461,7 @@ function searchDialog(initial = "") {
   $("#lookup").after(ask);
   task("#lookup", async (values, form) => {
     const d = await api("search", values);
-    await refresh();
+    await refresh(false, false, undefined, true);
     if (!form.isConnected) return;
     $("#found").innerHTML =
       d.items.map(n => {

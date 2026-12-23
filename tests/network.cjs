@@ -80,6 +80,7 @@ notes[16].related = [key(17)];
 const state = {
   notes,
   dimensions: 512,
+  version: "workspace-1", graph_version:"graph-1",
   project: "演示空间",
   user: "示例",
   clients: [],
@@ -116,6 +117,7 @@ const state = {
             uri === "/" ? "index.html" : uri,
           ),
         });
+      if (uri === "/studio/version") return route.fulfill({ json: {version:state.version} });
       if (uri === "/studio/state") return route.fulfill({ json: state });
       if (uri === "/studio/session")
         return route.fulfill({ json: { session: "fixture" } });
@@ -197,6 +199,11 @@ const state = {
     const before = await positions();
     for (const route of ["list", "home"]) {
       await navigate(page, route);
+      // An MCP retrieval advances Studio activity while the user is away.
+      state.version += "c";
+      state.calls = [{ id:key(920), client:"Studio", hits:[], at:"2026-12-16T12:01:02Z" }];
+      await page.evaluate(() => checkUpdates());
+      assert.equal(await page.evaluate(() => store.version), state.version);
       await navigate(page, "map");
       await loc("canvas#map").waitFor();
       const after = await positions();
@@ -255,6 +262,15 @@ const state = {
     await page.getByText("已更新", { exact: true }).waitFor();
     await page.waitForFunction(() => document.querySelector(".net-msg")?.textContent !== "正在核对关联…");
     assert.deepEqual([snapshots, overviews], previous.map(n => n + 1));
+    const fresh = [snapshots, overviews];
+    await navigate(page, "list");
+    state.version = "workspace-2";
+    state.graph_version = "graph-2";
+    state.notes[0].revision++;
+    await page.evaluate(() => checkUpdates());
+    await navigate(page, "map");
+    await page.waitForFunction(() => document.querySelector(".net-msg")?.textContent !== "正在核对关联…");
+    assert.deepEqual([snapshots, overviews], fresh.map(n => n + 1));
     assert.deepEqual(errors, []);
     console.log("Network and project navigation passed");
   } finally {

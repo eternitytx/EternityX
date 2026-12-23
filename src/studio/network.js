@@ -412,13 +412,13 @@ window.eternityxNetwork = (() => {
     workspace.navigate("map");
   }
   function prepare(tree, snapshot, status, label) {
-    if (source !== store) {
-      source = store;
+    if (source !== graphOwner()) {
+      source = graphOwner();
       projectState = "loading";
       projects = null;
       scene = null;
       const ticket = (waiting = {}),
-        current = () => ticket === waiting && store === source;
+        current = () => ticket === waiting && graphOwner() === source;
       discoverySnapshot()
         .then((d) => {
           if (!current()) return;

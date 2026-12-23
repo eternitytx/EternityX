@@ -867,6 +867,9 @@ class Store:
             return hits
 
     def version(self, db, c):
+        return self._versions(db, c)[0]
+
+    def _versions(self, db, c):
         # Scope the change signal to exactly what the current member may see.
         if c["access"] != "studio":
             raise PermissionError("仅限管理界面")
@@ -894,9 +897,12 @@ class Store:
         docs = tuple(
             db.execute("SELECT count(*),max(rowid) FROM sources WHERE " + where, args).fetchone()
         )
-        return digest(
-            json.dumps((notes, docs, last[0] if last else None, [r[0] for r in clients]))
-        )[:24]
+        # The activity feed advances on every retrieval. A read does not change
+        # the graph. Derive both signals from this one authorized transaction.
+        client_ids = [r[0] for r in clients]
+        version = digest(json.dumps((notes, docs, last[0] if last else None, client_ids)))[:24]
+        graph = digest(json.dumps((identity, notes, docs, client_ids)))[:24] if c["private"] else None
+        return version, graph
 
     def state(self, c):
         if c["access"] != "studio":
@@ -969,8 +975,10 @@ class Store:
             pref = db.execute(
                 "SELECT value FROM prefs WHERE user=? AND project=?", (c["user"], c["project"])
             ).fetchone()
+            version, graph_version = self._versions(db, c)
             return dict(
-                version=self.version(db, c),
+                version=version,
+                graph_version=graph_version,
                 project=c["project"],
                 user=c["user"],
                 notes=list(notes.values()),

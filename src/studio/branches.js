@@ -207,7 +207,7 @@ const branches = (() => {
     observer?.disconnect();
     observer = undefined;
     window.eternityxNetwork?.detach();
-    if (reset || loadedFor !== store || state === "failed" || window.eternityxNetwork?.failed)
+    if (reset || loadedFor !== graphOwner() || state === "failed" || window.eternityxNetwork?.failed)
       invalidate(reset);
   }
   function invalidate(reset = false) {
@@ -222,7 +222,7 @@ const branches = (() => {
   }
   function resume() {
     if (state === "failed" || window.eternityxNetwork?.failed) invalidate();
-    return !!store && loadedFor === store;
+    return !!store && loadedFor === graphOwner();
   }
   function focus(key = "") {
     parentKey = key;
@@ -230,13 +230,13 @@ const branches = (() => {
     zoom = 1;
   }
   function prepare() {
-    if (loadedFor !== store) {
-      loadedFor = store;
+    if (loadedFor !== graphOwner()) {
+      loadedFor = graphOwner();
       treeSnapshot = undefined;
       state = "loading";
       snapshot = empty;
       const ticket = (request = {});
-      const live = () => ticket === request && loadedFor === store;
+      const live = () => ticket === request && loadedFor === graphOwner();
       api("studio/caretaker", { op: "graph.snapshot" }, "POST", live)
         .then((data) => {
           if (!live()) return;

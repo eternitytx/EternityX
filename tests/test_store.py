@@ -48,6 +48,17 @@ class MemoryTests(unittest.TestCase):
     def put(self, c=None, **p):
         return self.s.save(c or self.owner, {"title": "标记", "body": "人工验证", "kind": "fact", **p})
 
+    def test_graph_version_ignores_retrieval_but_tracks_visible_memory(self):
+        self.put()
+        before = self.s.state(self.owner)
+        self.s.search(self.writer, "标记")
+        after = self.s.state(self.owner)
+        self.assertNotEqual(before["version"], after["version"])
+        self.assertTrue(before["graph_version"])
+        self.assertEqual(before["graph_version"], after["graph_version"])
+        self.put(title="新增关联依据")
+        self.assertNotEqual(before["graph_version"], self.s.state(self.owner)["graph_version"])
+
     def test_scoped_search_read_and_links(self):
         a = self.put()
         public = self.put(scope="shared", related=[a["id"]])
