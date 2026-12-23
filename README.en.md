@@ -59,6 +59,8 @@ Issue a separate credential for each client in Studio. Use the same identity and
 | [Other MCP clients](docs/connectors.md#mcp) | Search, read sources and propose private drafts. Automatic invocation depends on the host. |
 | [Your application](docs/http.md) | Use the HTTP API. Configure [HTTPS](docs/https.md) before connecting across devices. |
 
+The [Codex plugin](docs/codex-plugin.md) supports a paired profile or a companion install alongside existing MCP and hooks. Hermes keeps its own configuration. Studio prepares graph snapshots in the background and reuses unaffected project and branch relationships. A ready snapshot travels with the initial workspace response.
+
 ## What does EternityX remember?
 
 **When you ask**, keyword and vector search run locally first. Automatic retrieval supplies up to four relevant memories and skips recognized conflicts. To opt out for a turn, say “Do not save or retrieve memories this turn.”

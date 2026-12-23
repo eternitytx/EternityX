@@ -443,14 +443,14 @@ def app_for(store, port, network=None, *, agent_providers=None):
             return {"version": store.version(db, c)}
 
     @app.get("/v1/studio/state")
-    def state(c=Depends(admin)):
+    def state(request: Request, c=Depends(admin)):
         local_login = False
         if network and network.web and c["client"] == "Studio":
             with store.db() as db:
                 local_login = bool(web_accounts.local_eligible(db, network.web.owner, c))
         return {
             "can_open_login": local_login,
-            **store.state(c),
+            **store.state(c, with_graph=request.headers.get("accept") == "application/json; graph=inline"),
             "personal_login": bool(network and network.web and c["user"] != network.web.owner
                                    and c["client"].startswith("Studio Web member ")),
             "assistant": assist.describe() if assist else None,

@@ -114,6 +114,7 @@ async function api(path, body, method = body ? "POST" : "GET", stillCurrent, can
       path === "studio/refine" ? 32000 : 12000),
     headers: {
       ...sessionHeaders(sessionAtSend),
+      ...(path === "studio/state" && !store ? { Accept: "application/json; graph=inline" } : {}),
       "Content-Type": "application/json",
     },
     body: body ? JSON.stringify(body) : undefined,
@@ -602,6 +603,7 @@ async function refresh(initial = false, background = false, stillCurrent, readOn
     graphOwners.set(saved, graphOwner());
   } else if (store && !$("#graph")) branches.invalidate();
   store = saved;
+  if (saved.graph_prefetch && !saved.sharedOnly) branches.warm();
   if (initial) {
     theme = store.prefs.theme || "a";
     mode = store.prefs.mode || "dark";

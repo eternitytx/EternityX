@@ -389,12 +389,12 @@ def _topics(candidates, edges):
             degree[right] += 1
 
 
-def _discover(db, who, notes, lives, replaced):
+def _discover(db, who, notes, lives, replaced, *, parts=None):
     """Index exact signals, never all-pairs similarity. Candidate edges remain untrusted."""
     import project_evidence
 
     excluded, locked = _projection_guards(db, who)
-    eligible, titles = {}, defaultdict(list)
+    groups = defaultdict(dict)
     for uid, n in notes.items():
         if uid in excluded or uid in replaced or lives[uid][0]["state"] not in ("active", "demoted"):
             continue
@@ -404,9 +404,26 @@ def _discover(db, who, notes, lives, replaced):
         # Plain captures have no project_records row. All indexes, including
         # first representatives for exact duplicates, must agree on the scope.
         context = n["group"], "" if n["group"] else branch
-        eligible[uid] = dict(n, context=context)
+        groups[context][uid] = dict(n, context=context)
+    # Titles, representatives and topic degree limits are context-local. A
+    # changed member can alter other pairs in its group (e.g. unique titles).
+    edges = {}
+    for eligible in groups.values():
+        def compute():
+            return _group_edges(eligible, lives, locked)
+        if parts is None:
+            edges.update(compute())
+        else:
+            flags = [(k in locked, lives[k][0]["layer"]) for k in eligible]
+            edges.update(parts.resolve(eligible, flags, None, compute))
+    return edges
+
+
+def _group_edges(eligible, lives, locked):
+    titles = defaultdict(list)
+    for uid, n in eligible.items():
         if uid not in locked and lives[uid][0]["layer"] != "L0" and not n["sensitive"]:
-            titles[context, n["title"]].append(eligible[uid])
+            titles[n["context"], n["title"]].append(n)
     edges = {}
     bodies, evidence, stages, facts = {}, {}, {}, {}
     candidates = []
@@ -584,7 +601,7 @@ def _impact(uid, overview):
                 edges=[e for e in overview["edges"] if uid in (e["source"], e["target"])])
 
 
-def handle(db, actor, payload, *, queue=None):
+def handle(db, actor, payload, *, queue=None, graph_parts=None):
     if actor["access"] != "studio" or not actor["private"]:
         raise PermissionError("仅限本人私人管理会话。")
     who = _identity(actor)
@@ -643,7 +660,7 @@ def handle(db, actor, payload, *, queue=None):
         history = _events(db, who, notes)
         replaced = _replaced(history)
     lives = {k: (_timed(p, now), h) for k, (p, h) in lives.items()}
-    edges = _discover(db, who, notes, lives, replaced)
+    edges = _discover(db, who, notes, lives, replaced, parts=graph_parts if op == "overview" else None)
     if op not in ("overview", "impact"):
         _sync_edges(db, who, edges, now)
     overview = _overview(db, who, notes, lives, history, replaced, edges)

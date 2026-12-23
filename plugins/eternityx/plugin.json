@@ -1,0 +1,21 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "eternityx",
+  "version": "1.0.0-beta.1",
+  "description": "Connect Codex to a paired EternityX memory space.",
+  "repository": "https://github.com/eternitytx/EternityX",
+  "extensions": {
+    "com.openai": {
+      "hooks": "./hooks/hooks.json",
+      "interface": {
+        "displayName": "EternityX",
+        "shortDescription": "检索已授权的长期记忆，核对来源和草稿状态。",
+        "developerName": "EternityX",
+        "category": "Productivity",
+        "capabilities": ["Read", "Write"],
+        "brandColor": "#7860C9",
+        "defaultPrompt": ["查找这个项目最近确认的决定，并列出依据。"]
+      }
+    }
+  }
+}

@@ -291,6 +291,10 @@ def command(queue, actor, payload):
     if type(op) is not str:
         raise ValueError("请指定操作。")
     who = actor["project"], actor["user"]
+    if op == "graph.snapshot":
+        if set(payload) != {"op"}:
+            raise ValueError("图谱只读取当前空间。")
+        return queue.graph.read(actor)
     providers = queue.providers_for(who)
     read = op in {
         "overview",
@@ -298,7 +302,6 @@ def command(queue, actor, payload):
         "consult",
         "evolution.overview",
         "evolution.impact",
-        "graph.snapshot",
         "atlas.tree",
         "atlas.preview",
         "adaptation.overview",
@@ -312,25 +315,6 @@ def command(queue, actor, payload):
             or not jobs.authorized(db, who, actor["id"])
         ):
             raise PermissionError("需要本人的私人管理权限。")
-        if op == "graph.snapshot":
-            if set(payload) != {"op"}:
-                raise ValueError("图谱只读取当前空间。")
-            # Both projections must refer to the same revisions and privacy rules.
-            with local_scan():
-                tree = atlas.handle(db, actor, {"op": "atlas.tree"})
-                links = evolution.handle(db, actor, {"op": "evolution.overview"}, queue=queue)
-            return {
-                "nodes": [{k: row[k] for k in ("id", "parent", "name")} for row in tree["nodes"]],
-                "items": [
-                    {k: row[k] for k in ("id", "node", "revision", "redacted")}
-                    for row in tree["items"]
-                ],
-                "edges": [
-                    {k: edge[k] for k in (
-                        "source", "source_revision", "target", "target_revision", "kind", "status", "relation"
-                    ) if k in edge} for edge in links["edges"]
-                ],
-            }
         module = {"atlas": atlas, "evolution": evolution, "adaptation": adaptation}.get(
             op.partition(".")[0]
         )

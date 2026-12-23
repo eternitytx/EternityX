@@ -229,10 +229,18 @@ const branches = (() => {
     offset = dx = dy = 0;
     zoom = 1;
   }
-  function prepare() {
+  function warm() {
     if (loadedFor !== graphOwner()) {
       loadedFor = graphOwner();
       treeSnapshot = undefined;
+      const inline = store.graph_snapshot;
+      delete store.graph_snapshot;
+      if (inline && ["nodes", "items", "edges"].every(k => Array.isArray(inline[k]))) {
+        snapshot = inline;
+        state = "ready";
+        request = undefined;
+        return;
+      }
       state = "loading";
       snapshot = empty;
       const ticket = (request = {});
@@ -267,6 +275,9 @@ const branches = (() => {
           } else if (keyboard) $("#map .node")?.focus({ preventScroll: true });
         });
     }
+  }
+  function prepare() {
+    warm();
     if (treeSnapshot !== snapshot || treeUntil !== until) {
       tree = memoryTree(active(), snapshot, kinds, store.project);
       treeSnapshot = snapshot;
@@ -477,5 +488,5 @@ const branches = (() => {
     if (target === current) open(target.parent || tree.root);
     else open(target);
   }
-  return { leave, invalidate, resume, focus, prepare, selected, directory, mount, activate, relations };
+  return { leave, invalidate, resume, focus, warm, prepare, selected, directory, mount, activate, relations };
 })();

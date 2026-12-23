@@ -252,6 +252,10 @@ class Queue:
                 + retrieval_policy.SCHEMA
             )
 
+            import studio_graph
+            studio_graph.install(db)
+        self.graph = studio_graph.Snapshots(self)
+
     def mount_archive(self):
         # A restore, portable test or alternate database must never publish to
         # the real account's directory. The path cannot be supplied over HTTP.
@@ -629,6 +633,7 @@ class Queue:
             )
             for cloud in (False, True)
         ]
+        workers.append(threading.Thread(target=self.graph.run, name="eternityx-graph", daemon=True))
         for t in workers:
             t.start()
         self.workers = workers

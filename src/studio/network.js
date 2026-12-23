@@ -134,7 +134,7 @@ function placeNetwork(list, edges, ratio, focus) {
       (a, b) =>
         adj.get(b).length - adj.get(a).length || a.id.localeCompare(b.id),
     );
-    solve(nodes, [...links]);
+    solveComponent(nodes, [...links]);
     const center =
       focus &&
       nodes.includes(focus) &&
@@ -207,6 +207,51 @@ function placeNetwork(list, edges, ratio, focus) {
       )
     );
   }
+}
+
+// Reuse the expensive force pass across reloads. Only anonymous geometry is
+// stored. Labels, note IDs, project names and the edges never leave the page.
+// Each lookup requires a freshly authorized component of exactly this shape.
+const positions = new Map();
+function solveComponent(nodes, edges) {
+  if (nodes.length < 13) return solve(nodes, edges);
+  const index = new Map(nodes.map((n, i) => [n, i]));
+  let hash = 2166136261, check = 5381;
+  function mix(x) {
+    hash = Math.imul(hash ^ x, 16777619);
+    check = Math.imul(check, 33) ^ x;
+  }
+  for (const n of nodes) {
+    mix(n.type === "note" ? 0 : 1);
+    mix(n.near.size);
+  }
+  for (const e of edges) {
+    mix(index.get(e.a));
+    mix(index.get(e.b));
+  }
+  const key = [nodes.length, edges.length, hash, check].join(".");
+  const slot = "eternityx-layout-v1-" + (hash & 15);
+  let points = positions.get(key);
+  if (!points) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(slot));
+      if (saved?.key === key) points = saved.points;
+    } catch {}
+  }
+  if (Array.isArray(points) && points.length === 3 * nodes.length &&
+      points.every((x,i) => Number.isFinite(x) && Math.abs(x) < 1e6 &&
+        (i % 3 !== 2 || (x >= 5 && x <= 18)))) {
+    nodes.forEach((n, i) => {
+      n.x = points[3*i]; n.y = points[3*i+1]; n.r = points[3*i+2];
+    });
+    return;
+  }
+  solve(nodes, edges);
+  if (nodes.length > 5000) return;
+  points = nodes.flatMap(n => [n.x,n.y,n.r]);
+  if (positions.size >= 32) positions.delete(positions.keys().next().value);
+  positions.set(key, points);
+  try { localStorage.setItem(slot, JSON.stringify({key, points})); } catch {}
 }
 
 function solve(list, edges) {
@@ -411,32 +456,33 @@ window.eternityxNetwork = (() => {
     muted.clear();
     workspace.navigate("map");
   }
+  function loadProjects(d) {
+    projects = d.enabled
+      ? {groups: d.groups, auto_projects: d.auto_projects,
+         auto_families: d.auto_status && d.auto_families,
+         archives: window.eternityxAutomation?.archivesFor?.(d.archives, d.semantics) || d.archives || []}
+      : {groups: [], archives: []};
+    projectState = "ready";
+  }
   function prepare(tree, snapshot, status, label) {
     if (source !== graphOwner()) {
       source = graphOwner();
       projectState = "loading";
       projects = null;
       scene = null;
-      const ticket = (waiting = {}),
-        current = () => ticket === waiting && graphOwner() === source;
-      discoverySnapshot()
-        .then((d) => {
-          if (!current()) return;
-          projects = d.enabled
-            ? {
-                groups: d.groups,
-                auto_projects: d.auto_projects,
-                auto_families: d.auto_status && d.auto_families,
-                archives:
-                  window.eternityxAutomation?.archivesFor?.(
-                    d.archives,
-                    d.semantics,
-                  ) ||
-                  d.archives ||
-                  [],
-              }
-            : { groups: [], archives: [] };
-          projectState = "ready";
+      waiting = null;
+    }
+    if (projectState === "loading" && status !== "loading" && !waiting) {
+      if (snapshot.projects) {
+        loadProjects(discoveryView(snapshot.projects));
+      } else if (status === "failed") {
+        projectState = "failed";
+      } else {
+        // Compatible with a Studio server from before the combined projection.
+        const ticket = (waiting = {}),
+          current = () => ticket === waiting && graphOwner() === source;
+        discoverySnapshot().then((d) => {
+          if (current()) loadProjects(d);
         })
         .catch(() => {
           if (current()) projectState = "failed";
@@ -453,6 +499,7 @@ window.eternityxNetwork = (() => {
             }
           }
         });
+      }
     }
     if (
       !scene ||

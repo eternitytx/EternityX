@@ -77,10 +77,27 @@ snapshot.edges.push(
 notes[2].title = "不应在图中展示";
 notes[3].title = '<img src=x onerror="throw 1">';
 notes[16].related = [key(17)];
+snapshot.projects = {
+  enabled: true,
+  groups: [
+    {
+      topic: "海星计划",
+      active: 3,
+      links: [0, 1, 2, 3, 4, 5].map((i) => ({
+        id: key(i),
+        revision: i === 3 ? 4 : 1,
+        state: i === 4 ? "reject" : i === 5 ? "pending" : "auto",
+        branch: "",
+        facet: "项目需求",
+        title: notes[i].title,
+      })),
+    },
+  ],
+};
 const state = {
   notes,
   dimensions: 512,
-  version: "workspace-1", graph_version:"graph-1",
+  graph_prefetch: true, version: "workspace-1", graph_version:"graph-1",
   project: "演示空间",
   user: "示例",
   clients: [],
@@ -118,7 +135,10 @@ const state = {
           ),
         });
       if (uri === "/studio/version") return route.fulfill({ json: {version:state.version} });
-      if (uri === "/studio/state") return route.fulfill({ json: state });
+      if (uri === "/studio/state") return route.fulfill({
+        json: req.headers().accept === "application/json; graph=inline"
+          ? {...state, graph_snapshot:snapshot} : state
+      });
       if (uri === "/studio/session")
         return route.fulfill({ json: { session: "fixture" } });
       if (
@@ -126,26 +146,7 @@ const state = {
         req.postDataJSON().op === "graph.snapshot"
       )
         return route.fulfill({ json: snapshot });
-      if (uri === "/studio/discovery")
-        return route.fulfill({
-          json: {
-            enabled: true,
-            groups: [
-              {
-                topic: "海星计划",
-                active: 3,
-                links: [0, 1, 2, 3, 4, 5].map((i) => ({
-                  id: key(i),
-                  revision: i === 3 ? 4 : 1,
-                  state: i === 4 ? "reject" : i === 5 ? "pending" : "auto",
-                  branch: "",
-                  facet: "项目需求",
-                  title: notes[i].title,
-                })),
-              },
-            ],
-          },
-        });
+      if (uri === "/studio/discovery") return route.fulfill({json:snapshot.projects});
       if (uri === "/studio/dossier")
         return route.fulfill({ json: { items: [] } });
       return route.fulfill({ json: {} });
@@ -162,6 +163,7 @@ const state = {
     await page.getByText("海星计划", { exact: false }).first().waitFor();
     console.log(await count.innerText());
     assert.equal(await count.innerText(), "313 节点 · 315 连线");
+    assert.deepEqual([snapshots, overviews], [0, 0]);
     await shot("constellation");
     await loc("[data-edge-filter=sota]").click();
     assert.match(await count.innerText(), /314 连线/);
@@ -204,10 +206,11 @@ const state = {
       state.calls = [{ id:key(920), client:"Studio", hits:[], at:"2026-12-16T12:01:02Z" }];
       await page.evaluate(() => checkUpdates());
       assert.equal(await page.evaluate(() => store.version), state.version);
+      const priorReads = overviews;
       await navigate(page, "map");
       await loc("canvas#map").waitFor();
       const after = await positions();
-      assert.deepEqual([snapshots, overviews, await page.evaluate(() => window.layoutCount)], [1, 1, 0]);
+      assert.deepEqual([snapshots, overviews, await page.evaluate(() => window.layoutCount)], [0, priorReads, 0]);
       assert.equal(await loc(".net-bar input").inputValue(), "海星");
       assert.equal(await count.innerText(), "4 节点 · 5 连线");
       assert.deepEqual(after, before);
@@ -261,7 +264,7 @@ const state = {
     await loc("[data-cmd=reloadData]").click();
     await page.getByText("已更新", { exact: true }).waitFor();
     await page.waitForFunction(() => document.querySelector(".net-msg")?.textContent !== "正在核对关联…");
-    assert.deepEqual([snapshots, overviews], previous.map(n => n + 1));
+    assert.deepEqual([snapshots, overviews], [previous[0]+1, previous[1]]);
     const fresh = [snapshots, overviews];
     await navigate(page, "list");
     state.version = "workspace-2";
@@ -270,7 +273,7 @@ const state = {
     await page.evaluate(() => checkUpdates());
     await navigate(page, "map");
     await page.waitForFunction(() => document.querySelector(".net-msg")?.textContent !== "正在核对关联…");
-    assert.deepEqual([snapshots, overviews], fresh.map(n => n + 1));
+    assert.deepEqual([snapshots, overviews], [fresh[0]+1, fresh[1]]);
     assert.deepEqual(errors, []);
     console.log("Network and project navigation passed");
   } finally {

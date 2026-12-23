@@ -39,7 +39,14 @@ BRAND_ART = {
     "src/studio/day.png": "74da5e85b88c93c277bc7fac70032bf63d5d744dd199ace5802d775ecc89c17e",
     "src/studio/night.png": "f5d17c1456200479cf8d7a8576075f3414ca47b839b1f78aff7fda1c354afaaf",
 }
+PLUGIN = {
+    ".agents/plugins/marketplace.json", "plugins/eternityx/plugin.json",
+    "plugins/eternityx/mcp.json", "plugins/eternityx/hooks/hooks.json",
+    "plugins/eternityx/skills/eternityx/SKILL.md", "plugins/eternityx/bridge",
+    "plugins/eternityx/connect.py", "plugins/eternityx/companion.py",
+}
 SPECIAL = {
+    *PLUGIN,
     *BRAND_ART,
     ".gitignore", ".dockerignore", ".env.example", "THIRD_PARTY_NOTICES.md", "Dockerfile", "compose.yaml", "requirements.lock",
     "Start EternityX.command", "LICENSE", "LICENSE.md", "NOTICE", "NOTICE.md",
@@ -49,12 +56,14 @@ SPECIAL = {
     "src/mac/eternityx", "src/mac/eternityx-key", "src/mac/eternityx-key-save", "src/mac/service",
 }
 EXTENSIONS = {
+    **{str(folder): set() for name in PLUGIN for folder in Path(name).parents if folder != Path(".")},
     "src": {".py"}, "src/adapters": {".py"}, "src/adapters/eternityx": {".py"},
     "src/mac": {".py", ".swift"}, "src/studio": {".html", ".css", ".js"},
     "examples": {".mjs"}, "tests": {".py", ".mjs", ".cjs"},
     "docs": {".md"}, "scripts": {".py", ".sh"},
 }
 REQUIRED = {
+    *PLUGIN, "src/studio_graph.py",
     *BRAND_ART, "README.en.md",
     "LICENSE", "THIRD_PARTY_NOTICES.md", "scripts/docker.sh",
     "README.md", "src/eternityx.py", "src/deploy_config.py", "src/runtime_config.py", "scripts/package_release.py", "requirements.lock",

@@ -899,12 +899,16 @@ class Store:
         )
         # The activity feed advances on every retrieval. A read does not change
         # the graph. Derive both signals from this one authorized transaction.
+        if c["private"] and getattr(self, "_catalog_queue", None) is not None:
+            import studio_graph
+            notes += (studio_graph.version(db, identity, self._catalog_queue),)
         client_ids = [r[0] for r in clients]
         version = digest(json.dumps((notes, docs, last[0] if last else None, client_ids)))[:24]
         graph = digest(json.dumps((identity, notes, docs, client_ids)))[:24] if c["private"] else None
         return version, graph
 
-    def state(self, c):
+    @local_scan()
+    def state(self, c, *, with_graph=False):
         if c["access"] != "studio":
             raise PermissionError("仅限管理界面")
         with self.db() as db:
@@ -976,9 +980,13 @@ class Store:
                 "SELECT value FROM prefs WHERE user=? AND project=?", (c["user"], c["project"])
             ).fetchone()
             version, graph_version = self._versions(db, c)
+            queue = getattr(self, "_catalog_queue", None)
+            graph = queue.graph.inline(db, c, graph_version) if with_graph and graph_version and queue else None
             return dict(
+                **({"graph_snapshot": graph} if graph is not None else {}),
                 version=version,
                 graph_version=graph_version,
+                graph_prefetch=bool(graph_version and getattr(self, "_catalog_queue", None)),
                 project=c["project"],
                 user=c["user"],
                 notes=list(notes.values()),

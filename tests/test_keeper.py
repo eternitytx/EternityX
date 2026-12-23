@@ -46,6 +46,39 @@ class Keeper(unittest.TestCase):
         self.desk("automation", enabled=False, cloud=True)
         self.desk("client.grant", id=self.uid, enabled=True)
 
+    def test_prewarm_and_incremental_graph(self):
+        import evolution
+        import studio_graph
+        from test_agent_lookup import record
+        cache = self.s._catalog_queue.graph
+        for name in ("青枫", "蓝鲸"):
+            self.note("计划已完成初验", "验证清单", record=record(topic=name))
+            self.note("引用《验证清单》", "准备工作", record=record(topic=name))
+        with self.s.db(True) as db:
+            db.execute("INSERT OR IGNORE INTO discovery_spaces VALUES(?,?)", self.identity)
+        cache.tick()
+        with patch.object(studio_graph, "_build", side_effect=AssertionError("cold")):
+            first = self.desk("graph.snapshot")
+            self.assertTrue(first["projects"]["enabled"])
+            state = self.http.get("/v1/studio/state", headers={"Accept":"application/json; graph=inline"})
+            self.assertEqual(state.json()["graph_snapshot"], first)
+            self.assertEqual(2, sum(e["kind"]=="cites" for e in first["edges"]))
+        self.note("更新左侧", "验证清单", record=record(topic="青枫"))
+        with patch.object(evolution, "_group_edges", wraps=evolution._group_edges) as compute:
+            cache.tick()
+            updated = self.desk("graph.snapshot")
+            self.assertEqual(1, compute.call_count)
+            self.assertEqual(1, sum(e["kind"]=="cites" for e in updated["edges"]))
+        with self.s.db() as db:
+            parts = db.execute("SELECT parts FROM studio_graph_parts WHERE project=? AND owner=?",
+                               self.identity).fetchone()[0]
+            self.assertNotIn("验证清单", json.dumps(json.loads(parts), ensure_ascii=False))
+        self.assertNotIn("计划已完成初验", json.dumps(updated,ensure_ascii=False))
+        with self.s.db(True) as db:
+            db.execute("DELETE FROM clients WHERE id=?", (self.c["id"],))
+        with self.assertRaises(PermissionError):
+            cache.read(self.c)
+
     def test_graph_snapshot_scoped_read_only_projection(self):
         first = self.note("示例内容不要放到关系快照", "备份规范")
         second = self.note("引用《备份规范》", "验收清单")
