@@ -8,6 +8,10 @@ window.agentConsole = function (initial = "", startSection = "ask") {
   const panel = window.eternityxSettings.panel(route);
   const section = panel ? "jobs" : route === "assistant" ? "ask" : startSection;
   const usesPolicy = section === "jobs" || section === "privacy";
+  // Subpages own independent snapshots. Fetch only the models needed by this editor.
+  const pageId = ["settingsMaintenance", "settingsPlans"].includes(panel) ? "settingsAdvanced" : panel;
+  const needsLearning = section === "jobs" && (!panel || pageId === "settingsWriting");
+  const needsAgent = section !== "privacy" && (!panel || ["settingsAdvanced", "settingsLimits"].includes(pageId));
   const types = { incremental: "增量提炼", projects: "项目进展", deep: "深度复查", weekly: "偏好与关系" };
   const routes = { local: "仅本地", flash: "仅 Flash", astra: "仅 Astra", progressive: "逐级分析" };
   const channels = { flash: "DeepSeek Flash", astra: "OpenAI Astra" };
@@ -29,15 +33,15 @@ window.agentConsole = function (initial = "", startSection = "ask") {
     ...new Set(mine.filter((n) => n.record).map((n) => JSON.stringify([n.record.topic, n.record.branch]))),
   ].map((s) => JSON.parse(s));
   const format = (n) => Number(n).toLocaleString("zh-CN");
-  const time = (s) =>
-    new Intl.DateTimeFormat("zh-CN", {
+  let timestamp;
+  const time = s => (timestamp ??= new Intl.DateTimeFormat("zh-CN", {
       timeZone: "Asia/Shanghai",
       month: "numeric",
       day: "numeric",
       hour: "2-digit",
       minute: "2-digit",
       hourCycle: "h23",
-    }).format(new Date(s * 1000));
+    })).format(new Date(s * 1000));
   const button = (key, label, icon = "", more = "") =>
     `<button type="button" data-ac="${key}" ${more}>${icon ? I(icon) : ""}${esc(label)}</button>`;
   const choice = (data, selected) =>
@@ -102,14 +106,14 @@ window.agentConsole = function (initial = "", startSection = "ask") {
     const live = () => valid(generation);
     try {
       const [value, policy, learning] = await Promise.all([
-        section === "privacy" ? null : send("overview"),
+        needsAgent ? send("overview") : null,
         usesPolicy ? window.eternityxAutomation?.optional(live) : null,
-        section === "jobs" ? learningSettings(live) : null,
+        needsLearning ? learningSettings(live) : null,
       ]);
       if (!live()) return;
       state = value;
       automation = policy;
-      if (automation && section === "jobs") automation.learningSettings = learning;
+      if (automation && needsLearning) automation.learningSettings = learning;
       render();
       return true;
     } catch (e) {
@@ -160,7 +164,6 @@ window.agentConsole = function (initial = "", startSection = "ask") {
     if (section === "ask" && result) showResults();
     if (section === "private") privacyRows();
     if (section==="jobs" && panel) {
-      const pageId=["settingsMaintenance","settingsPlans"].includes(panel) ? "settingsAdvanced" : panel;
       for (const node of root.querySelectorAll(".au-controls > section, .ac-col > .settings-row")) {
         if (node.id!==pageId && !(pageId==="settingsWriting" && node.matches(".settings-global"))) node.remove();
       }
@@ -275,6 +278,8 @@ window.agentConsole = function (initial = "", startSection = "ask") {
   }
   function jobsView() {
     if (!panel && automation) return settingsEditor({overview:true,unlimited:state?.limits?.unlimited});
+    if (panel && !automation && !needsAgent)
+      return `<div role="status">暂时无法读取此项设置。${button("refresh","重新读取","RotateCcw")}</div>`;
     const paused = automation?.mode === "paused";
     const maintenance = typeof state?.watch === "boolean" ? `
       <section class="mg-part" id="settingsMaintenance"><h3>本地维护</h3>
@@ -282,10 +287,10 @@ window.agentConsole = function (initial = "", startSection = "ask") {
           <small>${paused ? "后台整理已暂停，当前不会执行。" : "只在本地检查新建的私人草稿。"}</small></div>
           ${button("watch", state.watch ? "已开启" : "已关闭", "", `role="switch" aria-label="本地自动检查新草稿" aria-checked="${state.watch}"`)}
         </div></section>` : "";
-    const limits = state?.providers && Object.keys(channels).every(k => state.limits?.[k] && state.budgets?.[k] && state.usage?.[k]?.by_day)
+    const limits = panel && pageId !== "settingsLimits" ? "" : state?.providers && Object.keys(channels).every(k => state.limits?.[k] && state.budgets?.[k] && state.usage?.[k]?.by_day)
       ? limitsView() : `<p role="status">暂时无法读取用量与预算。${button("refresh","重新读取","RotateCcw")}</p>`;
-    const plans = `<section class="mg-part" id="settingsPlans"><h3>旧版客户端计划</h3>${plansView()}</section>`;
-    return `<div class="ac-col">${settingsEditor({limits,maintenance,plans,unlimited:state?.limits?.unlimited})}</div>`;
+    const plans = panel && pageId !== "settingsAdvanced" ? "" : `<section class="mg-part" id="settingsPlans"><h3>旧版客户端计划</h3>${plansView()}</section>`;
+    return `<div class="ac-col">${settingsEditor({pageId,limits,maintenance,plans,unlimited:state?.limits?.unlimited})}</div>`;
   }
   function plansView() {
     if (!Array.isArray(state?.plans))
@@ -468,7 +473,7 @@ window.agentConsole = function (initial = "", startSection = "ask") {
     const reload=async message=>{
       const fresh=await window.eternityxAutomation.read(active);
       if (!active()) return;
-      fresh.learningSettings=automation.learningSettings;
+      if (needsLearning) fresh.learningSettings = automation.learningSettings;
       automation=fresh;
       render();
       const notice=find(".mg-panel [role=status]");
@@ -628,7 +633,7 @@ window.agentConsole = function (initial = "", startSection = "ask") {
       const result = await window.eternityxAutomation.changeSetting(automation, element, live);
       if (!result || !live()) return;
       automation = result.data;
-      if (section === "jobs" && automation && !Object.hasOwn(automation, "learningSettings"))
+      if (needsLearning && automation && !Object.hasOwn(automation, "learningSettings"))
         automation.learningSettings = await learningSettings(live);
       if (!live()) return;
       render();

@@ -608,8 +608,18 @@ window.eternityxNetwork = (() => {
         : n.type === "directory"
           ? "目录"
           : kinds[n.kind];
-    const match = (n) =>
-      !term || n.name.toLowerCase().includes(term.trim().toLowerCase());
+    const widths = new WeakMap();
+    const totals = new Map();
+    let lastTerm, lastList, matches, lastTip, queued = false;
+    function resultsForTerm() {
+      if (lastList !== list || lastTerm !== term) {
+        lastList = list;
+        lastTerm = term;
+        const needle = term.trim().toLowerCase();
+        matches = new Set(list.filter(n => n.name.toLowerCase().includes(needle)));
+      }
+      return matches;
+    }
     const color = (n) => colors[n.kind] || colors.directory;
     const other = (e, n) => (e.a === n ? e.b : e.a);
     const edgeName = (e, n) =>
@@ -619,7 +629,7 @@ window.eternityxNetwork = (() => {
     }
     function sidebar() {
       if (!side) return;
-      const results = term ? list.filter(match) : chosen ? [...near] : list;
+      const results = term ? [...resultsForTerm()] : chosen ? [...near] : list;
       const sorted = results
         .slice()
         .sort(
@@ -641,7 +651,7 @@ window.eternityxNetwork = (() => {
               ]
                 .map(
                   ([t, s]) =>
-                    `<div><strong>${list.filter((n) => n.type === t).length}</strong>${s}</div>`,
+                    `<div><strong>${totals.get(t) || 0}</strong>${s}</div>`,
                 )
                 .join("")}</div>`
         }
@@ -668,8 +678,10 @@ window.eternityxNetwork = (() => {
         <p class="muted">蓝色点线是 SOTA 自动关联，橙色虚线是推断。选中记忆可查看关系类型。</p>`;
     }
     const update = () => {
-      cancelAnimationFrame(frame);
+      if (queued || !live()) return;
+      queued = true;
       frame = requestAnimationFrame(() => {
+        queued = false;
         if (live()) draw();
       });
     };
@@ -694,6 +706,8 @@ window.eternityxNetwork = (() => {
       edges = kept.filter((e) => included.has(e.a) && included.has(e.b));
       const connected = new Set(edges.flatMap((e) => [e.a, e.b]));
       list = [...included].filter((n) => !linked || connected.has(n));
+      totals.clear();
+      for (const n of list) totals.set(n.type, (totals.get(n.type) || 0) + 1);
       const layout = JSON.stringify([
         filter,
         linked,
@@ -739,8 +753,9 @@ window.eternityxNetwork = (() => {
       h = canvas.clientHeight;
       if (!w || !h) return;
       const dpi = Math.min(devicePixelRatio || 1, 2);
-      canvas.width = w * dpi;
-      canvas.height = h * dpi;
+      const width = Math.floor(w * dpi), height = Math.floor(h * dpi);
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
       ctx.setTransform(dpi, 0, 0, dpi, 0, 0);
       const xs = list.map((n) => n.x),
         ys = list.map((n) => n.y);
@@ -772,15 +787,16 @@ window.eternityxNetwork = (() => {
       if (hot)
         for (const e of hot.links)
           if (!muted.has(e.kind)) lit.add(other(e, hot));
-      if (term) for (const n of list) if (match(n)) lit.add(n);
+      if (term) for (const n of resultsForTerm()) lit.add(n);
       const emphasis = !!(hot || term);
       const visible = [];
+      const radiusScale = Math.min(1.6, Math.pow(zoom, 0.81));
       for (const n of list) {
         n.sx = (n.x - camera.x) * zoom + w / 2;
         n.sy = (n.y - camera.y) * zoom + h / 2;
         n.radius = Math.max(
           1.6,
-          Math.min(n.r * 1.6, n.r * Math.pow(zoom, 0.81)),
+          n.r * radiusScale,
         );
         if (n.sx > -24 && n.sx < w + 24 && n.sy > -24 && n.sy < h + 24)
           visible.push(n);
@@ -789,6 +805,8 @@ window.eternityxNetwork = (() => {
         const a = e.a,
           b = e.b,
           bright = a === hot || b === hot;
+        if ((a.sx < -24 && b.sx < -24) || (a.sy < -24 && b.sy < -24) ||
+            (a.sx > w + 24 && b.sx > w + 24) || (a.sy > h + 24 && b.sy > h + 24)) continue;
         ctx.strokeStyle = lines[e.kind][1];
         ctx.lineWidth = bright ? 2 : e.kind === "folder" ? 1.05 : 1.6;
         ctx.globalAlpha = emphasis
@@ -832,7 +850,7 @@ window.eternityxNetwork = (() => {
               ? 0.55
               : 1;
         ctx.fillStyle = ctx.strokeStyle = color(n);
-        if (main || n.type === "project" || (term && match(n))) {
+        if (main || n.type === "project" || (term && resultsForTerm().has(n))) {
           ctx.globalAlpha = alpha * 0.17;
           ctx.beginPath();
           ctx.arc(x, y, r + 7, 0, Math.PI * 2);
@@ -904,7 +922,8 @@ window.eternityxNetwork = (() => {
         ctx.font =
           (n.type === "note" ? "500 11.5" : "600 12.5") +
           'px -apple-system,"PingFang SC",sans-serif';
-        const half = ctx.measureText(text).width / 2 + 5;
+        if (!widths.has(n)) widths.set(n,ctx.measureText(text).width / 2 + 5);
+        const half = widths.get(n);
         const x = Math.min(w - half - 3, Math.max(half + 3, n.sx)),
           y = n.sy + n.radius + 12;
         if (
@@ -922,8 +941,8 @@ window.eternityxNetwork = (() => {
         ctx.fillStyle = strong;
         ctx.fillText(text, x, y);
       }
-      const count = term ? list.filter(match).length : 0;
-      msg.textContent = !list.length
+      const count = term ? resultsForTerm().size : 0;
+      const message = !list.length
         ? "当前筛选下没有节点"
         : term
           ? count + " 个匹配 · 回车定位"
@@ -936,10 +955,12 @@ window.eternityxNetwork = (() => {
                 : local
                   ? "正在查看直接邻居"
                   : edges.length ? "" : "当前范围暂无可见关联，可用节点列表定位";
-      msg.hidden = !msg.textContent;
+      if (msg.textContent !== message) msg.textContent = message;
+      if (msg.hidden !== !message) msg.hidden = !message;
       if (hover) {
-        tip.hidden = false;
-        tip.innerHTML = `<b>${esc(hover.name)}</b><small>${esc(title(hover))} · ${hover.near.size} 个相邻节点${hover.note ? " · " + esc(hover.note.updated.slice(0, 10)) : ""}</small>`;
+        if (tip.hidden) tip.hidden = false;
+        if (lastTip !== hover) tip.innerHTML = `<b>${esc(hover.name)}</b><small>${esc(title(hover))} · ${hover.near.size} 个相邻节点${hover.note ? " · " + esc(hover.note.updated.slice(0, 10)) : ""}</small>`;
+        lastTip = hover;
         tip.style.left =
           Math.max(
             6,
@@ -947,7 +968,7 @@ window.eternityxNetwork = (() => {
           ) + "px";
         tip.style.top =
           Math.max(4, hover.sy - hover.radius - tip.offsetHeight - 8) + "px";
-      } else tip.hidden = true;
+      } else if (!tip.hidden) tip.hidden = true;
     }
     function pick(n, center = false) {
       if (!n) {
@@ -1103,7 +1124,7 @@ window.eternityxNetwork = (() => {
     };
     search.onkeydown = (e) => {
       if (e.key === "Enter") {
-        const hits = list.filter(match);
+        const hits = [...resultsForTerm()];
         const n =
           hits.find(
             (x) => x.name.toLowerCase() === term.trim().toLowerCase(),

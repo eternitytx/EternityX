@@ -80,6 +80,9 @@ const workspace = (() => {
     if (!shell) return;
     open = mobile.matches && open;
     const returnFocus = $("#rail").contains(document.activeElement);
+    if (!open && !shell.classList.contains("expanded") &&
+        $("#rail").inert === mobile.matches && $("#openMenu").getAttribute("aria-expanded") === "false" &&
+        !$("header").inert && !$("#memory").inert) return;
     shell.classList.toggle("expanded", open);
     $("#rail").inert = mobile.matches && !open;
     for (const node of [page(), $("#memory"), $("header"), $("#mdNav")]) node.inert = open;
@@ -143,32 +146,57 @@ const workspace = (() => {
     const [id, label] = entry(current);
     const parent = parentOf(id);
     const activity = parent === "desk" && id !== "desk";
-    document.title = (window.eternityxSettings.category(current) || label) + " · EternityX Studio";
-    $("header").innerHTML =
-      `<button id="openMenu" class="icon" aria-label="打开导航" aria-controls="rail" data-cmd="menu">${I("Menu")}</button>
-      <button class="crumb-project" data-cmd="spacesDialog" title="切换项目与管理成员">${I("Folder")}<span class="truncate">${esc(store.project)}</span></button>
-      ${activity ? '<button type="button" class="ws-return" data-cmd="route desk">全部活动</button>' : ""}
-      ${id === "images" ? '<button type="button" class="ws-return" data-cmd="route library">资料库</button>' : ""}
-      <span class="ws-label"><span aria-hidden="true">/</span>${label}</span><div class="fill"></div>
-      ${current === "home" ? "" : `<button class="ws-search" data-cmd="searchDialog" aria-label="检索记忆 ⌘K">${I("Search")}<span>搜索记忆</span><kbd>⌘ K</kbd></button>`}
-      ${paletteMenu()}
-      <button class="primary new" aria-label="新增记忆" data-cmd="edit">${I("Plus")}<span>新增记忆</span></button>`;
-    const rail = $("#rail"),
-      scroll = rail.querySelector("nav")?.scrollTop;
-    rail.innerHTML = `<div class="ws-brand">${brand}${btn("X", "关闭导航", "menu")}</div>
-      <nav aria-label="工作空间">${destinations(parent)}</nav>
-      ${store.sharedOnly ? "" : destinations(parent, ["desk"])}
-      <button class="ws-user" aria-label="设置" data-cmd="route settings" ${parent === "settings" ? 'aria-current="page"' : ""}>
-        ${I("Settings2")}设置<span class="truncate">${esc(store.user)}</span></button>`;
-    $("#mdPalette").onclick = chooseColor;
-    if (!("showPopover" in HTMLElement.prototype)) {
-      $("#mdColor").hidden = true;
-      $("#mdPalette").hidden = true;
+    const header = $("#shell > header"), rail = $("#rail"), quick = $("#mdNav");
+    // Keep the brand SVG, navigation and focus alive across renders.
+    const headerKey = JSON.stringify([activity, id === "images", current === "home", store.project, !!store.sharedOnly]);
+    if (header.viewKey !== headerKey) {
+      header.viewKey = headerKey;
+      header.innerHTML =
+        `<button id="openMenu" class="icon" aria-label="打开导航" aria-controls="rail" data-cmd="menu">${I("Menu")}</button>
+        <button class="crumb-project" data-cmd="spacesDialog" title="切换项目与管理成员">${I("Folder")}<span class="truncate">${esc(store.project)}</span></button>
+        ${activity ? '<button type="button" class="ws-return" data-cmd="route desk">全部活动</button>' : ""}
+        ${id === "images" ? '<button type="button" class="ws-return" data-cmd="route library">资料库</button>' : ""}
+        <span class="ws-label"><span aria-hidden="true">/</span>${label}</span><div class="fill"></div>
+        ${current === "home" ? "" : `<button class="ws-search" data-cmd="searchDialog" aria-label="检索记忆 ⌘K">${I("Search")}<span>搜索记忆</span><kbd>⌘ K</kbd></button>`}
+        ${paletteMenu()}
+        <button class="primary new" aria-label="新增记忆" data-cmd="edit">${I("Plus")}<span>新增记忆</span></button>`;
+      $("#mdPalette").onclick = chooseColor;
+      if (!("showPopover" in HTMLElement.prototype)) {
+        $("#mdColor").hidden = true;
+        $("#mdPalette").hidden = true;
+      }
     }
-    $("#mdNav").innerHTML = destinations(parent);
-    rail.querySelector("nav").scrollTop = scroll || 0;
+    if (header.routeId !== id) {
+      header.routeId = id;
+      document.title = (window.eternityxSettings.category(current) || label) + " · EternityX Studio";
+      header.querySelector(".ws-label").lastChild.textContent = label;
+    }
+    const identity = JSON.stringify([store.user, store.project, !!store.sharedOnly]);
+    if (rail.viewKey !== identity) {
+      rail.viewKey = identity;
+      rail.destination = null;
+      rail.innerHTML = `<div class="ws-brand">${brand}${btn("X", "关闭导航", "menu")}</div>
+        <nav aria-label="工作空间">${destinations(parent)}</nav>
+        ${store.sharedOnly ? "" : destinations(parent, ["desk"])}
+        <button class="ws-user" aria-label="设置" data-cmd="route settings" ${parent === "settings" ? 'aria-current="page"' : ""}>
+          ${I("Settings2")}设置<span class="truncate">${esc(store.user)}</span></button>`;
+      quick.innerHTML = destinations(parent);
+    }
+    if (rail.destination !== parent || rail.memoryRoute !== lastView) {
+      rail.destination = parent;
+      rail.memoryRoute = lastView;
+      for (const nav of [rail, quick]) {
+        const active = nav.querySelector(parent === "settings" ? ".ws-user" : ".dest-" + parent);
+        const old = nav.querySelector("[aria-current]");
+        if (old !== active) {
+          old?.removeAttribute("aria-current");
+          active?.setAttribute("aria-current", "page");
+        }
+        const memoryButton = nav.querySelector(".dest-list");
+        if (memoryButton) memoryButton.dataset.cmd = "route " + lastView;
+      }
+    }
     menu(false);
-    rail.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
   }
   function select(key) {
     if (!entry(key)) return;
@@ -178,6 +206,7 @@ const workspace = (() => {
     if (current !== key) {
       privacyDetail = current === "privacy" && ["access", "share", "projects"].includes(key) ? key : "";
       current = key;
+      $("#mdPalette")?.hidePopover?.();
       if (location.hash !== "#" + key) {
         if (history.state?.studioLayer) history.replaceState(null, "", "#" + key);
         else history.pushState(null, "", "#" + key);

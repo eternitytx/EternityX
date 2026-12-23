@@ -1530,11 +1530,46 @@ body.login-page .signin-panel .primary { border-radius:28px; }
   #shell .md-orbit { top:12px; right:8px; }
   #shell .ws-welcome { padding-right:94px; }
 }
-@media (prefers-reduced-motion:no-preference) {
-  #mdNav .ic, #shell .ws-pulse button, #shell .md-orbit, #rail nav button {
-    transition:background-color .18s ease-out,color .18s ease-out;
-  }
-}
 @media (forced-colors:active) {
   #shell button[aria-current], #mdPalette [aria-pressed=true], #shell .primary { outline:2px solid Highlight; }
+}
+
+/* Entrance feedback only. Background polls must not replay a route transition. */
+@keyframes studio-dialog-in {
+  from { opacity:.65; transform: translateY(8px) scale(.987); }
+  to { opacity:1; transform:none; }
+}
+@keyframes studio-sheet-in {
+  from { opacity:.8; transform:translateX(-18px); }
+  to { opacity:1; transform:none; }
+}
+@keyframes studio-reveal {
+  from { opacity:.68; translate:0 4px; }
+  to { opacity:1; translate:0 0; }
+}
+@keyframes studio-mark {
+  from { scale:.86; }
+  to { scale:1; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  dialog[open], #mdPalette:popover-open { animation:studio-dialog-in 180ms cubic-bezier(.2,0,0,1); }
+  #shell.expanded #rail { animation:studio-sheet-in 185ms cubic-bezier(.2,0,0,1); }
+  #shell :is(#mdNav,#rail) [aria-current]:focus .ic,
+  #mdPalette button[aria-pressed=true] span { animation:studio-mark 170ms ease-out; }
+  #shell :is(#settingsNav,.memory-views) [aria-current]:focus .ic,
+  #shell #wsDetails[open] > summary .ic,
+  #shell :is(.settings-fold,details.dk-box)[open] > :not(summary),
+  #shell .net-tip:not([hidden]), #notice:not([hidden]) { animation:studio-reveal 145ms ease-out; }
+  #wsDetails[open] > summary::after { animation:studio-mark .16s ease-out; }
+  #shell :is(.tabs,.memory-views) button:active { scale:.96; }
+  #shell :is(.tabs,.memory-views) button { transition:scale .14s ease-out; }
+  /* Reused navigation changes selection immediately. Animate the glyph, not a repaint of the rail. */
+  #shell :is(#rail,#mdNav,#settingsNav) button, #shell #mdNav .ic { transition:none; }
+  #shell :is(.ws-pulse button,.primary,.md-orbit > svg) {
+    transition:background-color .16s,color .16s,scale .14s cubic-bezier(.2,0,0,1);
+  }
+  #shell :is(.ws-pulse button,.primary,#mdNav button,#rail nav button):active { scale:.97; }
+  #shell .md-orbit:is(:hover,:focus-visible) > svg { scale:1.045; }
+  #shell .ws-home #wsLookup { transition:box-shadow .16s; }
+  #shell .ws-home #wsLookup:focus-within { box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 12%,transparent); }
 }

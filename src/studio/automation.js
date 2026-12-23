@@ -1552,15 +1552,16 @@ window.eternityxAutomation = (() => {
           `<button type="button" data-setting="suspend">${resume ? "恢复" + modes[resume] : "暂停后台"}</button>` : ""}
         ${!d.suspended ? action("模式与授权","automation","SlidersHorizontal","action") : ""}
       </div></section>`;
+    const show = id => !extra.pageId || id === extra.pageId;
     const body = extra.overview ? settingsIndex(d,extra.unlimited,advanced) : `
-      ${window.eternityxLearning?.settingsView?.(d,write) || "<section><h3>自动入库策略</h3><small>暂时无法读取，请刷新设置。</small></section>"}
-      ${strongReview(d,write)}
-      ${dailySettings(d,write)}
-      ${lookupSettings(d,write)}
-      ${row("settingsLimits","用量与预算",modelSummary(d,extra.unlimited),`
+      ${!show("settingsWriting") ? "" : window.eternityxLearning?.settingsView?.(d,write) || "<section><h3>自动入库策略</h3><small>暂时无法读取，请刷新设置。</small></section>"}
+      ${show("settingsSota") ? strongReview(d,write) : ""}
+      ${show("settingsDaily") ? dailySettings(d,write) : ""}
+      ${show("settingsRetrieval") ? lookupSettings(d,write) : ""}
+      ${!show("settingsLimits") ? "" : row("settingsLimits","用量与预算",modelSummary(d,extra.unlimited),`
         <div class="au-setting-row"><h3>模型分工</h3>${action("隐私与例外","route privacy","ShieldCheck","action")}</div>
         ${modelRows(d)}${extra.limits || ""}`)}
-      ${row("settingsAdvanced","归档与维护",advanced || "复核、归库与维护",`
+      ${!show("settingsAdvanced") ? "" : row("settingsAdvanced","归档与维护",advanced || "复核、归库与维护",`
       ${c ? `<section class="mg-part" id="au-cadence"><h3>本地复核周期</h3>
         <small>${editing ? "每 1 至 90 天复核一次，冲突间隔不能长于常规间隔。" : "仅本地或智能托管模式可修改复核周期。"}</small>
         <form data-setting="cadence">${days("review_days","常规复核",c.review_days)}${days("conflict_days","冲突复核",c.conflict_days)}
@@ -1576,7 +1577,7 @@ window.eternityxAutomation = (() => {
         ${write && a.available && (a.enabled || editing) && typeof a.enabled === "boolean" ? `<button type="button" ${a.enabled ? 'class="au-revoke"' : ""} data-setting="archive">${a.enabled ? "关闭并清理副本" : "启用档案"}</button>` : ""}
       </section></section>` : ""}
       ${extra.maintenance || ""}${extra.plans || ""}`)}`;
-    return `<div class="au-settings au-controls">${statusLine}${globalRow}${body}</div>`;
+    return `<div class="au-settings au-controls">${statusLine}${show("settingsWriting") ? globalRow : ""}${body}</div>`;
   }
   // Consent binds to this mounted view and its exact settings version. Never
   // replay an ambiguous write or preserve stale permissions after a conflict.
