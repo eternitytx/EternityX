@@ -42,6 +42,16 @@ BRAND_ART = {
 }
 PLUGIN = {
     ".agents/plugins/marketplace.json", "plugins/eternityx/plugin.json",
+    "plugins/hermes/eternityx/README.md",
+    "plugins/hermes/eternityx/__init__.py",
+    "plugins/hermes/eternityx/checkout.py",
+    "plugins/hermes/eternityx/client.py",
+    "plugins/hermes/eternityx/connection.py",
+    "plugins/hermes/eternityx/diagnostics.py",
+    "plugins/hermes/eternityx/evidence.py",
+    "plugins/hermes/eternityx/learning.py",
+    "plugins/hermes/eternityx/plugin.yaml",
+    "plugins/hermes/eternityx/turn_consent.py",
     "plugins/eternityx/mcp.json", "plugins/eternityx/hooks/hooks.json",
     "plugins/eternityx/skills/eternityx/SKILL.md", "plugins/eternityx/bridge",
     "plugins/eternityx/connect.py", "plugins/eternityx/companion.py",

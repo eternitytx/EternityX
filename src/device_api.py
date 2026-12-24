@@ -63,7 +63,7 @@ KIT = (
     *("adapters/eternityx/" + name for name in (
         "__init__.py", "activity.py", "ask.py", "checkout.py", "client.py", "delivery.py",
         "drafts.py", "draft_context.py", "evidence.py", "images.py", "learning.py", "project.py", "provider.py",
-        "turn_consent.py", "plugin.yaml",
+        "turn_consent.py", "diagnostics.py", "plugin.yaml",
     )),
 )
 

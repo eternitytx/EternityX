@@ -62,7 +62,10 @@ class LocalCheckout(TestCase):
         p.on_turn_start(1, query, cwd="/synthetic/other")
         with patch.object(p.api, "request", return_value=context(self.item)) as send:
             self.assertIn("甲机", p.prefetch(query))
-            send.assert_called_once_with("context", dict(query=query, limit=4, branch="feature/A"), timeout=1.8)
+            self.assertEqual(p._read_turn[:2], ("hermes", p.session))
+            self.assertRegex(p._read_turn[2], r"^[a-f0-9]{64}$")
+            send.assert_called_once_with("context", dict(query=query, limit=4, branch="feature/A"),
+                                         timeout=1.8, turn=p._read_turn)
         change = "试运行改在乙机，甲机方案作废。"
         p.on_turn_start(2, change, cwd="/synthetic/other")
         self.assertTrue(p.sync_turn(change, "收到。", session_id=p.session))
