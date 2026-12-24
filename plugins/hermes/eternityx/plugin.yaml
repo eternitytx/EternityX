@@ -1,0 +1,12 @@
+name: eternityx
+version: 1.0.0-beta.2
+kind: standalone
+description: "Recall authorized EternityX project memories and optionally submit selected turn excerpts for review."
+optional_env:
+  - ETERNITYX_HERMES_GRANT
+provides_tools:
+  - eternityx_diagnose
+  - eternityx_feedback
+provides_hooks:
+  - post_llm_call
+  - pre_llm_call
