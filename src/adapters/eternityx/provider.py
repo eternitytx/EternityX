@@ -12,6 +12,7 @@ from pathlib import Path
 from agent.memory_provider import MemoryProvider
 
 from . import activity, ask, checkout, delivery, images, project, turn_consent
+from .diagnostics import History, REASONS
 from .client import HANDOFF_DESCRIPTION, HandoffError, EternityX, handoff_schema
 
 
@@ -111,6 +112,35 @@ def _direct(platform, fields):
 
 def _matches(author, value):
     return type(value) in (str, int) and bool(str(value).strip()) and str(author) == str(value)
+
+
+class _Receipt(dict):
+    returned = None
+    state = "skipped"
+
+
+def _health(api):
+    # No arbitrary server fields, paths, credential material or exception strings.
+    result = {"connection": "unavailable", "api_version": None, "provider_version": "1.0.0-beta.2",
+              "learning_enabled": bool(api.learning), "profile_pending_jobs": None}
+    try:
+        caps = api.request("capabilities", timeout=1.8)
+        if isinstance(caps, dict) and isinstance(caps.get("tools"), (list, dict)):
+            result["connection"] = "ok"
+            version = caps.get("version")
+            if type(version) is int and 0 < version <= 999:
+                result["api_version"] = version
+    except (OSError, ValueError, HTTPException):
+        pass
+    try:
+        with activity.database(delivery._location(api), readonly=True) as db:
+            if db is None:
+                result["profile_pending_jobs"] = 0
+            elif db.execute("SELECT generation FROM profile").fetchone() == (api.generation,):
+                result["profile_pending_jobs"] = db.execute("SELECT count(*) FROM jobs").fetchone()[0]
+    except (OSError, ValueError, sqlite3.Error):
+        pass
+    return result
 
 
 class EternityXProvider(MemoryProvider):
@@ -222,6 +252,7 @@ class EternityXProvider(MemoryProvider):
                 return
             if not turn_consent.allowed(self.api, "hermes", self.session, message):
                 activity.record(self.api, "started", "session_paused")
+                self._history = History()
                 self._ticks.clear()
                 delivery.cancel_session(self.api, "hermes", self.session)
                 return
@@ -266,6 +297,7 @@ class EternityXProvider(MemoryProvider):
         with self._lock:
             self._turn = object()
             self._retrieved = self._query = None
+            self._history = History()
             previous = getattr(self, "session", None)
             if previous:
                 delivery.forget_context(self.api, "hermes", previous)
@@ -291,6 +323,7 @@ class EternityXProvider(MemoryProvider):
             self._turn = object()
             self._retrieved = self._query = None
             self.ready = False
+            self._history = History()
             self._ticks.clear()
             delivery.forget_context(self.api, "hermes", session)
         if finalize:
@@ -311,15 +344,21 @@ class EternityXProvider(MemoryProvider):
                     or delivery.tag(self.api, self.session, query.strip()) != self._query
                     or scope != self._checkout()):
                 return ""
+        started = time.monotonic()
+        receipt = _Receipt()
         try:
-            receipt = {}
             context, count = self.api.automatic_context(query, receipt=receipt, branch=scope[1], turn=read_turn)
-        except (OSError, ValueError, HTTPException):
-            return ""
+        except (OSError, ValueError, HTTPException) as exc:
+            context, count = "", 0
+            receipt.state = "timeout" if isinstance(getattr(exc, "reason", exc), TimeoutError) else "error"
         # Hermes may finish a slow prefetch in the background after a timeout.
         with self._lock:
             if (turn is not self._turn or not self.ready or not self._active() or scope != self._checkout()
                     or not turn_consent.allowed(self.api, "hermes", self.session)):
+                return ""
+            self._history.record("prepared" if context else receipt.state,
+                                 (time.monotonic() - started) * 1000, receipt.returned, count, len(context))
+            if receipt.state in ("timeout", "error"):
                 return ""
             delivery.after_query(self.api, query)
             if not context:
@@ -460,12 +499,28 @@ class EternityXProvider(MemoryProvider):
                 "name": project.NAME, "description": project.DESCRIPTION,
                 "parameters": project.schema(),
             }})
+        tools.extend([
+            {"type": "function", "function": {
+                "name": "eternityx_diagnose",
+                "description": "Check session recall and connection. Prepared does not imply model use.",
+                "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
+            }},
+            {"type": "function", "function": {
+                "name": "eternityx_feedback",
+                "description": "Label a recall event in session memory only. Never changes notes or ranking.",
+                "parameters": {"type": "object", "additionalProperties": False, "required": ["event", "reason"],
+                               "properties": {"event": {"type": "string", "pattern": "^[0-9a-f]{24}$"},
+                                              "reason": {"type": "string", "enum": list(REASONS)}}},
+            }},
+        ])
         return tools
 
     def handle_tool_call(self, tool_name, args, **kwargs):
+        turn = getattr(self, "_turn", None)
         if (
             not self.ready
-            or tool_name not in ("eternityx_search", "eternityx_read", "eternityx_handoff", ask.NAME, ask.CONSULT, project.NAME)
+            or tool_name not in ("eternityx_diagnose", "eternityx_feedback",
+                                 "eternityx_search", "eternityx_read", "eternityx_handoff", ask.NAME, ask.CONSULT, project.NAME)
             or (kwargs.get("session_id") and kwargs["session_id"] != self.session)
         ):
             return '{"error":"unavailable"}'
@@ -488,6 +543,18 @@ class EternityXProvider(MemoryProvider):
             )
         ):
             return '{"error":"unavailable"}'
+        if tool_name in ("eternityx_diagnose", "eternityx_feedback"):
+            diagnose = tool_name == "eternityx_diagnose"
+            if set(args) != (set() if diagnose else {"event", "reason"}):
+                return '{"error":"invalid_arguments"}'
+            health = _health(self.api) if diagnose else None
+            with self._lock:
+                if (turn is not self._turn or not self.ready or not self._active()
+                        or not turn_consent.allowed(self.api, "hermes", self.session)):
+                    return '{"error":"unavailable"}'
+                if diagnose:
+                    return json.dumps(dict(self._history.report(), **health))
+                return json.dumps(self._history.feedback(**args))
         image_search = tool_name == "eternityx_search" and args.get("target") == "images"
         if image_search or tool_name in ("eternityx_handoff", ask.NAME, ask.CONSULT, project.NAME):
             try:

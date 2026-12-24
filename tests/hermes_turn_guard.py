@@ -1,5 +1,6 @@
 """Run only from test_hermes_turn_guard with a disposable installed-plugin home."""
 
+import json
 import os
 import sys
 import threading
@@ -46,6 +47,7 @@ class Host:
         pass
 
     _emit_warning = _emit_status
+    _emit_notice = _emit_status
 
     def start(self, message, author=None):
         self._user_turn_count += 1
@@ -90,6 +92,19 @@ for actor in ("outsider", "member"):
                     write.assert_called_once()
     finally:
         clear_session_vars(tokens)
+
+host = Host("cli")
+manager = host._memory_manager
+with patch.object(host.provider.api, "request", return_value={"tools": [], "version": 1}):
+    manager.get_all_tool_schemas()
+    assert manager.has_tool("eternityx_diagnose") and manager.has_tool("eternityx_feedback")
+    with patch.object(host.provider.api, "request", return_value={"text": "fixture", "items": [{}]}):
+        assert host.start(FACT) == "fixture"
+    report = json.loads(manager.handle_tool_call("eternityx_diagnose", {}, session_id=host.session_id))
+    assert report["current"]["prepared"] == 1 and report["connection"] == "ok"
+    feedback = dict(event=report["current"]["event"], reason="irrelevant")
+    assert json.loads(manager.handle_tool_call("eternityx_feedback", feedback))["recorded"]
+manager.shutdown_all()
 
 host = Host("cli")
 manager = host._memory_manager
