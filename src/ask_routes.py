@@ -227,8 +227,11 @@ def named_terms(question, words):
     if not re.search(r"[\u3400-\u9fff]", question):
         return set()
     question = unicodedata.normalize("NFKC", question)
-    return {name.casefold() for name in re.findall(r"[a-zA-Z][a-zA-Z0-9_]+", question)
-            if name != name.lower() and name.casefold() in words}
+    tokens = re.findall(r"[a-zA-Z][a-zA-Z0-9_]+", question)
+    # A standalone product token often arrives lowercased. Avoid treating
+    # each word of an English phrase as a mandatory product name.
+    return {name.casefold() for name in tokens if name.casefold() in words
+            and (name != name.lower() or (len(tokens) == 1 and len(name) >= 4))}
 
 
 def identifiers(text):
@@ -341,6 +344,11 @@ def constraints(query):
     quantity = not (cost or clock or degrees or identifier or time or units) and bool(_QUANTITY_QUERY.search(query))
     roles = [(role or tail).removesuffix("人") for role, tail in _ROLE.findall(query)]
     details = [tools._signals(value) for value in _DETAIL.findall(query) + _OBJECT.findall(query)]
+    # A roster editor is not a calendar; general settings are not shard settings.
+    if re.search(r"哪(?:个|本|一[个本])日历|日历(?:名称|名字)", query):
+        details.append({"日历", "calendar"})
+    if re.search(r"分片(?:大小|数量|参数|配置|怎么设置|如何设置)", query):
+        details.append({"分片", "分块", "shard", "shards", "sharding"})
     cost_words = tools._signals(query) if cost else set()
     actions = [value for value in _WHO.findall(query) if value[0] not in "的了呢啊有是能可把"]
 
