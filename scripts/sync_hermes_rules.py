@@ -4,7 +4,7 @@ import shutil
 base = Path(__file__).resolve().parents[1]
 plugin = base / 'plugins/hermes/etxm'
 source = base / 'src/adapters/eternityx'
-for name in ('checkout.py','turn_consent.py','learning.py','evidence.py'):
+for name in ('checkout.py','turn_consent.py','learning.py','evidence.py','diagnostics.py'):
     shutil.copyfile(source / name, plugin / name)
 src=(source/'client.py').read_text()
 rules=src[src.index('# Match a single parameter'):src.index('PROJECT_STAGES =')].strip()

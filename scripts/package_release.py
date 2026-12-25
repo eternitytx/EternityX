@@ -48,6 +48,7 @@ PLUGIN = {
     "plugins/hermes/etxm/checkout.py",
     "plugins/hermes/etxm/client.py",
     "plugins/hermes/etxm/connection.py",
+    "plugins/hermes/etxm/diagnostics.py",
     "plugins/hermes/etxm/evidence.py",
     "plugins/hermes/etxm/learning.py",
     "plugins/hermes/etxm/plugin.yaml",

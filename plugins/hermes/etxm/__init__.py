@@ -1,5 +1,6 @@
 """EternityX Memory Sync for the public Hermes Python SDK. No credentials at import time."""
 from collections import OrderedDict
+import hashlib
 import hmac
 import json
 import os
@@ -8,12 +9,13 @@ import re
 from threading import Lock
 import time
 
-from hermes_sdk import CliArgument, CliResult, HookContext, Plugin, turn
+from hermes_sdk import CliArgument, CliResult, HookContext, Plugin, ToolCall, turn
 from hermes_sdk.hooks import AddContext, TurnInput, TurnReply
 
 from . import checkout, learning, turn_consent
 from .client import _validated_text, automatic_query
-from .connection import Grant, SECRET, pair, request
+from .diagnostics import History
+from .connection import Grant, SECRET, owner, pair, request
 
 plugin = Plugin()
 plugin.cli_command("eternityx pair", "Pair this profile with EternityX Studio.",
@@ -58,15 +60,20 @@ _BACKGROUND = ("HERMES_KANBAN_TASK", "HERMES_KANBAN_RUN_ID", "HERMES_DELEGATED_C
                "HERMES_SINGLE_QUERY_SESSION")
 
 
-def current(ctx, event):
+def current(ctx, event=None):
     session, services = ctx.session, ctx.services
+    sid = session.session_id
     if (services.process_role not in {"cli", "tui"} or session.surface not in _LOCAL
-            or event.platform not in _LOCAL or session.cron or session.origin or session.key
-            or not event.session_id or event.session_id != session.session_id or not event.turn_id
-            or getattr(event, "parent_session_id", None) or getattr(event, "sender_id", None)
-            or not isinstance(event.user_message, str)
-            or re.match(r"^(?:bg_|btw_|preview_)", event.session_id, re.I)
+            or session.cron or session.origin or session.key or not sid
+            or re.match(r"^(?:bg_|btw_|preview_)", sid, re.I)
             or any(os.getenv(flag) not in (None, "", "0") for flag in _BACKGROUND)):
+        return None
+    if event is None:
+        if ctx.session_id != sid:
+            return None
+    elif (event.platform not in _LOCAL or event.session_id != sid or not event.turn_id
+          or getattr(event, "parent_session_id", None) or getattr(event, "sender_id", None)
+          or not isinstance(event.user_message, str)):
         return None
     grant = Grant.load(services)
     if grant is None or not session.cwd or not Path(session.cwd).is_absolute():
@@ -74,7 +81,8 @@ def current(ctx, event):
     cwd = Path(session.cwd).resolve(strict=True)
     if not cwd.is_dir() or not cwd.is_relative_to(grant.root):
         return None
-    grant.path.parent.mkdir(mode=0o700, exist_ok=True, parents=True)
+    if event is not None:
+        grant.path.parent.mkdir(mode=0o700, exist_ok=True, parents=True)
     return grant, str(cwd)
 
 
@@ -94,39 +102,123 @@ def policy(services, grant):
     return reply
 
 
+# A new hook closes tool access immediately, even for an ineligible turn.
+# Cache only digests and counters, never SDK contexts, grants or workspace paths.
+_sessions = OrderedDict()
+
+
+class _Session:
+    def __init__(self):
+        self.scope = None
+        self.history = History()
+        self.ready = False
+
+
+def _scope(bound, surface):
+    grant, cwd = bound
+    return hmac.digest(grant.scope.encode(), json.dumps([cwd, surface]).encode(), "sha256")
+
+
+def _key(ctx):
+    return owner(ctx.services), hashlib.sha256(ctx.session.session_id.encode()).digest()
+
+
+def _diagnostics(ctx, feedback=None):
+    try:
+        key = _key(ctx)
+        with _lock:
+            session = _sessions.get(key)
+            if not session or not session.ready:
+                return {"error": "unavailable"}
+        bound = current(ctx)
+        if (bound and session.scope == _scope(bound, ctx.session.surface)
+                and turn_consent.allowed(bound[0], "hermes", ctx.session_id)):
+            with _lock:
+                if _sessions.get(key) is session:
+                    return session.history.report() if feedback is None else session.history.feedback(*feedback)
+    except Exception:
+        pass
+    return {"error": "unavailable"}
+
+
+@plugin.tool
+def eternityx_diagnose(ctx: ToolCall) -> dict:
+    """Show local session recall counters and opaque events. Prepared does not prove model use."""
+    return _diagnostics(ctx)
+
+
+@plugin.tool
+def eternityx_feedback(ctx: ToolCall, event: str, reason: str) -> dict:
+    """On explicit request, label a diagnosed event locally: irrelevant, wrong_project, stale, conflict, sensitive, missed or useful."""
+    return _diagnostics(ctx, (event, reason))
+
+
 @plugin.on(turn.before_start)
 def recall(ctx: HookContext, event: TurnInput) -> AddContext | None:
     try:
         started = time.time()
+        clock = time.monotonic()
+        key = _key(ctx)
+        session = _Session()
+        with _lock:
+            previous = _sessions.pop(key, None)
+            _sessions[key] = session
+            while len(_sessions) > 256:
+                _sessions.popitem(last=False)
         bound = current(ctx, event)
         if not bound:
             return
         grant, cwd = bound
         query = event.user_message
+        session.scope = _scope(bound, ctx.session.surface)
+        with _lock:
+            if _sessions.get(key) is not session:
+                return
+            if previous and previous.scope == session.scope:
+                session.history = previous.history
         if not turn_consent.allowed(grant, "hermes", event.session_id, query) or not learning.permitted_turn(query):
             return
         branch = checkout.local(grant, cwd)
         if grant.proof and learning.eligible_turn(query):
             with _lock:
+                if _sessions.get(key) is not session:
+                    return
                 _pending[tag(grant, cwd, event)] = (started, branch)
                 while len(_pending) > 256:
                     _pending.popitem(last=False)
-        if not automatic_query(query) or any(
+        state, returned, prepared, text = "skipped", None, 0, ""
+        if automatic_query(query) and not any(
                 (learning.analyze(**part) or {}).get("op") in ("remember", "correct", "forget")
                 for part in learning.extract(query)):
+            data = dict(query=query.strip(), limit=4)
+            if branch and grant.proof and learning.branch_compatible(query, branch):
+                data["branch"] = branch
+            elif branch:
+                branch = None
+            try:
+                reply = request(ctx.services, grant.server, "context", grant.token, data, timeout=1.8)
+                items = reply.get("items")
+                returned = len(items) if isinstance(items, list) else None
+                state = "empty" if reply == {"items": [], "text": ""} else "filtered"
+                text = _validated_text(reply, automatic=True, release=branch is not None, preferences_only=branch is None)
+                if text and branch and any(not learning.branch_compatible(row[k], branch)
+                                           for row in items for k in ("title", "content")):
+                    text = ""
+                if text:
+                    prepared = len(items) if branch is not None else sum(row["kind"] == "preference" for row in items)
+                    state = "prepared"
+            except Exception as exc:
+                state = "timeout" if isinstance(exc, TimeoutError) else "error"
+                text, prepared = "", 0
+        if (current(ctx, event) != bound or session.scope != _scope(bound, ctx.session.surface)
+                or not turn_consent.allowed(grant, "hermes", event.session_id)):
             return
-        data = dict(query=query.strip(), limit=4)
-        if branch and grant.proof and learning.branch_compatible(query, branch):
-            data["branch"] = branch
-        elif branch:
-            branch = None
-        reply = request(ctx.services, grant.server, "context", grant.token, data, timeout=1.8)
-        text = _validated_text(reply, automatic=True, release=branch is not None, preferences_only=branch is None)
-        if branch and any(not learning.branch_compatible(row[k], branch)
-                          for row in reply["items"] for k in ("title", "content")):
-            return
-        if text and current(ctx, event) == bound and turn_consent.allowed(grant, "hermes", event.session_id):
-            return AddContext(text)
+        with _lock:
+            if _sessions.get(key) is not session:
+                return
+            session.history.record(state, (time.monotonic() - clock) * 1000, returned, prepared, len(text))
+            session.ready = True
+            return AddContext(text) if text else None
     except Exception:
         return None  # A missing identity, SDK service or server must never break the user's chat.
 

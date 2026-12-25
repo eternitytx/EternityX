@@ -265,6 +265,28 @@ class AutomaticBoundaries(unittest.TestCase):
             items = self.store.context(self.reader, query)["items"]
             self.assertEqual([r["id"] for r in items], [expected["id"]])
 
+    def test_lowercase_product_does_not_fall_back_to_other_products(self):
+        self.save("Tulip 使用过程中的故障需要登记。")
+        query = "分析一下 cedar 在使用过程中的问题"
+        self.assertEqual(self.store.context(self.reader, query)["items"], [])
+        wanted = self.save("Cedar 使用过程中的故障需要复核。")
+        for name in ("cedar", "Cedar", "CEDAR", "ｃｅｄａｒ"):
+            with self.subTest(name=name):
+                items = self.store.context(self.reader, query.replace("cedar", name))["items"]
+                self.assertEqual([r["id"] for r in items], [wanted["id"]])
+
+    def test_calendar_lookup_excludes_roster_editor(self):
+        self.save("小组排班支持框选编辑。")
+        wanted = self.save("小组排班同步到团队日历。")
+        items = self.store.context(self.reader, "小组排班在哪个日历")["items"]
+        self.assertEqual([r["id"] for r in items], [wanted["id"]])
+
+    def test_shard_configuration_excludes_generic_scoring(self):
+        self.save("Cedar 质检评分设置需要复核。")
+        wanted = self.save("Cedar 质检分片设置为每批八条。")
+        items = self.store.context(self.reader, "Cedar 质检分片怎么设置")["items"]
+        self.assertEqual([r["id"] for r in items], [wanted["id"]])
+
     def test_named_subject_in_mixed_language_is_required(self):
         wanted = self.save("请在 Cedar 项目登记工号。")
         self.save("请在 Tulip 项目登记工号。")

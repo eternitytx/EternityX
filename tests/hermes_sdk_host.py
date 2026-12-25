@@ -1,9 +1,11 @@
 """SDK contract test. Route the SDK HTTP test double only to the disposable loopback gateway."""
+import base64
 from http.client import HTTPConnection
 import json
 from pathlib import Path
 import re
 import sys
+from unittest.mock import patch
 from urllib.parse import urlsplit
 
 _, sdk, gateway, workspace = sys.argv
@@ -72,13 +74,63 @@ with TestHost(plugin, plugin_id="eternityx", services=services, ui=ui, interrupt
                      dict(user_message="本轮不要召回，也不要记住。")):
         assert host.fire_hook(turn.before_start, dict(query, **override)) == [None]
     assert len(http.seen) == start
+    assert host.call_tool("eternityx_diagnose") == {"error": "unavailable"}
     recalled = host.fire_hook(turn.before_start, query)
     assert recalled[0] and "周五" in recalled[0]["context"], http.seen
+    def diagnose():
+        return host.call_tool("eternityx_diagnose")
+
+    first = diagnose()["current"]
+    assert first["state"] == "prepared" and first["prepared"] == first["returned"] == 1
+    assert first["chars"] == len(recalled[0]["context"])
+    start = len(http.seen)
+    feedback = dict(event=first["event"], reason="useful")
+    assert host.call_tool("eternityx_feedback", feedback)["recorded"]
+    report = diagnose()
+    assert report["current"]["feedback"] == "useful"
+    assert all(s not in json.dumps(report, ensure_ascii=False) for s in
+               ("青枫", "周五", "demo", "rka_", workspace, "studio.example", "Do not send history."))
+    denied = {"error": "unavailable"}
+    alternate = Path(workspace) / "inside"
+    alternate.mkdir()
+    services.session.cwd = str(alternate)
+    assert diagnose() == denied and host.call_tool("eternityx_feedback", feedback) == denied
+    services.session.cwd = workspace
+    grant = store.get(SECRET)
+    altered = dict(json.loads(base64.urlsafe_b64decode(grant)), proof="")
+    store.set(SECRET, base64.urlsafe_b64encode(json.dumps(altered).encode()).decode())
+    assert diagnose() == denied
+    store.set(SECRET, grant)
+    sibling = FakeServices(session_id="sibling", secrets={SECRET: grant}, profile_home=services.profile_home,
+                           cwd=workspace, surface="cli", http=http)
+    with TestHost(plugin, plugin_id="eternityx", services=sibling) as other_host:
+        assert other_host.call_tool("eternityx_diagnose") == denied
+        assert other_host.call_tool("eternityx_feedback", feedback) == denied
+    assert host.call_tool("eternityx_feedback", dict(feedback, reason="private detail")) == {"error": "invalid_arguments"}
+    assert len(http.seen) == start
+    assert store.get(SECRET) == grant
+    assert diagnose() == report
+
+    # Force a newer turn to finish while the first request is still outstanding.
+    def overlap(*args, **kwargs):
+        with patch.object(http, "request", side_effect=TimeoutError("private detail")):
+            host.fire_hook(turn.before_start, dict(query, turn_id="new"))
+        return Loopback.request(http, *args, **kwargs)
+
+    with patch.object(http, "request", side_effect=overlap):
+        assert host.fire_hook(turn.before_start, dict(query, turn_id="old")) == [None]
+    report = diagnose()
+    assert report["current"]["state"] == "timeout" and report["previous"]["event"] == first["event"]
+    assert "private detail" not in str(report)
+    assert host.fire_hook(turn.before_start, dict(query, sender_id="third-party")) == [None]
+    assert diagnose() == denied
     note = dict(base, user_message="记住：青枫排期的验收代号为海星九号", turn_id="b")
     host.fire_hook(turn.before_start, dict(note, is_first_turn=False))
     for _ in range(2):
         host.fire_hook(turn.reply_ready, dict(note, assistant_response="好的。"))
     assert http.seen.count("/v1/learning") == 1, http.seen
+    assert diagnose()["current"]["state"] == "skipped"
     assert host.run_command("eternityx disconnect").status == 0
+    assert diagnose() == denied and host.call_tool("eternityx_feedback", feedback) == denied
     assert host.run_command("eternityx status").status == 1
     assert host.fire_hook(turn.before_start, query) == [None]

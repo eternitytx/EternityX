@@ -4,6 +4,9 @@ kind: standalone
 description: "EternityX Memory Sync · Recall authorized EternityX project memories and optionally submit selected turn excerpts for review."
 optional_env:
   - ETERNITYX_HERMES_GRANT
+provides_tools:
+  - eternityx_diagnose
+  - eternityx_feedback
 provides_hooks:
   - post_llm_call
   - pre_llm_call

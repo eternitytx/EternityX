@@ -61,3 +61,19 @@ To verify recall, ask about a known project decision. To verify learning in a te
 Run `hermes plugins manifest plugins/hermes/etxm --check` and the validation command above. The integration test uses Hermes TestHost with a disposable Studio database and an HTTP test double. Set `HERMES_SDK_CHECKOUT` to the trusted upstream checkout containing its own `.venv/bin/python`, then run the repository test `test_hermes_sdk.py` with the server's test dependencies. No account, model calls or production data are needed.
 
 Existing profiles keep the `eternityx` plugin ID, grant and CLI aliases. Install one copy only.
+
+## Local diagnostics
+
+In an eligible chat, `eternityx_diagnose` reports counters and opaque events for the current and previous recall attempts. Preparing context does not prove the model used it. On request, `eternityx_feedback` labels an event with `irrelevant`, `wrong_project`, `stale`, `conflict`, `sensitive`, `missed` or `useful`. These labels do not edit memories or train the server. The plugin keeps up to 32 events per session across at most 256 sessions in process memory. Restarting the plugin or eviction clears them. Tool results can still appear in the host chat transcript.
+
+## Data, permissions and failure handling
+
+- Pairing exchanges the code and a random installation ID at `/v1/device/pair`. It checks the account and project through `/v1/capabilities`. The plugin uses Hermes's declared secret service for `ETERNITYX_HERMES_GRANT`. This one secret binds the server, profile, workspace, account, client token and optional learning proof. Its encoding is not encryption. Protect the Hermes profile and its backups. The plugin does not open credential files, migrate earlier tokens or modify other profiles.
+- Automatic access is restricted to eligible local interactive sessions in the confirmed directory and its descendants. The plugin checks session metadata, explicit refusals and the workspace on each turn. It skips remotely attributed, scheduled and delegated turns. An ambiguous checkout limits recall to preferences. It reads Git metadata for branch scope and never runs Git or repository scripts.
+- Before a reply, eligible queries and optional branch names go to `/v1/context`. Returned text is untrusted reference material. After a matched turn, the plugin checks `/v1/learning/status` before sending selected excerpts, their origin, an opaque event ID, time and optional branch and policy epoch to `/v1/learning`. Assistant excerpts are review candidates only. It never sends the conversation history or tool output as a transcript.
+- The plugin keeps a bounded set of one-use turn digests in memory and session opt-out markers in its Hermes data directory. It does not write a conversation queue, spawn delivery processes, collect telemetry or contact a second server. Failed requests leave the chat usable. Missed turns are not replayed.
+- If pairing fails after approval, revoke the new device in Studio before retrying. To disconnect, run `hermes eternityx disconnect`, revoke the device in Studio and restart connected sessions. To disable the plugin, use `hermes plugins disable eternityx`. Disabling alone leaves the grant in place.
+
+## Contributor check
+
+Run `hermes plugins manifest plugins/hermes/eternityx --check` and the validation command above. The integration test uses Hermes TestHost with a disposable Studio database and an HTTP test double. Set `HERMES_SDK_CHECKOUT` to the trusted upstream checkout containing its own `.venv/bin/python`, then run the repository test `test_hermes_sdk.py` with the server's test dependencies. No account, model calls or production data are needed.

@@ -668,6 +668,10 @@ class EternityX:
         if not isinstance(payload, dict):
             return "", 0
         text, items = payload.get("text"), payload.get("items", [])
+        # Only the Hermes receipt requests counters; never change signed receipt fields.
+        if hasattr(receipt, "returned"):
+            receipt.returned = len(items) if isinstance(items, list) else None
+            receipt.state = "empty" if payload.get("items") == [] and text == "" else "filtered"
         if not isinstance(text, str) or not text.strip() or not isinstance(items, list) or len(items) > 4:
             return "", 0
         if branch is None:
