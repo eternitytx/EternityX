@@ -54,7 +54,7 @@ const workspace = (() => {
     ++homeRequest;
     lastView = "list";
     current = pending = previousMemory = privacyDetail = "";
-    document.title = "EternityX Studio · 恒忆";
+    document.title = "EternityX Studio · 永恒记忆";
     $("#app").replaceChildren();
   }
   function initial(fragment) {

@@ -25,7 +25,7 @@ class McpEndpoint:
         # Keep the SDK tool cache separate for each grant and explicit host opt-in.
         for grant, enabled in product(("read", "write"), (False, True)):
             server = EternityXMCP(
-                "EternityX",
+                "EternityX Memory",
                 host="127.0.0.1",
                 port=port,
                 instructions=INSTRUCTIONS,

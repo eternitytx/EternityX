@@ -24,16 +24,16 @@ def guide(base, token):
         dict(url=base, key=token, channel="mcp", program="MCP", agent=""),
         ensure_ascii=False, indent=2,
     )
-    prompt = (f"请按 {base}/connect.md 为当前客户端接入 EternityX 远程 MCP，"
+    prompt = (f"请按 {base}/connect.md 为当前客户端接入 EternityX Memory 远程 MCP，"
               "保留已有身份和授权，在本人确认的范围内配置自动记忆并验证，密钥只在本机输入。")
     return dict(prompt=prompt, config=config)
 
 
 def instructions(base):
     """Public, static guidance. Never include a grant, user or workspace."""
-    return f"""# EternityX · 恒忆
+    return f"""# EternityX Memory · 永恒记忆
 
-现有 MCP 服务名 `eternityx`、工具前缀 `eternityx_` 和本地配置路径保持不变。请沿用已有连接，避免重复安装。
+新连接使用 `etxm` 和 `etxm_*` 工具。现有 MCP 服务名 `eternityx`、工具前缀 `eternityx_` 和本地配置路径保持不变。请沿用已有连接，避免重复安装。
 
 服务地址为 `{base}`，远程 MCP 地址为 `{base}/mcp`。只使用本人确认的域名和设备。回环地址只适用于服务本机。不得将密钥、设备 JSON 或会话内容粘贴到聊天中。
 
@@ -46,7 +46,7 @@ def instructions(base):
    - Codex 使用 `python3 device_setup.py --pair --remote --url {base} --channel codex --program Codex --cwd "已获授权的绝对目录"`，替换占位目录。
    - Hermes 使用 `python3 device_setup.py --pair --remote --url {base} --channel hermes --program Hermes`，使用安装回执中的独立 HERMES_HOME。
 3. 保持安装进程运行，立即将其显示的 6 位确认码告知本人。由本人回到原 Studio 核对身份和设备并输入确认码，不替本人操作。若账号、空间或设备不符，取消并重新申请。
-4. 等待成功回执，重新加载连接。Codex 的 Hook 由本人核对并信任。用 eternityx_capabilities 核对身份和权限。不要读取本地凭据文件、打印令牌或用真实记忆试写。若授权后安装失败，请本人在 Studio 撤销刚生成的连接后再试。
+4. 等待成功回执，重新加载连接。Codex 的 Hook 由本人核对并信任。用 etxm_capabilities（旧连接为 eternityx_capabilities） 核对身份和权限。不要读取本地凭据文件、打印令牌或用真实记忆试写。若授权后安装失败，请本人在 Studio 撤销刚生成的连接后再试。
 
 ## 原设备密钥接入
 
@@ -55,7 +55,7 @@ def instructions(base):
 3. 在仅本人可读的临时目录核对 ZIP，拒绝绝对路径、路径穿越、重复项及符号链接，核对安装脚本。使用 Python 3.11 以上和下列匹配命令，由本人在独立终端输入设备密钥。未确认自动记忆或工作范围时不要启动完整安装。不要让助手代读密钥或关闭安全检查。
 4. Codex 使用 `python3 device_setup.py --remote --url {base} --channel codex --program Codex --cwd "已获授权的绝对工作目录"`。将占位符换成真实目录，多个目录可重复指定。需要支持 http_headers_helper 的 Codex。让本人核对并信任 Hook，勿代为授信。
 5. Hermes 使用 `python3 device_setup.py --remote --url {base} --channel hermes --program Hermes`。新设备使用输出的独立 HERMES_HOME 启动，不覆盖已有个人配置。原生插件负责自动召回和提炼，MCP 只补充能力查询和私人草稿提议。不要再添加第二份连接。
-6. 刷新客户端后核对 eternityx_capabilities 的实际身份、读写权限与工具列表，再检查 Hook 信任或原生插件状态。只有获准的隔离环境可以提交合成草稿，禁止以真实私人数据试写。报告生效项及待确认项。未实际验证的自动采集不要声称已启用。
+6. 刷新客户端后核对 etxm_capabilities（旧连接为 eternityx_capabilities） 的实际身份、读写权限与工具列表，再检查 Hook 信任或原生插件状态。只有获准的隔离环境可以提交合成草稿，禁止以真实私人数据试写。报告生效项及待确认项。未实际验证的自动采集不要声称已启用。
 
 安装失败时先核对本次备份和权限，不要重复签发。卸载时只移除本次连接和对应的本地组件，保留原配置和队列，按需由本人在 Studio 撤销设备。
 """

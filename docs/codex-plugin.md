@@ -1,12 +1,12 @@
-# EternityX Codex 插件
+# EternityX Memory Sync · Codex 插件
 
-[在 Codex 中安装](https://eternitytx.github.io/EternityX/) · [查看插件源码](https://github.com/eternitytx/EternityX/tree/main/plugins/eternityx)
+[在 Codex 中安装](https://eternitytx.github.io/EternityX/) · [查看插件源码](https://github.com/eternitytx/EternityX/tree/main/plugins/etxm)
 
 适用于本机 macOS 或 Linux、Python 3.9 及以上版本、支持插件的 Codex。插件内含 MCP 桥接、配对页和自动记忆钩子。无需下载服务端源码、安装 pip 依赖或手工配置 MCP。服务器由你自己选择。
 
 ## 新设备
 
-1. 首次安装可点击上方按钮，在 Codex 核对并发送预填请求。也可在插件页面添加 GitHub 市场 `eternitytx/EternityX`，选择 **EternityX → 安装**。已添加市场的用户可直接从安装页打开插件。受组织管理的设备需遵循组织策略。
+1. 首次安装可点击上方按钮，在 Codex 核对并发送预填请求。也可在插件页面添加 GitHub 市场 `eternitytx/EternityX`，选择 **EternityX Memory Sync → 安装**。已添加市场的用户可直接从安装页打开插件。受组织管理的设备需遵循组织策略。
 2. 在目标项目新对话中说 **连接我的 EternityX**。插件的连接工具会打开本机配对页。若插件列表尚未刷新，重新打开 Codex。
 3. 登录自己的 Studio。在「设备与密钥 → 一次性接入」复制服务器地址和配对码，只在本机配对页输入。使用 HTTPS 根地址或本机 `http://127.0.0.1:端口`。不要附加 `/mcp` 或 `/v1`，不要将任何码发给助手。
 4. 核对目录，勾选自动召回。需要自动记忆时一并勾选。十分钟内回到原 Studio 核对身份、空间和设备，输入本机显示的六位确认码。每台设备单独配对。
@@ -32,7 +32,7 @@ codex plugin marketplace add eternitytx/EternityX --ref main && codex plugin add
 保留原来的 MCP 和 Hooks。配套模式只注册使用指南，避免重复检索或提交。在仓库根目录用 Python 3.11 或以上版本运行以下命令。
 
 ```sh
-market=$(python3 -IB plugins/eternityx/companion.py) &&
+market=$(python3 -IB plugins/etxm/companion.py) &&
   codex plugin marketplace add "$market" &&
   codex plugin add eternityx@eternityx-companion
 ```

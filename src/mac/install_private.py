@@ -71,7 +71,7 @@ def rules(text, meta, learning):
 
 
 def mcp(text, key, url):
-    pattern = r'(?m)^[ \t]*\[mcp_servers\.(?:"eternityx"|eternityx)\][ \t]*(?:#.*)?$'
+    pattern = r'(?m)^[ \t]*\[mcp_servers\.(?:"eternityx"|eternityx|"etxm"|etxm)\][ \t]*(?:#.*)?$'
     sections = list(re.finditer(pattern, text))
     need(len(sections) <= 1, "存在多套同名 MCP 配置。")
     if sections:
@@ -79,8 +79,8 @@ def mcp(text, key, url):
         need('"' + url + '/mcp"' in block and '"Bearer ' + key + '"' in block,
              "已有不同的 EternityX 身份，本次未改变配置。")
         return text
-    return (text + '\n[mcp_servers.eternityx]\nurl = "' + url + '/mcp"\n'
-            'http_headers = { Authorization = "Bearer ' + key + '" }\n'
+    return (text + '\n[mcp_servers.etxm]\nurl = "' + url + '/mcp"\n'
+            'http_headers = { "X-ETXM-Namespace" = "etxm", Authorization = "Bearer ' + key + '" }\n'
             'startup_timeout_sec = 25\ntool_timeout_sec = 90\n')
 
 

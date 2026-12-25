@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = "1.0.0-beta.1"
-DISPLAY = "EternityX 1.0 Beta"
+DISPLAY = "EternityX Memory 1.0 Beta"
 SHORTCUTS = {
     "打开 EternityX.command": "open",
     "接入客户端.command": "setup",
@@ -41,24 +41,34 @@ BRAND_ART = {
     "src/studio/night.png": "f5d17c1456200479cf8d7a8576075f3414ca47b839b1f78aff7fda1c354afaaf",
 }
 PLUGIN = {
-    ".agents/plugins/marketplace.json", "plugins/eternityx/plugin.json",
-    "plugins/eternityx/mcp.json", "plugins/eternityx/hooks/hooks.json",
-    "plugins/eternityx/skills/eternityx/SKILL.md", "plugins/eternityx/bridge",
-    "plugins/eternityx/connect.py", "plugins/eternityx/companion.py",
-    "plugins/eternityx/pairing.py",
-    "plugins/eternityx/pair.html",
-    "plugins/eternityx/pair.js",
-    "plugins/eternityx/runtime/adapters/__init__.py",
-    "plugins/eternityx/runtime/adapters/codex_hook.py",
-    "plugins/eternityx/runtime/adapters/device_mcp.py",
-    "plugins/eternityx/runtime/adapters/eternityx/__init__.py",
-    "plugins/eternityx/runtime/adapters/eternityx/activity.py",
-    "plugins/eternityx/runtime/adapters/eternityx/checkout.py",
-    "plugins/eternityx/runtime/adapters/eternityx/client.py",
-    "plugins/eternityx/runtime/adapters/eternityx/delivery.py",
-    "plugins/eternityx/runtime/adapters/eternityx/evidence.py",
-    "plugins/eternityx/runtime/adapters/eternityx/learning.py",
-    "plugins/eternityx/runtime/adapters/eternityx/turn_consent.py",
+    'bin/etxm', 'bin/etxm-server', 'bin/etxm-sync', 'src/etxm/__init__.py', 'src/etxm/__main__.py',
+    ".agents/plugins/marketplace.json", "plugins/etxm/plugin.json",
+    "plugins/hermes/etxm/README.md",
+    "plugins/hermes/etxm/__init__.py",
+    "plugins/hermes/etxm/checkout.py",
+    "plugins/hermes/etxm/client.py",
+    "plugins/hermes/etxm/connection.py",
+    "plugins/hermes/etxm/evidence.py",
+    "plugins/hermes/etxm/learning.py",
+    "plugins/hermes/etxm/plugin.yaml",
+    "plugins/hermes/etxm/turn_consent.py",
+    "plugins/etxm/mcp.json", "plugins/etxm/hooks/hooks.json",
+    "plugins/etxm/skills/eternityx/SKILL.md", "plugins/etxm/bridge",
+    "plugins/etxm/connect.py", "plugins/etxm/companion.py",
+    "plugins/etxm/pairing.py",
+    "plugins/etxm/pair.html",
+    "plugins/etxm/pair.js",
+    "plugins/etxm/runtime/adapters/__init__.py",
+    "plugins/etxm/runtime/adapters/codex_hook.py",
+    "plugins/etxm/runtime/adapters/device_mcp.py",
+    "plugins/etxm/runtime/adapters/eternityx/__init__.py",
+    "plugins/etxm/runtime/adapters/eternityx/activity.py",
+    "plugins/etxm/runtime/adapters/eternityx/checkout.py",
+    "plugins/etxm/runtime/adapters/eternityx/client.py",
+    "plugins/etxm/runtime/adapters/eternityx/delivery.py",
+    "plugins/etxm/runtime/adapters/eternityx/evidence.py",
+    "plugins/etxm/runtime/adapters/eternityx/learning.py",
+    "plugins/etxm/runtime/adapters/eternityx/turn_consent.py",
 }
 SPECIAL = {
     *PLUGIN, "docs/install.html",
@@ -133,8 +143,8 @@ def check_source(root):
             if path.is_symlink() or not path.is_file():
                 raise ValueError(f"发现链接或特殊文件 {relative}")
             source_content(relative, path.read_bytes())
-            if relative.startswith("plugins/eternityx/runtime/"):
-                source = root / "src" / relative.removeprefix("plugins/eternityx/runtime/")
+            if relative.startswith("plugins/etxm/runtime/"):
+                source = root / "src" / relative.removeprefix("plugins/etxm/runtime/")
                 if source.read_bytes() != path.read_bytes():
                     raise ValueError(f"插件内置模块与客户端源码不一致 {relative}")
             paths.add(relative)

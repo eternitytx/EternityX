@@ -38,7 +38,7 @@ def native():
         path = HOME / name
         if not path.exists():
             continue
-        data = path.read_text().lower()
+        data = path.read_text().lower().replace("etxm", "eternityx")
         if name == "hooks.json" and "eternityx" in data:
             return True
         if ("mcp_servers.eternityx" in data.replace('"', "").replace("'", "").replace(" ", "")
@@ -78,6 +78,9 @@ def bind():
 
 
 def run(mode):
+    short = mode == "mcp-etxm"
+    if short:
+        mode = "mcp"
     if mode not in ("hook", "mcp", "pair") or native():
         raise ValueError()
     if not os.path.lexists(BINDING):
@@ -91,12 +94,12 @@ def run(mode):
             elif mode == "pair":
                 launch(PROFILE, Path.cwd(), interactive=True)
             else:
-                setup_server(PROFILE)
+                setup_server(PROFILE, short=short)
             return
         validate_folder(PROFILE)
         check(PROFILE, private=True)
         if mode == "mcp":
-            device_mcp.serve(PROFILE, paired=True)
+            device_mcp.serve(PROFILE, paired=True, short=short)
         elif mode == "hook":
             os.environ["CODEX_HOME"] = str(HOME)
             os.execv(sys.executable, [sys.executable, "-IBS", PACKAGE / "runtime/adapters/codex_hook.py", PROFILE])
@@ -111,6 +114,8 @@ def run(mode):
         args = ["-S", root / "adapters/codex_hook.py", profile]
     else:
         args = [root / "adapters/mcp_stdio.py", "--config", profile]
+        if short and "--etxm" in args[0].read_text():
+            args.append("--etxm")
     os.execv(python, [python, "-I", "-B", *args])
 
 

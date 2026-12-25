@@ -31,7 +31,8 @@ def verify(profile):
     return names
 
 
-def headers_script(path, url):
+def headers_script(path, url, *, short=False):
+    namespace = '"X-ETXM-Namespace": "etxm", ' if short else ""
     # No token in config.toml, process arguments or the helper's source.
     return f'''#!/usr/bin/python3 -I
 import json, os, stat, sys
@@ -46,7 +47,7 @@ with os.fdopen(os.open(p, os.O_RDONLY | os.O_NOFOLLOW), "rb") as stream:
     profile = json.load(stream)
 if profile["url"].rstrip("/") != {url!r}:
     sys.exit(1)
-print(json.dumps({{"Authorization": "Bearer " + profile["token"]}}))
+print(json.dumps({{{namespace}"Authorization": "Bearer " + profile["token"]}}))
 '''
 
 
@@ -55,22 +56,25 @@ def codex(host, access, url, *, previous=None):
     config = host.home / "config.toml"
     text = host.get(config) or ""
     data = tomllib.loads(text)
-    current = data.get("mcp_servers", {}).get("eternityx")
+    servers = data.get("mcp_servers", {})
+    setup.need(not {"etxm", "eternityx"}.issubset(servers), "保留已有多套 MCP 配置")
+    name = "eternityx" if "eternityx" in servers else "etxm"
+    current = servers.get(name)
     helper = host.home / "eternityx-http-headers"
-    code = headers_script(access, url)
+    code = headers_script(access, url, short=name == "etxm")
     prior = host.get(helper)
     setup.need(prior is None or prior == code, "已有不同的凭据助手")
     new = dict(url=url + "/mcp", http_headers_helper=str(helper),
                startup_timeout_sec=25, tool_timeout_sec=90)
     if current and current != new:
         setup.need(previous is not None and current == previous, "保留已有 MCP 连接")
-        pattern = r'(?ms)^[ \t]*\[mcp_servers\.eternityx\][ \t]*\n.*?(?=^\[|\Z)'
+        pattern = rf'(?ms)^[ \t]*\[mcp_servers\.{name}\][ \t]*\n.*?(?=^\[|\Z)'
         text, count = re.subn(pattern, "", text)
         setup.need(count == 1, "无法单独替换旧的 EternityX 配置")
     if current != new:
-        text += "\n[mcp_servers.eternityx]\n" + "".join(
+        text += f"\n[mcp_servers.{name}]\n" + "".join(
             f"{key} = {json.dumps(value, ensure_ascii=False)}\n" for key, value in new.items())
-        data.setdefault("mcp_servers", {})["eternityx"] = new
+        data.setdefault("mcp_servers", {})[name] = new
         setup.need(tomllib.loads(text) == data, "其他配置发生变化")
     if prior is None:
         host.put(helper, code, secret=True)
@@ -79,20 +83,22 @@ def codex(host, access, url, *, previous=None):
     host.put(config, text)
 
 
-def hermes_entry(profile):
+def hermes_entry(profile, *, short=False):
     # Native provider handles retrieval, automatic learning and offline delivery.
     return dict(url=profile["url"].rstrip("/") + "/mcp",
-                headers={"Authorization": "Bearer " + profile["token"]},
-                tools={"include": ["eternityx_capabilities", "eternityx_propose"]})
+                headers={"Authorization": "Bearer " + profile["token"], **({"X-ETXM-Namespace": "etxm"} if short else {})},
+                tools={"include": ["etxm_capabilities", "etxm_propose"] if short else ["eternityx_capabilities", "eternityx_propose"]})
 
 
 def hermes(tx, home, profile, old):
     path = home / "config.yaml"
-    config = dict(memory=dict(provider="eternityx"), plugins=dict(enabled=["eternityx"]),
-                  mcp_servers=dict(eternityx=hermes_entry(profile)))
-    # JSON is a YAML subset. Only manage our own dedicated, isolated profile.
     prior = tx.get(path)
-    if prior not in (None, "memory:\n  provider: eternityx\n"):
-        expected = dict(config, mcp_servers=dict(eternityx=hermes_entry(old)))
+    managed = prior not in (None, "memory:\n  provider: eternityx\n")
+    name = "eternityx" if managed and "eternityx" in json.loads(prior).get("mcp_servers", {}) else "etxm"
+    config = dict(memory=dict(provider="eternityx"), plugins=dict(enabled=["eternityx"]),
+                  mcp_servers={name:hermes_entry(profile, short=name=="etxm")})
+    # JSON is a YAML subset. Only manage our own dedicated, isolated profile.
+    if managed:
+        expected = dict(config, mcp_servers={name:hermes_entry(old, short=name=="etxm")})
         setup.need(json.loads(prior) == expected, "保留自定义的 Hermes 配置")
     tx.put(path, setup.dump(config), secret=True)

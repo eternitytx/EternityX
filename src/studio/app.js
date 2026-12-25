@@ -3620,7 +3620,7 @@ function deviceGrant({token:key, prompt:guide, config}, live) {
     } else if (button.hasAttribute("data-download")) {
       const link = document.createElement("a");
       link.href = URL.createObjectURL(new Blob([guide],{type:"text/markdown;charset=utf-8"}));
-      link.download = "EternityX-device.md";
+      link.download = "etxm-device.md";
       link.click();
       const url = link.href;
       setTimeout(() => URL.revokeObjectURL(url), 1500);
@@ -3647,10 +3647,10 @@ function pairingDialog(result, live, refresh) {
   popup("一次性接入", `<section id="devicePair">
     <p>账号 <strong>${esc(user)}</strong> · 空间 <strong>${esc(project)}</strong></p>
     <div data-pair-options>
-      <p>Codex 插件 · 服务器地址 <code>${esc(server[0])}</code></p>
-      <p>在新设备的本机配对页粘贴配对码，请勿发送到对话中。10 分钟内有效，仅可使用一次。请保留本窗口。</p>
+      <p>Codex / Hermes SDK · 服务器地址 <code>${esc(server[0])}</code></p>
+      <p>在本机配对页或 Hermes 配对终端粘贴配对码，请勿发送到对话中。10 分钟内有效，仅可使用一次。请保留本窗口。</p>
       <button type="button" class="primary" data-pair-code>复制一次性配对码</button>
-      <button type="button" data-pair-copy>复制 Hermes 或旧版接入提示词</button>
+      <button type="button" data-pair-copy>复制传统接入提示词（Hermes / Codex）</button>
     </div>
     <small role="status"></small>
     <p data-peer>等待新设备发起配对…</p>
@@ -3670,7 +3670,7 @@ function pairingDialog(result, live, refresh) {
   const deadline = Date.now() + ttl * 1000;
   const send = (op, extra = {}) => api("studio/devices", {op, pair, ...extra}, "POST", current);
   const options = box.querySelector("[data-pair-options]");
-  box.querySelector("[data-pair-code]").onclick = () => copyApi(once[0], status, "已复制。请在本机配对页粘贴。");
+  box.querySelector("[data-pair-code]").onclick = () => copyApi(once[0], status, "已复制。请在本机配对页或 Hermes 配对终端粘贴。");
   copy.onclick = () => copyApi(prompt, status, "已复制。仅发送给这台设备上可信的助手。");
   box.querySelector("[data-pair-cancel]").onclick = () => modal.close();
   modal.addEventListener("close", () => {

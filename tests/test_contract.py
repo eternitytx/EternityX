@@ -157,9 +157,12 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(EternityX(self.home / "hermes/eternityx.json").author, "123")
         self.assertIn("UserPromptSubmit", (self.home / "codex/hooks.json").read_text())
         self.assertIn(
-            "eternityx", tomllib.loads((self.home / "codex/config.toml").read_text())["mcp_servers"]
+            "etxm", tomllib.loads((self.home / "codex/config.toml").read_text())["mcp_servers"]
         )
         self.assertEqual(EternityX(self.home / "mcp/eternityx.json").capture, "off")
+        cfg = json.loads((self.home / "mcp/mcp.json").read_text())["mcpServers"]["etxm"]
+        self.assertIn("--etxm", cfg["args"])
+        self.assertNotIn("--etxm", json.loads((self.home / "bridge/bridge.json").read_text())["args"])
         self.assertIn(
             "after_turn", json.loads((self.home / "bridge/bridge.json").read_text())["events"]
         )

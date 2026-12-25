@@ -45,9 +45,15 @@ from memory import Encoder, Store
 from snapshots import backup, restore
 
 HERE = Path(__file__).resolve().parent
-HOME = Path(os.environ.get("ETERNITYX_HOME", runtime_config.root() / "data"))
-MODEL = Path(os.environ.get("ETERNITYX_MODEL", runtime_config.profile() / "models/bge-small-zh-v1.5-f16.gguf"))
-PORT = int(os.environ.get("ETERNITYX_PORT", 19745))
+# Never redirect an existing service to another profile through a conflicting alias.
+for setting in ("HOME", "MODEL", "PORT"):
+    new, old = os.getenv("ETXM_" + setting), os.getenv("ETERNITYX_" + setting)
+    if new is not None and (not new.strip() or (old is not None and old != new)):
+        raise ValueError("Check ETXM_" + setting + " and ETERNITYX_" + setting)
+del setting, new, old
+HOME = Path(os.environ.get("ETXM_HOME", os.environ.get("ETERNITYX_HOME", runtime_config.root() / "data")))
+MODEL = Path(os.environ.get("ETXM_MODEL", os.environ.get("ETERNITYX_MODEL", runtime_config.profile() / "models/bge-small-zh-v1.5-f16.gguf")))
+PORT = int(os.environ.get("ETXM_PORT", os.environ.get("ETERNITYX_PORT", 19745)))
 
 
 class Strict(BaseModel):
@@ -148,7 +154,7 @@ def app_for(store, port, network=None, *, agent_providers=None):
     assist = Assistant.config()
     app = FastAPI(
         lifespan=mcp.lifespan,
-        title="EternityX · Harness API",
+        title="EternityX Memory · Harness API",
         version=http_api.VERSION,
         docs_url=None,
         redoc_url=None,
@@ -217,7 +223,7 @@ def app_for(store, port, network=None, *, agent_providers=None):
     @app.get("/health")
     def health():
         return {
-            "service": "EternityX", "title": "EternityX",
+            "service": "EternityX", "title": "EternityX Memory",
             "version": http_api.VERSION,
             "dimensions": store.encoder.dims,
             "instance": os.getenv("ETERNITYX_INSTANCE", ""),
@@ -226,7 +232,7 @@ def app_for(store, port, network=None, *, agent_providers=None):
     @app.get("/v1/manifest")
     def manifest(request: Request):
         return {
-            "name": "EternityX", "title": "EternityX",
+            "name": "EternityX", "title": "EternityX Memory",
             "api_version": 1,
             "auth": "bearer",
             "api_key_headers": ["Authorization: Bearer", "X-API-Key"]

@@ -64,7 +64,7 @@ def codex(tx, host, root, profile, requested):
 
 
 def install(args, key):
-    from adapters.device_mcp import connect
+    from adapters.device_mcp import connect, device_home
 
     url = args.url.rstrip("/")
     parsed = urlsplit(url)
@@ -88,7 +88,7 @@ def install(args, key):
             directory = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
             require(directory.is_absolute() and not directory.is_symlink())
             current = tomllib.loads(setup.read(directory / "config.toml") or "")
-            require("eternityx" not in current.get("mcp_servers", {}))
+            require(not ({"eternityx", "etxm"} & current.get("mcp_servers", {}).keys()))
             hooks = setup.read(directory / "hooks.json") or ""
             require("codex_hook.py" not in hooks)
     config = dict(url=url, key=key, channel=args.channel, program=args.program, agent=args.agent)
@@ -101,7 +101,7 @@ def install(args, key):
     # Rotation keeps the server client ID, so paths, hook trust and the MCP entry survive.
     slot = hashlib.sha256(setup.dump([url, args.channel, registration["client"]]).encode()).hexdigest()[:24]
     home = Path.home().resolve()
-    base = home / ".eternityx"
+    base = device_home()
     setup.private(base, create=True)
     tx = setup.Changes(base)
     root = base / "devices" / slot
@@ -168,8 +168,8 @@ def install(args, key):
         if remote:
             return dict(transport="streamable_http", channel=args.channel, verified=True,
                         home=str(host.home if host else hermes), trust_required=args.channel == "codex")
-        command = dict(command=sys.executable, args=["-I", "-B", str(script), "--config", str(device)])
-        return {"mcpServers": {"eternityx_" + slot: command}}
+        command = dict(command=sys.executable, args=["-I", "-B", str(script), "--etxm", "--config", str(device)])
+        return {"mcpServers": {"etxm_" + slot: command}}
     except BaseException:
         try:
             if host:

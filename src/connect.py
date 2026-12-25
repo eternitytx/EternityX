@@ -113,8 +113,8 @@ def provision(root, config, kind, cwd=None, *, capture=None, offline_queue=None,
         settings["author_id"] = str(author_id)
     cfg = root / "eternityx.json"
     py = sys.executable
-    args = [str(BASE / "adapters/mcp_stdio.py"), "--config", str(cfg)]
-    toml = "[mcp_servers.eternityx]\ncommand = " + json.dumps(py) + "\nargs = " + json.dumps(args) + "\n"
+    args = [str(BASE / "adapters/mcp_stdio.py"), "--config", str(cfg), "--etxm"]
+    toml = "[mcp_servers.etxm]\ncommand = " + json.dumps(py) + "\nargs = " + json.dumps(args) + "\n"
     if settings.get("allow_consult"):
         toml += "tool_timeout_sec = 100\n"
     root.mkdir(mode=0o700, parents=True, exist_ok=False)
@@ -172,7 +172,7 @@ def provision(root, config, kind, cwd=None, *, capture=None, offline_queue=None,
         else:
             # Mergeable snippets carry only command paths. Existing providers remain selected.
             (root / "hermes-mcp.yaml").write_text(
-                "mcp_servers:\n  eternityx:\n    command: "
+                "mcp_servers:\n  etxm:\n    command: "
                 + json.dumps(py)
                 + "\n    args: "
                 + json.dumps(args)
@@ -180,7 +180,7 @@ def provision(root, config, kind, cwd=None, *, capture=None, offline_queue=None,
             )
             (root / "codex-mcp.toml").write_text(toml)
             (root / "mcp.json").write_text(
-                json.dumps({"mcpServers": {"eternityx": {"command": py, "args": args}}}, indent=2)
+                json.dumps({"mcpServers": {"etxm": {"command": py, "args": args}}}, indent=2)
             )
     except BaseException:
         shutil.rmtree(root)

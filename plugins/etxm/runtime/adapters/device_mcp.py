@@ -39,8 +39,19 @@ def _config(path):
         return json.loads(raw)
 
 
+def device_home():
+    # Reuse the original identity, including during partially completed installs.
+    home = Path.home()
+    current, legacy = home / ".etxm", home / ".eternityx"
+    if os.path.lexists(legacy):
+        if os.path.lexists(current):
+            raise PermissionError("Multiple device directories; check identity before connecting")
+        return legacy
+    return current
+
+
 def _installation():
-    folder = Path.home() / ".eternityx"
+    folder = device_home()
     folder.mkdir(mode=0o700, exist_ok=True)
     directory = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
@@ -226,7 +237,34 @@ def _send(message):
     sys.stdout.buffer.flush()
 
 
-def serve(path, *, paired=False):
+def _short_result(reply, request):
+    # Only translate protocol metadata. Never modify a memory or a tool argument.
+    result = reply.get("result")
+    if not isinstance(result, dict):
+        return
+    if request["method"] == "tools/list":
+        for tool in result.get("tools", ()):
+            if tool["name"].startswith("eternityx_"):
+                tool["name"] = "etxm_" + tool["name"][10:]
+            if tool.get("description"):
+                tool["description"] = tool["description"].replace("eternityx_", "etxm_")
+    elif request["method"] == "tools/call" and request.get("params", {}).get("name") == "eternityx_capabilities":
+        def convert(obj):
+            if isinstance(obj, dict) and isinstance(obj.get("tools"), list):
+                obj["tools"] = ["etxm_" + n[10:] if n.startswith("eternityx_") else n for n in obj["tools"]]
+                return True
+        convert(result.get("structuredContent"))
+        for block in result.get("content", []):
+            if block.get("type") == "text":
+                try:
+                    data = json.loads(block["text"])
+                except ValueError:
+                    continue
+                if convert(data):
+                    block["text"] = json.dumps(data, ensure_ascii=False)
+
+
+def serve(path, *, paired=False, short=False):
     token = version = url = None
     stream = sys.stdin.buffer
     while True:
@@ -272,7 +310,13 @@ def serve(path, *, paired=False):
             else:
                 if token is None:
                     raise ValueError
+                if method == "tools/call":
+                    params = request.get("params", {})
+                    if str(params.get("name", "")).startswith("etxm_"):
+                        params["name"] = "eternityx_" + params["name"][5:]
                 reply = _post(url, "/mcp", token, request, version)
+                if short and not notify:
+                    _short_result(reply, request)
             if not notify:
                 _send(reply)
         except Exception:
@@ -283,4 +327,6 @@ def serve(path, *, paired=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", required=True)
-    serve(parser.parse_args().config)
+    parser.add_argument("--etxm", action="store_true")
+    args = parser.parse_args()
+    serve(args.config, short=args.etxm)

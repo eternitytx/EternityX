@@ -16,7 +16,7 @@ from adapters.protocol import INSTRUCTIONS, EternityXMCP, register_tools
 def create(config):
     api = EternityX(config)
     rights = api.request("capabilities")
-    server = EternityXMCP("EternityX", instructions=INSTRUCTIONS, log_level="ERROR")
+    server = EternityXMCP("EternityX Memory", instructions=INSTRUCTIONS, log_level="ERROR")
 
     def route(path, body=None):
         if path == "handoff":
@@ -35,4 +35,8 @@ def create(config):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", required=True)
-    create(parser.parse_args().config).run(transport="stdio")
+    parser.add_argument("--etxm", action="store_true")
+    args = parser.parse_args()
+    server = create(args.config)
+    server.short_names = args.etxm
+    server.run(transport="stdio")

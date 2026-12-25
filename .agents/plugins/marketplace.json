@@ -1,10 +1,20 @@
 {
   "name": "eternityx",
-  "interface": {"displayName": "EternityX"},
-  "plugins": [{
-    "name": "eternityx",
-    "source": {"source": "local", "path": "./plugins/eternityx"},
-    "policy": {"installation": "AVAILABLE", "authentication": "ON_USE"},
-    "category": "Productivity"
-  }]
+  "interface": {
+    "displayName": "EternityX Memory Sync"
+  },
+  "plugins": [
+    {
+      "name": "eternityx",
+      "source": {
+        "source": "local",
+        "path": "./plugins/etxm"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Productivity"
+    }
+  ]
 }

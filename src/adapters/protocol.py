@@ -14,13 +14,24 @@ from .eternityx.client import HANDOFF_DESCRIPTION, HandoffError, handoff_body, h
 class EternityXMCP(FastMCP):
     draft_access = None
 
+    short_names = False
+
+    def use_etxm(self):
+        if self.settings.stateless_http:
+            headers = self.get_context().request_context.request.headers
+            return headers.get("x-etxm-namespace") == "etxm"
+        return self.short_names
+
+    @staticmethod
+    def public_name(name):
+        return "etxm_" + name.removeprefix("eternityx_") if name.startswith("eternityx_") else name
+
     async def list_tools(self):
-        tools = await super().list_tools()
+        tools = deepcopy(await super().list_tools())
         features = await run_in_threadpool(self.draft_access, self.get_context()) if self.draft_access else ()
         for tool in tools:
             if tool.name in ("eternityx_search", "eternityx_read"):
                 # The HTTP server shares schema objects across credentials.
-                tool.inputSchema = deepcopy(tool.inputSchema)
                 props = tool.inputSchema["properties"]
                 if ("draft_search" if tool.name == "eternityx_search" else "draft_read") in features:
                     tool.description += (
@@ -51,9 +62,16 @@ class EternityXMCP(FastMCP):
                 tool.inputSchema = ask.consult_schema()
             elif tool.name == project.NAME:
                 tool.inputSchema = project.schema()
+        if self.use_etxm():
+            for tool in tools:
+                tool.name = self.public_name(tool.name)
+                if tool.description:
+                    tool.description = tool.description.replace("eternityx_", "etxm_")
         return tools
 
     async def call_tool(self, name, arguments):
+        if isinstance(name, str) and name.startswith("etxm_"):
+            name = "eternityx_" + name[5:]
         if name in ("eternityx_search", "eternityx_read") and arguments.get("target") in ("drafts", "draft_status"):
             try:
                 if name == "eternityx_search":
@@ -140,7 +158,10 @@ def register_tools(server, access, backend, *, consult=None, draft_access=None):
     @server.tool(annotations=readonly)
     async def eternityx_capabilities(ctx: Context) -> dict:
         """Show this client's project and effective grants."""
-        return await run_in_threadpool(backend(ctx), "capabilities")
+        rights = await run_in_threadpool(backend(ctx), "capabilities")
+        if server.use_etxm():
+            rights = dict(rights, tools=[server.public_name(n) for n in rights.get("tools", ())])
+        return rights
 
     @server.tool(annotations=readonly, description=ask.DESCRIPTION)
     async def eternityx_ask(

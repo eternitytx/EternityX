@@ -5,7 +5,9 @@
 
 <p align="center"><a href="https://eternitytx.github.io/EternityX/"><img src="docs/install-codex.svg" width="208" alt="Install in Codex"></a></p>
 
-<p align="center"><strong>EternityX · 1.0 Beta</strong></p>
+<p align="center"><strong>EternityX Memory · 永恒记忆 · 1.0 Beta</strong></p>
+
+**EternityX Studio** 管理记忆，**EternityX Memory Sync** 负责 Codex 和 Hermes 接入。仓库和安装目录保留 `EternityX`，命令行运行 `./bin/etxm --help`。新 MCP 连接使用 `etxm` 和 `etxm_search` 等工具。[已有安装与兼容说明](docs/connectors.md#etxm)。
 
 <p align="center"><strong>让 Codex、Hermes 和你的 AI 工具共用一份长期记忆。</strong></p>
 <p align="center">
@@ -22,7 +24,7 @@
 >
 > **Hermes**　周五上午 10 点。周四留给外场测试，周五核对离线地图和偏航提醒。
 
-**EternityX（恒忆）** 是一套可自托管的长期记忆服务。两个客户端接入同一身份和项目后，都能查到最新决定。想知道时间是怎么改的？在 Studio 里点「版本」就能回看。
+**EternityX Memory（永恒记忆）** 是一套可自托管的长期记忆服务。两个客户端接入同一身份和项目后，都能查到最新决定。想知道时间是怎么改的？在 Studio 里点「版本」就能回看。
 
 ![EternityX Studio 示例。选中「每周验收时间」，右侧显示周五上午 10 点、记录来源和当前版本 v2。](docs/eternityx-studio.png)
 
@@ -51,6 +53,8 @@ sh scripts/docker.sh
 1. [安装 Codex 插件](https://eternitytx.github.io/EternityX/)。首次从 GitHub 添加市场 `eternitytx/EternityX`。打开项目新对话，说「连接我的 EternityX」。
 2. 在 Studio「设备与密钥 → 一次性接入」复制服务器地址和一次性配对码。在本机配对页填写，核对项目目录，按需勾选自动记忆。请勿将配对码发到聊天中。
 3. 10 分钟内回原 Studio 核对设备并输入六位确认码。在 Codex 的 `/hooks` 审阅并信任钩子，打开新对话使用。
+
+[Hermes SDK 插件 · 开发预览](plugins/hermes/etxm/README.md)支持终端一次性配对、按项目自动召回和可选自动记忆。凭据由 Hermes 管理。需支持 Python SDK 的开发版和全新配置。稳定版 1.0.8 及已有用户请继续使用原生接入。
 
 Hermes 请单独生成一次性接入，选择 Hermes 提示词。手动安装方式见服务根地址下的 `/connect.md`。
 

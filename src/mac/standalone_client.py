@@ -82,9 +82,12 @@ def migrate(url, hooks):
     config = home / "config.toml"
     raw = tx.get(config)
     settings = tomllib.loads(raw)
-    server = settings["mcp_servers"]["eternityx"]
+    names = {"etxm","eternityx"}.intersection(settings["mcp_servers"])
+    need(len(names)==1, "请核对 MCP 连接")
+    name = names.pop()
+    server = settings["mcp_servers"][name]
     old, args = server["command"], server["args"]
-    need(old == sys.executable and len(args) == 3 and args[1] == "--config"
+    need(old == sys.executable and len(args) >= 3 and args[3:] == (["--etxm"] if name=="etxm" else []) and args[1] == "--config"
          and Path(args[0]).name == "mcp_stdio.py" and Path(args[0]).is_absolute()
          and Path(args[2]).is_absolute() and Path(args[2]).is_file(), "当前 MCP 启动方式不匹配。")
     need(hooks.parent == home and hooks.resolve() == hooks, "请指定现有的独立钩子目录。")
@@ -107,7 +110,7 @@ def migrate(url, hooks):
                  "已有 Studio 启动器，请保留原应用并省略 --studio。")
             launcher(url, dest / "EternityX.app")
         server.update(command=exe, args=["-I", "-B", str(dest / "adapters/mcp_stdio.py"), *args[1:]])
-        pattern = r'(?ms)^\[mcp_servers\.eternityx\][ \t]*\n.*?(?=^\[|\Z)'
+        pattern = rf'(?ms)^\[mcp_servers\.{name}\][ \t]*\n.*?(?=^\[|\Z)'
         def replace(match):
             section = match.group()
             for key in ("command", "args"):

@@ -139,7 +139,7 @@ class PairFlow(TestCase):
             self.assertEqual(proc.returncode, 0)
             self.assertTrue(json.loads(out)["verified"])
             self.assertNotIn("rka_", message + out + err)
-        folder, = (self.home/".eternityx/devices").iterdir()
+        folder, = (self.home/".etxm/devices").iterdir()
         self.assertFalse((folder/"device.json").exists())
         self.assertNotIn(code, (folder/"access.json").read_text())
         self.assertTrue((self.home/".codex/hooks.json").is_file())

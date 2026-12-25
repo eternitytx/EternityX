@@ -8,7 +8,8 @@ import tomllib
 
 def prepare(home):
     config = tomllib.loads((home / "config.toml").read_text())
-    server = config.get("mcp_servers", {}).get("eternityx")
+    servers = config.get("mcp_servers", {})
+    server = servers.get("etxm") or servers.get("eternityx")
     if not server or server.get("enabled", True) is not True:
         raise SystemExit("No enabled native EternityX MCP server in this Codex home.")
     if config.get("plugins", {}).get("eternityx@eternityx", {}).get("enabled"):
@@ -19,9 +20,9 @@ def prepare(home):
     source = package.parents[1] / ".agents/plugins/marketplace.json"
     market = json.loads(source.read_text())
     market["name"] = "eternityx-companion"
-    market["interface"]["displayName"] = "EternityX · Connected"
+    market["interface"]["displayName"] = "EternityX Memory Sync · Connected"
     dest = home / "eternityx-companion" / manifest["version"]
-    target = dest / "plugins/eternityx"
+    target = dest / "plugins/etxm"
     files = {
         dest / ".agents/plugins/marketplace.json": json.dumps(market, ensure_ascii=False),
         target / "plugin.json": json.dumps(manifest, ensure_ascii=False),

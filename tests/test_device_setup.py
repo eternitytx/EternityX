@@ -25,7 +25,7 @@ class DeviceSetup(unittest.TestCase):
                         channel=data["channel"], client=("c" if data["program"] == "Conflicting" else "b")*32, user=owner, project="local")
 
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, HOME=tmp, CODEX_HOME=""), \
-                patch.dict(sys.modules, {"adapters.device_mcp": argparse.Namespace(connect=connect)}):
+                patch.dict(sys.modules, {"adapters.device_mcp": argparse.Namespace(connect=connect, device_home=lambda: home / ".etxm")}):
             home = Path(tmp).resolve()
             kit = home / "kit"
             plugin = kit / "adapters/eternityx"
@@ -62,7 +62,7 @@ class DeviceSetup(unittest.TestCase):
                 with self.assertRaises(device_setup.setup.SetupError):
                     run("codex", "Conflicting")
                 self.assertEqual(hooks.read_bytes(), before)
-                self.assertEqual(len(list((home / ".eternityx/devices").glob("*/device.json"))), 3)
+                self.assertEqual(len(list((home / ".etxm/devices").glob("*/device.json"))), 3)
                 owner = "different"
                 with self.assertRaises(ValueError):
                     run("mcp", "CLI")

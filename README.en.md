@@ -5,7 +5,9 @@
 
 <p align="center"><a href="https://eternitytx.github.io/EternityX/"><img src="docs/install-codex.svg" width="208" alt="Install in Codex"></a></p>
 
-<p align="center"><strong>EternityX · 1.0 Beta</strong></p>
+<p align="center"><strong>EternityX Memory · 1.0 Beta</strong></p>
+
+**EternityX Studio** manages your memories. **EternityX Memory Sync** connects Codex and Hermes. The repository and installation directory remain `EternityX`. Run `./bin/etxm --help` for CLI commands. New MCP connections use `etxm` and tools such as `etxm_search`. [Existing installations and compatibility](docs/connectors.md#etxm).
 
 <p align="center"><strong>Shared long-term memory for Codex, Hermes and your own AI tools.</strong></p>
 <p align="center">
@@ -22,7 +24,7 @@ You scheduled a review for Thursday in Codex, then moved it to Friday. Open a ne
 >
 > **Hermes**　Friday at 10 am. Thursday is for field tests. On Friday we'll check the offline maps and off-route alerts.
 
-**EternityX** is a self-hosted memory service. Give each client its own credential for the same identity and project. Both can retrieve the current decision. Open the version history in Studio to see the original Thursday schedule.
+**EternityX Memory** is a self-hosted memory service. Give each client its own credential for the same identity and project. Both can retrieve the current decision. Open the version history in Studio to see the original Thursday schedule.
 
 ![EternityX Studio showing the revised Friday review, its source, visibility and version number.](docs/eternityx-studio.png)
 
@@ -50,7 +52,9 @@ To try it, save a private note in Studio with the review scheduled for Thursday.
 
 [Install the Codex plugin](https://eternitytx.github.io/EternityX/) on macOS or Linux with Python 3.9+. Add the GitHub marketplace `eternitytx/EternityX` once, then select EternityX. The plugin bundles MCP and hooks. No pip packages or server checkout are needed.
 
-In a new project chat, ask Codex to connect EternityX. In Studio, open Devices and Keys and choose one-time pairing. Enter the server address and one-time code on the local pairing page only. Review the directory and opt into learning if desired. Within 10 minutes, return to the same Studio window, verify the account, space and device, and enter the six-digit code shown on the new device. Review and trust the hooks in `/hooks` and start a new chat. Pair Hermes separately using its Studio prompt. Keep pairing codes and keys out of chat. For manual setup, follow `/connect.md` on your EternityX server and enter the device key in a local terminal. The manual installer requires Python 3.11 or later.
+In a new project chat, ask Codex to connect EternityX. In Studio, open Devices and Keys and choose one-time pairing. Enter the server address and one-time code on the local pairing page only. Review the directory and opt into learning if desired. Within 10 minutes, return to the same Studio window, verify the account, space and device, and enter the six-digit code shown on the new device. Review and trust the hooks in `/hooks` and start a new chat. For the stable Hermes integration, use a separate Studio prompt. Keep pairing codes and keys out of chat. For manual setup, follow `/connect.md` on your EternityX server and enter the device key in a local terminal. The manual installer requires Python 3.11 or later.
+
+**[Hermes Python SDK preview](plugins/hermes/etxm/README.md)** · Pair from the terminal with your server address and a single-use Studio code. Hermes manages the grant. Local interactive chats can recall project context and optionally submit short excerpts for review. Use a fresh profile with an SDK-enabled development build and a public HTTPS origin. On Hermes 1.0.8 and earlier, keep the native integration below.
 
 Codex uses Streamable HTTP at `/mcp` alongside locally reviewed hooks. A new Hermes profile keeps its native memory provider and adds MCP for capability checks and draft proposals. Check existing connections before installing to avoid duplicate profiles.
 

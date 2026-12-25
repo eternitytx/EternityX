@@ -18,7 +18,7 @@ class PluginSetup(TestCase):
     studio = fixture.PairFlow.studio
 
     def test_pair_and_hooks(self):
-        bridge = Path(__file__).resolve().parents[1] / "plugins/eternityx/bridge"
+        bridge = Path(__file__).resolve().parents[1] / "plugins/etxm/bridge"
         host = self.home / "codex"
         host.mkdir(mode=0o700)
         project = self.home / "demo"
@@ -72,6 +72,25 @@ class PluginSetup(TestCase):
         listing = dict(jsonrpc="2.0", id=2, method="tools/list", params={})
         names = {t["name"] for t in json.loads(run("mcp", hello, listing).splitlines()[-1])["result"]["tools"]}
         self.assertIn("eternityx_search", names)
+        call = dict(jsonrpc="2.0", id=3, method="tools/call",
+                    params=dict(name="etxm_search", arguments={"query": "青枫排期"}))
+        lines = run("mcp-etxm", hello, listing, call).splitlines()
+        short_names = {t["name"] for t in json.loads(lines[1])["result"]["tools"]}
+        self.assertEqual(short_names, {n.replace("eternityx_", "etxm_") for n in names})
+        self.assertIn("周五", str(json.loads(lines[2])["result"]))
+        # Exercise the HTTP namespace on the same grant, including a legacy
+        # listing after the short one to guard against shared-schema mutation.
+        headers = fixture.bearer(json.loads(profile.read_text())["token"])
+        headers["Accept"] = "application/json, text/event-stream"
+        headers["MCP-Protocol-Version"] = "2025-06-18"
+        scoped = dict(headers, **{"X-ETXM-Namespace":"etxm"})
+        def rpc(packet, auth):
+            response = self.http.post("/mcp", headers=auth, json=packet)
+            response.raise_for_status()
+            return response.json()["result"]
+        self.assertIn("etxm_search", {t["name"] for t in rpc(listing, scoped)["tools"]})
+        self.assertIn("周五", str(rpc(call, scoped)))
+        self.assertIn("eternityx_search", {t["name"] for t in rpc(listing, headers)["tools"]})
         question = dict(hook_event_name="UserPromptSubmit", prompt="青枫排期的验收日是什么时候？",
                         session_id=session, turn_id=str(uuid4()), cwd=str(project))
         self.assertEqual(json.loads(run("hook", dict(question, cwd=str(self.home)))), {})

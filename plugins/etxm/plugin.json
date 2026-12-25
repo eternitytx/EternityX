@@ -1,0 +1,27 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "eternityx",
+  "version": "1.0.0-beta.3",
+  "description": "EternityX Memory Sync for Codex. Connect to EternityX Memory with scoped recall and optional learning.",
+  "repository": "https://github.com/eternitytx/EternityX",
+  "extensions": {
+    "com.openai": {
+      "hooks": "./hooks/hooks.json",
+      "interface": {
+        "displayName": "EternityX Memory Sync",
+        "shortDescription": "连接永恒记忆，按授权召回和同步。",
+        "developerName": "EternityX",
+        "category": "Productivity",
+        "capabilities": [
+          "Read",
+          "Write"
+        ],
+        "brandColor": "#7860C9",
+        "defaultPrompt": [
+          "连接我的 EternityX，打开本机配对页。",
+          "查找这个项目最近确认的决定，并列出依据。"
+        ]
+      }
+    }
+  }
+}

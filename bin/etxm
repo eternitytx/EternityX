@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
+python=${ETXM_PYTHON:-python3}
+if [ -z "${ETXM_PYTHON:-}" ]; then
+  for py in "$root/.runtime/bin/python" "$root/.venv/bin/python"; do
+    if [ -x "$py" ]; then python=$py; break; fi
+  done
+fi
+exec "$python" -IB "$root/src/etxm/__main__.py" "$@"

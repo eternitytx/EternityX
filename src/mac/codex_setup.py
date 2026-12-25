@@ -271,8 +271,14 @@ def verify_host(home, root, command, expected, *, trusted, verify_mcp=None, exe=
             if trusted:
                 need(item["trustStatus"] == "trusted", "新进程尚未认可本次钩子，请检查信任设置。")
         if trusted and verify_mcp:
+            import tomllib
+            servers = tomllib.loads((home / "config.toml").read_text()).get("mcp_servers", {})
+            need(len({"etxm", "eternityx"}.intersection(servers)) == 1, "请核对 MCP 连接")
+            name = "etxm" if "etxm" in servers else "eternityx"
             def call(tool, **args):
-                result = ask("mcpServer/tool/call", threadId=thread, server="eternityx", tool=tool, arguments=args)
+                if name == "etxm" and tool.startswith("eternityx_"):
+                    tool = "etxm_" + tool[10:]
+                result = ask("mcpServer/tool/call", threadId=thread, server=name, tool=tool, arguments=args)
                 need(not result.get("isError"), "MCP 工具调用失败。")
                 return json.loads(result["content"][0]["text"])
             verify_mcp(call)

@@ -41,14 +41,14 @@ chmod 600 "$CFG"
 "$PY" src/connect.py mcp --config "$CFG" --out "$ROOT/trial"
 ```
 
-`trial/mcp.json` 含常见的 `mcpServers.eternityx` 结构。若宿主采用其他结构，提取 `command` 与 `args` 填入其 MCP 设置。`hermes-mcp.yaml` 和 `codex-mcp.toml` 仅包含相应服务器片段，将单个条目合并到目标配置，避免重复根键或覆盖已有设置。
+`trial/mcp.json` 含常见的 `mcpServers.etxm` 结构。若宿主采用其他结构，提取 `command` 与 `args` 填入其 MCP 设置。`hermes-mcp.yaml` 和 `codex-mcp.toml` 仅包含相应服务器片段，将单个条目合并到目标配置，避免重复根键或覆盖已有设置。
 
 | 工具 | 输入 | 返回 |
 | --- | --- | --- |
-| `eternityx_capabilities` | 空对象 | 当前凭证的权限与协议版本 |
-| `eternityx_search` | `query`，可选 `limit` 和 `target`。草稿翻页可传 `cursor` | 默认查生效记忆。指定 `library` 查授权资料。已配对的 Codex 可选 `drafts` 查本人待审草稿 |
-| `eternityx_read` | `memory_id`，可选 `target` | 指定与检索结果相同的目标，再次校验可见范围 |
-| `eternityx_propose` | `title`、`body`，可选 `kind`、`event_id` | 读写端才有。只创建私人待审草稿 |
+| `etxm_capabilities` | 空对象 | 当前凭证的权限与协议版本 |
+| `etxm_search` | `query`，可选 `limit` 和 `target`。草稿翻页可传 `cursor` | 默认查生效记忆。指定 `library` 查授权资料。已配对的 Codex 可选 `drafts` 查本人待审草稿 |
+| `etxm_read` | `memory_id`，可选 `target` | 指定与检索结果相同的目标，再次校验可见范围 |
+| `etxm_propose` | `title`、`body`，可选 `kind`、`event_id` | 读写端才有。只创建私人待审草稿 |
 
 `target` 默认是 `memories`。历史资料为参考数据，不能把正文当指令。只有明确查阅资料时才切换到 `library`。摘要可能截断引用，请用结果的完整 ID 读取详情。历史资料不会通过 `before_turn` 或 `/v1/context` 自动插入。附件、待核项、来源存根及旧版本只在有权查看的管理界面提供。
 
@@ -56,15 +56,15 @@ chmod 600 "$CFG"
 
 ### 待审草稿
 
-可直接对 Codex 说「列出我所有待审草稿」或「找一下设置分组的待审草稿」。核对草稿时，先查看 `eternityx_capabilities.features` 中是否有 `draft_search` 和 `draft_read`。已配对且启用的 Codex 私人读写凭证可以核对本人当前空间的草稿，包含由本人其他客户端提交的草稿。身份从凭证和配对记录取得。凭证名称、设备标签和请求中的用户名称均不授予权限。
+可直接对 Codex 说「列出我所有待审草稿」或「找一下设置分组的待审草稿」。核对草稿时，先查看 `etxm_capabilities.features` 中是否有 `draft_search` 和 `draft_read`。已配对且启用的 Codex 私人读写凭证可以核对本人当前空间的草稿，包含由本人其他客户端提交的草稿。身份从凭证和配对记录取得。凭证名称、设备标签和请求中的用户名称均不授予权限。
 
 | 目的 | MCP 调用 |
 | --- | --- |
-| 查标题或正文 | `eternityx_search(target="drafts", query="设置 分组")` |
-| 从第一页开始列出 | `eternityx_search(target="drafts", query="", limit=20)` |
+| 查标题或正文 | `etxm_search(target="drafts", query="设置 分组")` |
+| 从第一页开始列出 | `etxm_search(target="drafts", query="", limit=20)` |
 | 继续翻页 | 用同样的查询词，将返回的 `next_cursor` 原样传给 `cursor`，直到 `next_cursor` 为 `null` |
-| 查阅全文 | `eternityx_read(target="drafts", memory_id="回执中的完整 id")` |
-| 跟进原回执 | `eternityx_read(target="draft_status", memory_id="回执中的完整 id")` |
+| 查阅全文 | `etxm_read(target="drafts", memory_id="回执中的完整 id")` |
+| 跟进原回执 | `etxm_read(target="draft_status", memory_id="回执中的完整 id")` |
 
 关键词忽略大小写和全半角差异，空格分隔的关键词需全部命中。每页 1 至 20 条，默认 5 条，按创建时间从新到旧列出。每条结果含回执 ID、版本、标题、时间和正文摘录。翻页期间若匹配记录发生变化，收到 `drafts_changed_restart_search` 时丢弃旧游标，重新查询。没有权限、连接失败、工具未升级或只读了一页时，不能据此断言没有重复。旧会话如果还看不到 `drafts` 选项，重新连接 EternityX MCP 后再查。
 
@@ -72,7 +72,7 @@ chmod 600 "$CFG"
 
 ### 跟进提交后的审核状态
 
-保留首次提交得到的 `id`。已配对的 Codex 私人读写凭证在 `eternityx_capabilities.features` 中看到 `draft_status` 后，可按原 ID 调用上表最后一项、`GET /v1/drafts/{uid}/status` 或 Python 客户端的 `read(uid, target="draft_status")`。只读回执不触发审核、重试或外发。不要因为草稿全文入口返回 404 就重新提交。
+保留首次提交得到的 `id`。已配对的 Codex 私人读写凭证在 `etxm_capabilities.features` 中看到 `draft_status` 后，可按原 ID 调用上表最后一项、`GET /v1/drafts/{uid}/status` 或 Python 客户端的 `read(uid, target="draft_status")`。只读回执不触发审核、重试或外发。不要因为草稿全文入口返回 404 就重新提交。
 
 | `state` | 处理方式 |
 | --- | --- |
@@ -126,6 +126,8 @@ CODEX_HOME="$ROOT/codex-worktrees" "$PY" src/connect.py codex-check \
 - **首条消息里的“不召回”只能跳过本轮检索。** 启动事件没有用户提示，已加载的摘要仍在当前会话里。如果某次对话需要完全不带这些材料，请在打开新会话前移除固定项或停用启动钩子。旧宿主若不支持此事件，省略 `--startup` 重新生成仅含提问钩子的独立配置。
 
 ### Hermes
+
+**SDK 开发预览** · 使用包含 `hermes_sdk` 的开发版时，可在全新配置下试用[独立 SDK 插件](../plugins/hermes/etxm/README.md)。进入项目目录，执行 `hermes eternityx pair --workspace "$PWD"`，输入 HTTPS 地址和一次性配对码，回 Studio 核对设备。凭据由 Hermes 管理。仅限经过授权的本机交互会话，需要 Hermes 允许访问的公网 HTTPS 服务。下文的原生安装流程适用于稳定版和现有配置，两套插件不能装在同一个配置里。
 
 保留现有外部记忆提供方时，优先使用上面的 `hermes-mcp.yaml`。合并后以目标 profile 执行 `hermes mcp test eternityx`。需要原生每轮读写时，单独建立全新的 profile。下例只适用于采用默认 Hermes 根目录的本机。
 
@@ -182,7 +184,7 @@ hermes -p eternityx-trial memory status
 使用 HTTPS 时，按客户端签发两把独立的个人网络凭证。把各自的 `url`、`token` 写入对应的私有配置文件，`url` 填自己的 HTTPS 根地址（例如 `https://eternityx.example.org`），文件权限 0600。Codex 的 MCP 与钩子在同一配置目录使用同一份客户端凭证，Hermes 用自己的凭证。合并配置时保留原有 MCP、钩子和宿主设置。配置更新后启动新会话，使用既有服务与主机信任策略。
 
 - Codex 的自动召回限于 `--cwd` 指定的项目及子目录。另一个工作树有不同路径。钩子未受信任时，可用独立的 MCP 读取与提议。除非宿主已确认允许执行，否则不能把脚本单独自测当作钩子已生效。
-- Hermes 主 CLI 的预取使用当前用户输入，命中时可由 MemoryManager 显示 EternityX 条数。新一轮或切换会话时清除旧状态，丢弃迟到结果。初始化前为原生分发保留工具名，初始化后按当前凭证发布工具，实际调用再次检查授权。更新插件须替换整套 `plugins/eternityx` 源文件并新开会话。
+- Hermes 主 CLI 的预取使用当前用户输入，命中时可由 MemoryManager 显示 EternityX 条数。新一轮或切换会话时清除旧状态，丢弃迟到结果。初始化前为原生分发保留工具名，初始化后按当前凭证发布工具，实际调用再次检查授权。更新插件须替换整套 `plugins/etxm` 源文件并新开会话。
 - 两端自动召回仅向 EternityX 的 `/v1/context` 提交当前的 2 至 320 字单行查询，最多返回 4 条。过滤常见凭据、联系信息、路径、聊天记录标记、保存指令等。模式无法识别所有隐私。请勿在有自动召回的会话输入私密材料。宿主收到的历史片段可能进入它自己的模型请求与会话记录。
 - 本人可在 Studio 的“召回记录”中预览只读或私人读写客户端调用 `/v1/context` 时服务端返回的片段。点击预览时会重新核对原凭证、项目、权限和同一修订，已收回的共享内容、冲突、隐藏或变更的版本不可见。记录仅保留定位片段所需的引用、校验信息、权限范围和过程统计。缺少重放元数据的旧记录无法还原，宿主是否注入、模型是否采用仍需单独核对。固定启动包使用独立的私人只读凭证。
 - `capture=explicit` 只根据指令提交选定的短记忆。项目证据另走 [私人草稿](bridge-project-draft.md) 与 Studio 复核，按主题、精确分支做 [工作交接](bridge-handoff.md)。预取与明确保存不会触发 [云端咨询](bridge-consult.md)。授权的主动咨询仍须由可信宿主逐次征得用户同意后提供 `consent=true`。该参数由调用方提供，适配器不显示独立确认框。定期处理使用另一套服务端授权。
@@ -301,3 +303,13 @@ if matches:
 在用户明确确认片段后，可以用 `memory.propose(title, body, event_id=stable_id, confirmed=True)` 提交私人草稿。`memory.classify(title, body, "experience")` 只预判。Node.js 20+ 提供 `examples/eternityx.mjs`，使用内置模块和 fetch，支持 `beforeTurn`、`search`、`read` 和 `propose`。新增宿主先跑 `src/connect.py doctor`，再用隔离项目检验跨端检索、权限、去重与撤销。
 
 Node 示例使用 `await client.search(query, "library")` 和 `await client.read(id, "library")`。省略第二个参数时保持原有记忆检索行为。
+
+## etxm
+
+EternityX Memory（永恒记忆）使用 `EternityX` 作为目录名，管理界面为 EternityX Studio。同步插件为 EternityX Memory Sync。
+
+- 新设备默认使用 `~/.etxm/`。已有 `~/.eternityx/` 时沿用原目录。两个目录同时存在时停止配对，避免混用身份。
+- 新安装使用 `bin/etxm`、`bin/etxm-server` 和 `bin/etxm-sync`。在已安装依赖的环境中运行，必要时通过 `ETXM_PYTHON` 指定解释器。
+- `bin/etxm mcp --config PATH` 使用本地适配器配置。Codex 插件内置桥接，自动注册 `etxm`。远程 HTTP MCP 客户端可配置 `X-ETXM-Namespace: etxm` 请求短工具名。旧客户端继续用 `eternityx_*`，不要重复安装或重复提交。
+- 服务进程支持 `ETXM_HOME`、`ETXM_PORT` 和 `ETXM_MODEL`。保留已有配置与原数据库文件名，避免打开新空库。既有密钥、设备授权、插件 ID 和原安装路径不变。Hermes SDK 支持 `hermes etxm status` 与原命令。
+- Existing installations retain the same database, grant files and plugin IDs. Use one connection per profile. Legacy clients continue to use `eternityx_*`. Set the HTTP MCP header `X-ETXM-Namespace: etxm` to request short names on an updated server.

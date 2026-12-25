@@ -194,7 +194,8 @@ TOOL = dict(name="eternityx_connect", description="Open local pairing only on ex
                 additionalProperties=False))
 
 
-def setup_server(profile):
+def setup_server(profile, *, short=False):
+    tool = dict(TOOL, name="etxm_connect") if short else TOOL
     """One local tool before pairing. A fresh session negotiates directly with the server."""
     initialized = False
     for raw in sys.stdin.buffer:
@@ -221,8 +222,8 @@ def setup_server(profile):
             elif method == "ping":
                 result = {}
             elif initialized and method == "tools/list":
-                result = dict(tools=[TOOL])
-            elif initialized and method == "tools/call" and params["name"] == TOOL["name"]:
+                result = dict(tools=[tool])
+            elif initialized and method == "tools/call" and params["name"] in ("etxm_connect", TOOL["name"]):
                 args = params["arguments"]
                 if set(args) != {"workspace"}:
                     raise ValueError()

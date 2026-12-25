@@ -65,7 +65,7 @@ class DeviceBridge(TestCase):
         path.write_text(json.dumps(config))
         path.chmod(0o600)
         self.assertEqual(bridge.connect(dict(config, channel="codex"))["learning_proof"], proof)
-        uid = home / ".eternityx/device-id"
+        uid = home / ".etxm/device-id"
         self.assertEqual(uid.stat().st_mode & 0o777, 0o600)
         self.assertRegex(uid.read_text(), "^[0-9a-f]{32}$")
         requests = [
@@ -101,3 +101,17 @@ class DeviceBridge(TestCase):
         with self.assertRaises(RuntimeError):
             bridge.connect(dict(config, url="http://example.invalid"))
         self.assertEqual(len(calls), 7)
+
+
+class DeviceHomeCompatibility(TestCase):
+    def test_existing_identity_and_ambiguous_roots(self):
+        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, HOME=temp):
+            root = Path(temp)
+            old = root / ".eternityx"
+            old.mkdir(mode=0o700)
+            uid = bridge._installation()
+            self.assertEqual(bridge._installation(), uid)
+            self.assertFalse((root / ".etxm").exists())
+            (root / ".etxm").mkdir(mode=0o700)
+            with self.assertRaises(PermissionError):
+                bridge.device_home()

@@ -184,7 +184,7 @@ def public_contract(app):
     refs(paths)
     return dict(
         openapi=source["openapi"],
-        info={"title": "EternityX HTTP API", "version": VERSION},
+        info={"title": "EternityX Memory HTTP API", "version": VERSION},
         paths=paths,
         components={
             "schemas": schemas,
@@ -304,7 +304,7 @@ class NetworkAPI:
             b"content-type",
             b"content-length",
             b"mcp-session-id",
-            b"x-eternityx-consult",
+            b"x-eternityx-consult", b"x-etxm-namespace",
             b"mcp-protocol-version",
             b"last-event-id",
         }
