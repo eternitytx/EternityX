@@ -43,6 +43,10 @@ def decision_fields(note, actor, sensitive):
             or note.get("status", "active") not in ("draft", "active")
             or note.get("restore") or note.get("event_id")):
         raise ValueError("决定时间与依据仅用于私人决定或草稿")
+    return _decision_input(value, sensitive)
+
+
+def _decision_input(value, sensitive):
     fields = Decision.model_validate(value)
     fields.evidence = fields.evidence.strip()
     if sensitive(fields.evidence) or re.search(
@@ -92,15 +96,57 @@ def save_decision(db, actor, note, fields):
                (note["id"], note["revision"], fields.occurred_at, fields.evidence))
 
 
-def attach_decisions(db, actor, notes):
+def inherit_decision(db, actor, note, revision):
+    """Copy an exact private statement's editor fields, never project evidence."""
     from memory import secret
 
+    review_archive = actor.get("batch") and note["status"] == "archived"
+    if (actor["access"] != "studio" or not actor["private"] or actor["client"] == "Studio Picture Review"
+            or not (actor.get("id") or review_archive)):
+        return
+    row = db.execute("""SELECT r.record,f.occurred_at,f.evidence,e.status FROM decision_fields f
+        JOIN revisions r ON r.note=f.note AND r.revision=f.revision
+        JOIN memory_events e ON e.note=f.note AND e.revision=f.revision
+        WHERE f.note=? AND f.revision=? AND e.project=? AND e.owner=? AND e.scope='private'
+        AND e.status IN ('draft','active','archived')
+        AND (e.source='studio' OR (e.source='system' AND e.action='archive' AND e.status='archived'))""",
+        (note["id"], revision, actor["project"], actor["user"])).fetchone()
+    if not row:
+        return
+    try:
+        source = json.loads(row["record"])
+        if (source["revision"] != revision or source["status"] != row["status"]
+                or source["project"] != actor["project"] or source["owner"] != actor["user"]
+                or source["scope"] != "private" or source["kind"] != "decision"
+                or any(source[k] != note[k] for k in ("id", "title", "body"))):
+            return
+        fields = _decision_input(dict(occurred_at=row["occurred_at"], evidence=row["evidence"]), secret)
+    except (ValueError, KeyError, TypeError):
+        return
+    if fields:
+        save_decision(db, actor, note, fields)
+
+
+def attach_decisions(db, actor, notes):
+    from memory import secret
+    from ranking import require_reader
+
+    if (not notes or actor["access"] != "studio" or not actor["private"] or not actor.get("id")
+            or actor["client"] == "Studio Picture Review"):
+        return
+    require_reader(db, actor)
     for uid, revision, moment, evidence in db.execute("""SELECT n.id,n.revision,f.occurred_at,f.evidence
         FROM notes n JOIN decision_fields f ON f.note=n.id AND f.revision=n.revision
         WHERE n.project=? AND n.owner=? AND n.kind='decision'
         AND n.scope='private' AND n.status IN ('active','draft')""", (actor["project"], actor["user"])):
-        if uid in notes and notes[uid]["revision"] == revision and not secret(evidence):
-            notes[uid].update(occurred_at=moment, evidence=evidence)
+        if uid not in notes or notes[uid]["revision"] != revision:
+            continue
+        try:
+            fields = _decision_input(dict(occurred_at=moment, evidence=evidence), secret)
+        except ValueError:
+            continue
+        if fields:
+            notes[uid].update(fields.model_dump())
 
 
 def lookup(db, uid, revision):

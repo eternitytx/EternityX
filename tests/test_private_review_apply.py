@@ -71,6 +71,21 @@ class ApplyVote(TestCase):
             self.assertEqual([tuple(r) for r in db.execute("SELECT id,rev FROM indexdb.vectors")],
                              [(active["id"], 3)])
 
+    def test_replacing_a_decision_only_preserves_the_archived_original(self):
+        fields = dict(occurred_at="2024-03-01T12:00Z", evidence="排版评审")
+        current = self.create("蓝杉计划采用双栏排版。", actor=self.studio, status="active", decision=fields)
+        replacement = self.create("最新决定改为单栏。")
+        self.vote(replacement, "replace", current)
+        with self.store.db() as db:
+            rows = db.execute("SELECT * FROM decision_fields ORDER BY revision")
+            self.assertEqual([tuple(r) for r in rows], [
+                (current["id"], rev, fields["occurred_at"], fields["evidence"]) for rev in (1, 2)])
+        self.store.save(self.studio, dict(id=current["id"], revision=2, restore=2))
+        restored = self.store.state(self.studio)["notes"]
+        old = next(n for n in restored if n["id"] == current["id"])
+        self.assertEqual({k: old[k] for k in fields}, fields)
+        self.assertNotIn("evidence", next(n for n in restored if n["id"] == replacement["id"]))
+
     def test_atomic_merge_supplement_replace(self):
         current = self.create("蓝杉计划采用双栏排版。", actor=self.studio, status="active")
         pending = self.create("左栏显示摘要，右栏保留图表。")

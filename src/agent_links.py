@@ -92,7 +92,7 @@ def _change(db, store, actor, job, slot, reverting):
     now = stamp()
     note.update(related=json.dumps(related[:-1] if reverting else related + [target]),
                 revision=note["revision"] + 1, updated=now)
-    store._write_revision(db, actor, note, record)
+    store._write_revision(db, actor, note, record, decision_from=note["revision"] - 1)
     if reverting:
         db.execute("UPDATE agent_links SET reverted=? WHERE job=? AND slot=?", (now, *key))
     else:

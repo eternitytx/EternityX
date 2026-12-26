@@ -94,6 +94,48 @@ class ReviewTests(unittest.TestCase):
             for table in ("revisions", "project_records"):
                 self.assertEqual(db.execute("SELECT count(*) FROM " + table).fetchone()[0], 6)
 
+    def test_decision_review_keeps_each_statement_separate(self):
+        old_fields = dict(occurred_at="2024-01-01T08:00Z", evidence="一月讨论")
+        new_fields = dict(occurred_at="2024-02-02T09:00Z", evidence="二月讨论")
+        data = dict(self.data, kind="decision", record=dict(self.meta, topic="独立项目"))
+        old = self.s.save(self.admin, dict(data, decision=old_fields))
+        new = self.s.save(self.admin, dict(data, body="服务部署在乙主机",
+                                          status="draft", decision=new_fields))
+
+        def check(note, expected):
+            self.assertEqual({k: note[k] for k in expected}, expected)
+            self.assertEqual(note["record"]["evidence"], self.meta["evidence"])
+            self.assertEqual(note["record"]["certainty"], "reported")
+
+        def candidate():
+            return next(i["candidate"] for i in self.listing()["items"]
+                        if i["candidate"]["id"] == new["id"])
+
+        check(candidate(), new_fields)
+        command = dict(self.replace, id=new["id"], target_id=old["id"])
+        receipt = self.post(command)["receipt"]
+        check(self.listing()["recent"][0]["candidate"], new_fields)
+        self.undo(receipt)
+        check(candidate(), new_fields)
+        restored = next(n for n in self.s.state(self.admin)["notes"] if n["id"] == old["id"])
+        check(restored, old_fields)
+        self.undo(self.post(dict(id=new["id"], revision=3, action="keep"))["receipt"])
+        check(candidate(), new_fields)
+
+    def test_decision_accept_and_undo_without_project_evidence_fallback(self):
+        fields = dict(occurred_at="2024-03-11T09:00Z")
+        note = self.s.save(self.admin, dict(self.data, kind="decision", status="draft",
+                           decision=fields, record=dict(self.meta, topic="新的项目")))
+        receipt = self.post(dict(id=note["id"], revision=1, action="accept"))["receipt"]
+        for revision, status in ((2, "active"), (3, "draft")):
+            head = next(n for n in self.s.state(self.admin)["notes"] if n["id"] == note["id"])
+            self.assertEqual((head["revision"], head["status"]), (revision, status))
+            self.assertEqual(head["occurred_at"], fields["occurred_at"])
+            self.assertEqual(head["evidence"], "")
+            self.assertEqual(head["record"]["evidence"], self.meta["evidence"])
+            if revision == 2:
+                self.undo(receipt)
+
     def test_scoped_queue_and_decisions(self):
         self.s.save(self.admin, dict(title="普通", body="普通", status="draft"))
         for patch_meta in [dict(topic="另一"), dict(branch="other")]:

@@ -552,6 +552,7 @@ class Store:
         if not studio and p.get("id"):
             raise PermissionError("仅作者可在管理界面修改")
         decision = dossier.decision_fields(p, c, secret)
+        restore = p.get("restore") if p.get("id") else None
         # A Studio action can commit its receipt and the note in one write transaction.
         with self.db(True) if transaction is None else nullcontext(transaction) as db:
             if c.get("id"):
@@ -567,21 +568,25 @@ class Store:
                 if p.get("revision") != old["revision"]:
                     raise ValueError("已有更新，请先刷新")
                 old = dict(old)
-                if p.get("restore"):
+                if restore:
+                    if type(restore) is not int or not 1 <= restore <= old["revision"]:
+                        raise ValueError("找不到该版本")
                     record = db.execute(
                         "SELECT record FROM revisions WHERE note=? AND revision=?",
-                        (old["id"], p["restore"]),
+                        (old["id"], restore),
                     ).fetchone()
                     if not record:
                         raise ValueError("找不到该版本")
-                    requested_revision = p["restore"]
                     p = json.loads(record[0])
+                    if (not isinstance(p, dict) or p.get("revision") != restore
+                            or any(p.get(k) != old[k] for k in ("id", "project", "owner"))):
+                        raise ValueError("找不到该版本")
                     p.update(
                         related=[i for i in json.loads(p["related"]) if i in self.visible(db, c)],
                         scope="private",
                         status="draft",
                     )
-                    restored = dossier.lookup(db, old["id"], requested_revision)
+                    restored = dossier.lookup(db, old["id"], restore)
                     if restored:
                         p["record"] = dict(restored, certainty="reported")
             meta = dossier.validate(p.get("record"), c, p.get("scope", "private"), secret)
@@ -661,7 +666,14 @@ class Store:
                 if p.get("session")
                 else "",
             )
-            self._write_revision(db, c, n, meta, action="restore_version" if p.get("restore") else None)
+            # A blank editor object explicitly clears both fields. Omitted fields
+            # can only come from this exact source, never the last nonempty row.
+            source = None
+            if (old and c.get("id") and p.get("decision") is None and not p.get("event_id")
+                    and p.get("scope", "private") == "private"):
+                source = restore or old["revision"]
+            self._write_revision(db, c, n, meta, action="restore_version" if restore else None,
+                                 decision_from=source)
             if decision is not None:
                 dossier.save_decision(db, c, n, decision)
             # Subscribe to a writer ID, never to a user-controlled label. The worker
@@ -687,7 +699,7 @@ class Store:
                 result["review"] = verdict
             return result
 
-    def _write_revision(self, db, c, n, meta, *, action=None):
+    def _write_revision(self, db, c, n, meta, *, action=None, decision_from=None):
         db.execute("INSERT OR REPLACE INTO notes VALUES (" + ",".join(":" + k for k in n) + ")", n)
         db.execute(
             "INSERT INTO revisions VALUES(?,?,?,?)",
@@ -700,6 +712,8 @@ class Store:
             )
         self.index(db, n)
         memory_events.emit(db, c, n, action=action)
+        if decision_from and n["kind"] == "decision" and n["scope"] == "private":
+            dossier.inherit_decision(db, c, n, decision_from)
 
     def context(self, c, query, limit=4, *, branch='', receipt=None):
         if not safe_turn(query) or len(query.strip()) < 2 or query.strip().lower() in {

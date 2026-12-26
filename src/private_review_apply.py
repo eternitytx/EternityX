@@ -230,7 +230,10 @@ def _write(db, store, actor, note, record, status, *, link="", action=None):
             updated["related"] = json.dumps([*links, link])
     _clean(updated, record)
     _require(not _contains(actor["client"]))
-    store._write_revision(db, actor, updated, record, action=action)
+    # Replacing a statement archives the original under its own ID. Never
+    # transfer its fields to the replacement or to a merged body.
+    store._write_revision(db, actor, updated, record, action=action,
+                          decision_from=note["revision"] if status == "archived" else None)
     return updated["revision"]
 
 

@@ -127,11 +127,17 @@ class Queue:
                 ))
                 if len(recent) == 20:
                     break
+        # Enrich only public copies. Revision writes must keep the notes schema.
+        candidates = {row["candidate"]["id"]: row["candidate"] for row in items + recent
+                      if row["candidate"]["kind"] == "decision"}
+        if candidates:
+            dossier.attach_decisions(self.db, self.actor, candidates)
         return dict(version=1, items=items, recent=recent)
 
     def transition(self, note, status):
         updated = dict(note, status=status, revision=note["revision"] + 1, updated=stamp())
-        self.store._write_revision(self.db, self.actor, updated, self.records[note["id"]])
+        self.store._write_revision(self.db, self.actor, updated, self.records[note["id"]],
+                                   decision_from=note["revision"])
         return updated
 
     def resolve(self, command):

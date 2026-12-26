@@ -77,6 +77,54 @@ class MemoryTests(unittest.TestCase):
         self.assertFalse(self.s.state(self.grant("B", "Studio", "studio", True))["notes"])
         self.assertNotIn("evidence", self.s.read(self.writer, head["id"]))
 
+    def test_decision_confirmation_restore_and_explicit_clear(self):
+        fields = dict(occurred_at="2024-04-23T09:10:11.123+08:00", evidence="周二讨论")
+        data = dict(kind="decision", title="布局", body="采用双栏", scope="private")
+        key = self.s.issue("A", "project", "Studio", "studio", True)
+        with TestClient(app_for(self.s, 19741), headers={"Authorization": "Bearer " + key}) as http:
+            def save(**changes):
+                response = http.post("/v1/memories", json=dict(data, **changes))
+                self.assertEqual(response.status_code, 200, response.text)
+                head, = http.get("/v1/studio/state").json()["notes"]
+                self.assertEqual(response.json()["revision"], head["revision"])
+                return {k: head[k] for k in fields if k in head}
+
+            self.assertEqual(save(status="draft", decision=fields), fields)
+            data["id"] = self.s.state(self.owner)["notes"][0]["id"]
+            self.assertEqual(save(revision=1), fields)
+            self.assertEqual(save(revision=2, restore=1), fields)
+            self.assertEqual(save(revision=3, decision=dict(occurred_at=None, evidence="")), {})
+            self.assertEqual(save(revision=4), {})
+            self.assertEqual(save(revision=5, decision={"evidence": "另一次讨论"}),
+                             dict(occurred_at=None, evidence="另一次讨论"))
+            self.assertEqual(save(revision=6, restore=4), {})
+            self.assertEqual(save(revision=7, restore=1), fields)
+            self.assertEqual(save(revision=8, decision={}), {})
+        with self.s.db() as db:
+            events = db.execute("""SELECT revision,source,action FROM memory_events
+                WHERE note=? AND action='restore_version' ORDER BY revision""", (data["id"],))
+            self.assertEqual([tuple(e) for e in events],
+                             [(rev, "studio", "restore_version") for rev in (3, 7, 8)])
+
+    def test_decision_cannot_follow_a_rewrite_or_scope_change(self):
+        data = dict(kind="decision", title="时间", body="定在周五", scope="private")
+        for change in (dict(body="改到周六"), dict(title="另一个会议"), dict(kind="fact"),
+                       dict(scope="shared")):
+            with self.subTest(change=change):
+                first = self.s.save(self.owner, dict(data, decision={"evidence": "会议纪要"}))
+                uid = first["id"]
+                with self.assertRaises(PermissionError):
+                    self.s.save(self.grant("B", "Studio", "studio", True),
+                                dict(data, id=uid, revision=1))
+                self.s.save(self.owner, dict(data, id=uid, revision=1, **change))
+                for rev in (2, 3):
+                    item = next(n for n in self.s.state(self.owner)["notes"] if n["id"] == uid)
+                    self.assertEqual(item["revision"], rev)
+                    self.assertNotIn("evidence", item)
+                    self.assertNotIn("occurred_at", item)
+                    if rev == 2:
+                        self.s.save(self.owner, dict(data, id=uid, revision=rev))
+
     def test_graph_version_ignores_retrieval_but_tracks_visible_memory(self):
         self.put()
         before = self.s.state(self.owner)
