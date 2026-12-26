@@ -637,6 +637,11 @@ async function refresh(initial = false, background = false, stillCurrent, readOn
   if (current !== refreshId || !token) return;
   if (background && (modal.open || document.hidden || userTyping())) return;
   if (store && (saved.user !== store.user || saved.project !== store.project)) {
+    if (modal.open && $("#lookup")) {
+      modal.close();
+      modal.replaceChildren();
+      leaveViewLayer("lookup");
+    }
     branches.leave(true);
     resetMemoryView();
     idx = category = categoryQuery = query = log = until = "";
@@ -645,6 +650,7 @@ async function refresh(initial = false, background = false, stillCurrent, readOn
   } else if (store && !$("#graph")) branches.invalidate();
   const preserveMap = background && !view && !idx && !category && store &&
     graphOwners.has(saved) && graphOwner(saved) === graphOwner() && !!$("#memory canvas#map");
+  searchVisits.delete(store);
   store = saved;
   if (saved.graph_prefetch && !saved.sharedOnly) branches.warm();
   if (initial) {
@@ -686,6 +692,22 @@ function dropEditorInput() {
   const message = $("#editorConnection");
   if (message) message.textContent = inputLost + " 恢复连接后请重新核对。";
 }
+// Check fields separately. Only mask complete dates and clock times for the
+// numeric identifier check. Restore the original punctuation and spacing.
+function plainEditorText(value) {
+  const normalized = value.normalize("NFKC");
+  if (/密码|口令|密钥|凭据|令牌|验证码|恢复码|私钥|身份证|银行卡|助记词|凭证|动态码/.test(normalized) ||
+      /pass(?:word|wd|code|phrase)|secret|token|bearer|cookie|authorization|(?:api|access|private).?key|\b(?:pwd|pin|otp|key)\b/i.test(normalized))
+    return false;
+  const prose = normalized
+    .replace(/(?<![a-z0-9])((?:19|20)\d{2})([-./])(\d{1,2})\2(\d{1,2})(?!\d)/gi,
+      (raw, year, sep, month, day) => +month >= 1 && +month <= 12 && +day >= 1 &&
+        +day <= new Date(Date.UTC(+year, +month, 0)).getUTCDate() ? "日期" : raw)
+    .replace(/(?<!\d)(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?(?![\d:])/g, "时间");
+  // Keep paths, URLs, machine key:value pairs and opaque identifiers out.
+  return /^[\p{Script=Han}a-zA-Z0-9 \t\n,.!?:;'"、。·•\p{Ps}\p{Pe}\p{Pi}\p{Pf}\p{Pd}]*$/u.test(prose) &&
+    !/[a-z][a-z0-9.-]*:[a-z0-9]|[a-z0-9-]{12}|\d(?:[ .:()\p{Pd}]*\d){4}/iu.test(prose);
+}
 function plainEditorInput(form) {
   if (!memoryScope || !store.user || !store.project || !store.version || store.sharedOnly ||
       store.graph_version === null || document.hidden || editRoute || form.inert || form.checkSources ||
@@ -698,23 +720,22 @@ function plainEditorInput(form) {
   if (source && (row?.owner !== store.user || row.scope !== "private" || row.record || row.related?.length ||
       String(row.revision) !== form.dataset.revision)) return;
   const {title, body, kind} = form.elements;
-  if (title.value.length > 100 || body.value.length > 4000 || query.length > 2000) return;
+  if (title.value.length > 100 || body.value.length > 4000 || !Object.hasOwn(kinds, kind.value)) return;
   const decisionTime = fields.get("decisionTime") || "", decisionEvidence = fields.get("decisionEvidence") || "";
   if (decisionEvidence.length > 300 || (decisionTime && !form.elements.decisionTime.validity.valid)) return;
-  const text = [title.value, body.value, query, decisionEvidence].join("\n").normalize("NFKC")
-    .replace(/\b(?:[01]?\d|2[0-3]):[0-5]\d\b/g, "时间");
-  if (/[^\p{Script=Han}A-Za-z0-9 \n、。,.!?;()「」《》“”‘’—…-]/u.test(text) ||
-      /[\da-z-]{12}|\d(?:[ .-]*\d){4}|密码|口令|密钥|令牌|凭据|验证码|恢复码|私钥|银行卡|身份证/i.test(text) ||
-      /pass(word|wd|phrase|code)|secret|token|cookie|bearer|authorization|(api|access|private).?key/i.test(text)) return;
+  if (![title.value, body.value, decisionEvidence].every(plainEditorText)) return;
+  const safeQuery = workspace.current === "list" && query.length <= 2000 && plainEditorText(query);
   return {title:title.value, body:body.value, kind:kind.value, decisionTime, decisionEvidence, source, revision:row?.revision,
     scope:memoryScope, version:store.version, graph:store.graph_version, personal:store.personal_login,
-    route:workspace.current, filter, query, expires:Date.now() + 5000};
+    protection:store.protection_epoch, inspections:JSON.stringify(store.inspections),
+    route:workspace.current, filter, query:safeQuery ? query : "", expires:Date.now() + 5000};
 }
 function restoreEditorInput() {
   const input = heldInput;
   dropEditorInput();
   if (!input || !store || document.hidden || modal.open || Date.now() >= input.expires ||
       memoryScope !== input.scope || workspace.current !== input.route || store.sharedOnly ||
+      store.protection_epoch !== input.protection || input.inspections !== JSON.stringify(store.inspections) ||
       store.version !== input.version || store.graph_version !== input.graph || store.personal_login !== input.personal)
     return notice(inputLost);
   const current = noteFor(input.source);
@@ -806,12 +827,14 @@ async function checkUpdates() {
   try {
     const current = await api("studio/version");
     if (previous !== store) return;
+    if (current.version !== store.version) searchVisits.delete(store);
     if (modal.open) {
       await $("#contextPreview")?.recheck?.();
       if (previous !== store) return;
       if (current.version !== store.version && $("#lookup")?.result) {
-        searchVisits.delete(store);
         modal.close();
+        modal.replaceChildren();
+        leaveViewLayer("lookup");
         notice("记录已变化，请重新检索。");
       }
       if (current.version !== store.version)
@@ -863,7 +886,7 @@ document.addEventListener("visibilitychange", () => {
 for (const event of ["hashchange", "pagehide"]) {
   window.addEventListener(event, () => {
     dropEditorInput();
-    searchVisits.delete(store);
+    if (event === "pagehide" || !historyLookup()) searchVisits.delete(store);
     if ($("#contextPreview")) modal.close();
   });
 }
@@ -989,8 +1012,8 @@ function render(keep = false) {
       else idx = "";
     }
     if (!active().some((n) => n.kind === category)) category = categoryQuery = "";
-  } else if (view === 1 && noteFor(idx)?.status !== filter) idx = "";
-  if (view < 2) paneSelection[view] = idx;
+  } else if (view === 1 && noteFor(idx)?.status !== filter && !lookupDetail()) idx = "";
+  if (view < 2 && !lookupDetail()) paneSelection[view] = idx;
   workspace.showMemory();
   $("#memory").innerHTML =
     `<main class="${!view ? "map" : ""}">${heading()}${!view && active().length ? window.eternityxNetwork?.switcher() || "" : ""}${!view ? graph() + timeline() : view === 1 ? listing() : audit()}</main><div class="shade" data-cmd="dismiss"></div><aside aria-label="详情">${details()}</aside>`;
@@ -1020,14 +1043,14 @@ function toStatus(s) {
   remember();
 }
 // A change of selection doesn't invalidate the feed, filters or navigation.
-function selectEntry(cmd, id) {
+function selectEntry(cmd, id, fromLookup = false) {
   const feed = $("#memory .feed"), aside = $("#memory aside");
   if (!feed || !aside || !/^[a-z0-9_-]+$/i.test(id)) return false;
   const entry = feed.querySelector(`[data-cmd="${cmd} ${id}"]`);
-  if (!entry) return false;
+  if (!entry && !fromLookup) return false;
   feed.querySelector(".entry.on")?.classList.remove("on");
-  entry.classList.add("on");
-  if (view === 1) paneSelection[1] = idx;
+  entry?.classList.add("on");
+  if (view === 1 && !fromLookup) paneSelection[1] = idx;
   aside.innerHTML = details();
   aside.scrollTop = 0;
   paint();
@@ -1041,29 +1064,105 @@ function selectEntry(cmd, id) {
 // History carries only the surface name. Filters and the current selection
 // belong to the live document and are dropped on revocation or sign-out.
 const searchVisits = new WeakMap();
+function lookupBoundary() {
+  return JSON.stringify([store.user, store.project, store.version, store.protection_epoch,
+    store.sharedOnly, store.personal_login, store.inspections, store.graph_version]);
+}
+function lookupFocus() {
+  const source = document.activeElement;
+  if (source.matches('[data-field-action="filter"]')) return '[data-field-action="filter"]';
+  if (source.matches("#memory .feed .entry")) {
+    const index = [...source.parentElement.children].indexOf(source);
+    return "#memory .feed .entry:nth-child(" + (index + 1) + ")";
+  }
+  return ".ws-search, #wsLookup input";
+}
+function rememberLookup(result) {
+  // Keep only the latest authorized result in the live state. A browser entry
+  // key, where supported, distinguishes multiple visits to the same hash.
+  searchVisits.set(store, {
+    result, boundary:lookupBoundary(), lookupKey:window.navigation?.currentEntry?.key,
+    route:workspace.current, view, selection:idx, listSelection:paneSelection[1], query, filter,
+    feed:$("#memory .feed")?.scrollTop, aside:$("#memory aside")?.scrollTop,
+    scroll:0, hit:"", focus:$("#lookup").returnFocus,
+  });
+}
+function historyLookup() {
+  const visit = searchVisits.get(store), layer = history.state?.studioLayer;
+  if (!visit || document.hidden || !["lookup","detail"].includes(layer)) return;
+  const detail = layer === "detail";
+  if (location.hash !== "#" + (detail ? "list" : visit.route) ||
+      window.navigation?.currentEntry?.key !== (detail ? visit.detailKey : visit.lookupKey)) return;
+  if (visit.boundary !== lookupBoundary() || !visit.result.rows.every(hit => {
+    const n = noteFor(hit.id);
+    return n?.status === "active" && n.revision === hit.revision;
+  })) {
+    searchVisits.delete(store);
+    return;
+  }
+  return visit;
+}
+function lookupDetail() {
+  return history.state?.studioLayer === "detail" && !!idx && historyLookup()?.hit === idx;
+}
+function showLookupDetail(visit) {
+  if (modal.open) {
+    modal.close();
+    modal.replaceChildren();
+  }
+  if (history.state?.studioLayer !== "detail") {
+    history.pushState({studioLayer:"detail"}, "", "#list");
+    visit.detailKey = window.navigation?.currentEntry?.key;
+  }
+  view = 1;
+  idx = visit.hit;
+  opened = narrow();
+  // A hit may lie outside the current tab, filters or page. Keep the source
+  // list in place, including its independent selection and scroll position.
+  if (workspace.current !== "list") {
+    filter = "active";
+    query = "";
+    render();
+    $("#memory .entry.on")?.scrollIntoView({block:"nearest"});
+  } else if (!selectEntry("jump", idx, true)) render(true);
+  if (!opened) $("#memory aside .asidehd > button")?.focus({preventScroll:true});
+}
+function restoreLookup(visit) {
+  opened = false;
+  view = visit.view;
+  idx = visit.selection;
+  paneSelection[1] = visit.listSelection;
+  query = visit.query;
+  filter = visit.filter;
+  if (["list","map","calls"].includes(visit.route)) {
+    render(true);
+    if ($("#memory .feed")) $("#memory .feed").scrollTop = visit.feed || 0;
+    $("#memory aside").scrollTop = visit.aside || 0;
+  } else if (workspace.current !== visit.route) workspace.navigate(visit.route);
+  searchDialog("", visit);
+}
 function pushViewLayer(layer) {
   if (location.hash !== "#" + workspace.current || history.state?.studioLayer === layer) return;
   const state = {studioLayer:layer};
-  const previous = history.state?.studioLayer;
-  if (layer === "detail" && previous !== "lookup") searchVisits.delete(store);
-  if (!previous || (previous === "lookup" && layer === "detail" && searchVisits.has(store)))
-    history.pushState(state, "");
-  else history.replaceState(state, "");
+  if (layer === "detail") searchVisits.delete(store);
+  if (history.state?.studioLayer) history.replaceState(state, "");
+  else history.pushState(state, "");
 }
 function leaveViewLayer(layer) {
   if (store && location.hash === "#" + workspace.current && history.state?.studioLayer === layer)
     history.back();
 }
 window.addEventListener("popstate", event => {
-  if (!store || !token || location.hash !== "#" + workspace.current || $("#edit")) return;
-  const layer = event.state?.studioLayer;
+  if (!store || !token || $("#edit")) return;
+  const layer = event.state?.studioLayer, visit = historyLookup();
+  if (visit && layer === "lookup" && !modal.open) return restoreLookup(visit);
+  if (visit?.hit && layer === "detail") return showLookupDetail(visit);
+  if (location.hash !== "#" + workspace.current) return;
   if (modal.open && $("#lookup") && layer !== "lookup") modal.close();
   if (opened && layer !== "detail") dismiss();
-  const visit = searchVisits.get(store);
-  if (layer === "lookup" && !modal.open) searchDialog("", visit);
+  if (layer === "lookup" && !modal.open) searchDialog();
   if (layer === "detail" && !opened && narrow() && workspace.memory) {
-    if (view === 1 && visit) jump(visit.target);
-    else if (view === 1 && noteFor(idx)) jump(idx);
+    if (view === 1 && noteFor(idx)) jump(idx);
     else if (view === 2 && store.calls.some(c => c.id === log)) showCall(log);
     else if (view === 0 && (idx || category)) {
       opened = true;
@@ -1089,14 +1188,9 @@ function jump(id, graphOnly = false) {
   if ($(".feed")) $(".feed").scrollTop = y;
 }
 function dismiss() {
+  if (lookupDetail()) return leaveViewLayer("detail");
   opened = false;
   leaveViewLayer("detail");
-  const visit = searchVisits.get(store);
-  if (visit && view === 1) {
-    idx = visit.selected;
-    filter = visit.tab;
-    return render(true);
-  }
   if (workspace.memory && view !== 0 && $("#memory .feed")) {
     paint();
     $("#memory main").inert = false;
@@ -1271,7 +1365,7 @@ function previewContext() {
 
 function details() {
   const header = (t) =>
-    `<div class="asidehd split"><b class="line">${I("PanelRight")}${t}</b><div class="onlymobile">${btn("X", "关闭详情", "dismiss")}</div>${!view && idx && !window.eternityxNetwork?.enabled ? btn("ArrowLeft", "返回分类", "returnCategory") : idx || view === 2 || (!view && category) ? btn("ArrowLeft", "返回项目概览", "backProject") : ""}</div>`;
+    `<div class="asidehd split"><b class="line">${I("PanelRight")}${t}</b><div class="onlymobile">${btn("X", "关闭详情", "dismiss")}</div>${lookupDetail() ? (narrow() ? "" : btn("ArrowLeft", "返回搜索结果", "dismiss")) : !view && idx && !window.eternityxNetwork?.enabled ? btn("ArrowLeft", "返回分类", "returnCategory") : idx || view === 2 || (!view && category) ? btn("ArrowLeft", "返回项目概览", "backProject") : ""}</div>`;
   const props = (pairs) =>
     `<div class="meta">${pairs.map(([k, v]) => `<div>${k}</div><div>${esc(v)}</div>`).join("")}</div>`;
   if (view === 2) {
@@ -3690,12 +3784,13 @@ function openMemoryQuestion(question = "") {
 function openRecent(id) {
   const note = noteFor(id);
   if (!note || note.status !== "active") return notice("这条记忆已变更，请刷新后查看。");
-  const result = $("#lookup")?.result;
-  if (modal.open && result && narrow() && workspace.current === "list" &&
-      result.rows.some(row => row.id === id && row.revision === note.revision)) {
-    searchVisits.set(store, {result, selected:idx, tab:filter, target:id, top:modal.scrollTop});
-    modal.close();
-    return jump(id);
+  if (modal.open && $("#lookup")) {
+    const visit = historyLookup();
+    if (!visit?.result.rows.some(row => row.id === id && row.revision === note.revision))
+      return notice("这条记忆已变更，请重新检索。");
+    visit.hit = id;
+    visit.scroll = modal.scrollTop;
+    return showLookupDetail(visit);
   }
   view = 1;
   query = "";
@@ -3704,12 +3799,15 @@ function openRecent(id) {
   $("#memory .entry.on")?.scrollIntoView({block:"nearest"});
 }
 function searchDialog(initial = "", visit) {
+  if (!visit && lookupDetail()) return leaveViewLayer("detail");
   if (!visit) searchVisits.delete(store);
+  const returnFocus = visit?.focus || lookupFocus();
   pushViewLayer("lookup");
   popup(
     "搜索记忆",
     `<form id="lookup"><div class="row"><input type="search" name="query" aria-label="检索关键词" maxlength="2000" required autocomplete="off" placeholder="输入关键词或一句话"><button type="submit" class="primary">搜索</button></div></form>${archiveTotal() ? action("查阅历史资料", "libraryDialog", "Files", "linkwide") : ""}<div id="found"></div>`,
   );
+  $("#lookup").returnFocus = returnFocus;
   $("#lookup input").focus();
   const ask = document.createElement("button");
   ask.type = "button";
@@ -3731,6 +3829,7 @@ function searchDialog(initial = "", visit) {
   task("#lookup", async values => {
     searchVisits.delete(store);
     delete form.result;
+    const boundary = lookupBoundary();
     list.replaceChildren();
     const {project, user} = store, session = token;
     const live = () => modal.open && form.isConnected && session === token &&
@@ -3739,6 +3838,12 @@ function searchDialog(initial = "", visit) {
     if (!live()) return;
     await refresh(false, false, live, true);
     if (!live()) return;
+    if (boundary !== lookupBoundary()) {
+      modal.close();
+      modal.replaceChildren();
+      leaveViewLayer("lookup");
+      return notice("记录或权限已变化，请重新检索。");
+    }
     const rows = [];
     for (const hit of response.items) {
       const note = noteFor(hit.id);
@@ -3747,13 +3852,15 @@ function searchDialog(initial = "", visit) {
       rows.push({id:note.id, revision:note.revision, title:hit.title, keyword:hit.keyword,
         excerpt:String(hit.body ?? hit.content ?? "").trim().slice(0,160)});
     }
-    display({term:values.query, rows});
+    const result = {term:values.query, rows};
+    rememberLookup(result);
+    display(result);
   });
   if (visit) {
     form.elements.query.value = visit.result.term;
     display(visit.result);
-    const index = visit.result.rows.findIndex(row => row.id === visit.target);
-    modal.scrollTop = visit.top;
+    const index = visit.result.rows.findIndex(row => row.id === visit.hit);
+    modal.scrollTop = visit.scroll;
     list.querySelectorAll("button.item")[index]?.focus({preventScroll:true});
   } else if (initial.trim()) {
     $("#lookup input").value = initial;
@@ -4318,7 +4425,7 @@ for (const mq of [
   matchMedia("(max-width:880px)"),
 ])
   mq.onchange = () => {
-    opened = false;
+    opened = narrow() && lookupDetail();
     dx = dy = 0;
     zoom = 1;
     if (workspace.memory) render(true);
@@ -4337,9 +4444,9 @@ modal.addEventListener("cancel", event => {
 });
 modal.addEventListener("close", () => {
   if (!modal.open) {
-    if ($("#lookup") && !opened) {
+    if ($("#lookup") && !opened && !lookupDetail()) {
       leaveViewLayer("lookup");
-      ($(".ws-search") || $("#wsLookup input"))?.focus({preventScroll:true});
+      ($($("#lookup").returnFocus) || $(".ws-search") || $("#wsLookup input"))?.focus({preventScroll:true});
     }
     modal.replaceChildren();
     const next = editRoute;
@@ -4365,6 +4472,8 @@ function readInitialCode() {
 window.addEventListener("hashchange", () => {
   const key = location.hash.slice(1) || "home";
   if (workspace.initial(key)) {
+    // popstate already restored a search crossing the source and list hashes.
+    if (key === workspace.current && historyLookup()) return;
     // Back/forward must not discard the form behind a pending route change.
     if (modal.open && $("#edit")) editRoute = key;
     else if (store && token) workspace.navigate(key);

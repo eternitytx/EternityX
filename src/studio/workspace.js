@@ -263,7 +263,7 @@ const workspace = (() => {
   function escape() {
     if ("showPopover" in HTMLElement.prototype && $("#mdPalette")?.matches(":popover-open")) return;
     if ($("#shell")?.classList.contains("expanded")) menu(false);
-    else if (opened) dismiss();
+    else if (opened || lookupDetail()) dismiss();
     else if (current === "private" || (privacyDetail && current === privacyDetail)) navigate("privacy");
     else if (current === "assistant") navigate("chat");
     else if (current === "images") navigate(parentOf(current));

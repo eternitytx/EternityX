@@ -78,7 +78,7 @@ async function exercise(browser, web) {
   await page.evaluate(() => lastPrefs);
   writes.length = 0;
 
-  const text = "周五上午 10:30 开会。";
+  const text = "本周安排：周五开会。\n【提醒】2026-04-03 10:30–11:00，地点：二楼（请准时）。";
   const create = async (value = text) => {
     await page.click("header .new");
     await page.fill("#edit [name=title]","临时安排");
@@ -99,7 +99,7 @@ async function exercise(browser, web) {
   assert.equal(await page.inputValue("#edit textarea"),text);
   await page.locator('#edit [name="kind"][value="decision"] + span').click();
   await page.fill("#edit [name=decisionTime]","2025-01-02T10:30");
-  await page.fill("#edit [name=decisionEvidence]","评审记录");
+  await page.fill("#edit [name=decisionEvidence]","评审记录：2026/4/2，讨论“周计划”。");
   await disconnect();
   assert.match(await page.innerText("#editorConnection"),/暂存/);
   await connect();
@@ -114,7 +114,7 @@ async function exercise(browser, web) {
   assert.equal(await filter.inputValue(),"周五");
   assert.match(await page.innerText(".sync-warning"),/恢复.*尚未提交/);
   assert.equal(await page.inputValue("#edit [name=decisionTime]"),"2025-01-02T10:30");
-  assert.equal(await page.inputValue("#edit [name=decisionEvidence]"),"评审记录");
+  assert.equal(await page.inputValue("#edit [name=decisionEvidence]"),"评审记录：2026/4/2，讨论“周计划”。");
   const storage = await page.evaluate(() => JSON.stringify([history.state, location.href, localStorage, sessionStorage]));
   for (const value of ["评审记录","周五","周六","临时安排",notes[1].id]) assert(!storage.includes(value));
   page.once("dialog", d => d.accept());
@@ -130,7 +130,38 @@ async function exercise(browser, web) {
   notes[0].revision++;
   await connect();
   assert.equal(await page.locator("#edit").count(),0);
-  for (const change of [{version:"second"},{graph_version:"next-graph"},{project:"new-space"},{user:"another"}]) {
+  // A list search is optional context. Unsafe filters must not enter the
+  // temporary editor, or cause an unrelated private edit to be discarded.
+  for (const input of ["周五：2026.4.3 10:30","token:secret"]) {
+    await filter.fill(input);
+    await page.click("header .new");
+    await page.fill("#edit textarea","本周安排：周五开会。");
+    await disconnect();
+    const safe = input.startsWith("周五") ? input : "";
+    assert.equal(await page.evaluate(() => heldInput?.query),safe);
+    await connect();
+    assert.equal(await page.inputValue("#edit textarea"),"本周安排：周五开会。");
+    assert.equal(await filter.inputValue(),safe);
+    page.once("dialog", d => d.accept());
+    await page.keyboard.press("Escape");
+  }
+  for (const input of ["密钥：临时","ＴＯＫＥＮ：ab","https://studio.invalid","123-4567-8910","abc:abc123","2026-02-31"]) {
+    await page.click("header .new");
+    await page.fill("#edit textarea",input);
+    await disconnect();
+    assert.equal(await page.evaluate(() => !!heldInput),false);
+    await connect();
+    assert.equal(await page.locator("#edit").count(),0);
+  }
+  await page.click("header .new");
+  await page.fill("#edit textarea",text);
+  await disconnect();
+  await page.evaluate(() => dispatchEvent(new Event("pagehide")));
+  assert.equal(await page.evaluate(() => !!heldInput),false);
+  await connect();
+  assert.equal(await page.locator("#edit").count(),0);
+  for (const change of [{version:"second"},{graph_version:"next-graph"},{protection_epoch:"c".repeat(64)},
+      {inspections:[]},{project:"new-space"},{user:"another"}]) {
     await create();
     await disconnect();
     Object.assign(state,change);
