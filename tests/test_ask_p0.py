@@ -75,8 +75,8 @@ class LocalRetrieval(TestCase):
         vector_keys = []
         batches = self.store.vectors.batches
 
-        def inspect(*args):
-            for spans, matrix in batches(*args):
+        def inspect(*args, **kwargs):
+            for spans, matrix in batches(*args, **kwargs):
                 vector_keys.append([uid for uid, size in spans])
                 yield spans, matrix
 

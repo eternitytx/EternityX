@@ -183,6 +183,92 @@ class AskTests(unittest.TestCase):
                     if branch == "plan":
                         self.assertIn("无法确认已完成验收", result["answer"])
 
+    def test_topic_is_a_scope_not_a_question_constraint(self):
+        for topic in ("预算管理", "昨日票价", "2026-08-01 办公地点", "几点上线"):
+            todo = self.project("登记", "待办：联系设计师。", "unknown", "", topic=topic)
+            self.project("范围", "交付范围：图册。", "unknown", "", topic=topic)
+            for prefix in ("", topic):
+                with self.subTest(topic=topic, prefix=prefix):
+                    data = self.ask(prefix + "还有哪些待办？", topic=topic)
+                    self.assertEqual([s["id"] for s in data["sources"]], [todo["id"]])
+                    self.assertFalse(self.ask(prefix + "几点还有哪些待办？", topic=topic)["sources"])
+        self.project("报价", "待办：核实设备预算 300 元。", "unknown", "", topic="预算管理")
+        for prefix in ("", "预算管理"):
+            data = self.ask(prefix + "预算还有哪些待办？", topic="预算管理")
+            self.assertEqual([s["title"] for s in data["sources"]], ["报价"])
+            self.assertFalse(self.ask(prefix + "2026-08-02 还有哪些待办？", topic="预算管理")["sources"])
+
+    def test_future_time_and_denials_override_the_milestone_label(self):
+        for branch, text, planned in (("implicit", "明天下午三点验收。", True),
+                                      ("future", "下周三下午三点完成验收。", True),
+                                      ("cancel", "明天下午三点验收，现已撤销。", False),
+                                      ("revoked", "乙已通过验收。随后验收结论被撤销。", False),
+                                      ("denial", "验收没过。", False),
+                                      ("other", "周五测试已通过。", False)):
+            self.project("回访", text, "accepted", text, branch=branch, certainty="confirmed")
+            for query in (("几点验收？", "验收完成了吗？") if planned else ("验收完成了吗？",)):
+                with self.subTest(branch=branch, query=query):
+                    data = self.ask(query, topic="青枫", branch=branch)
+                    self.assertTrue(data["needs_review"])
+                    self.assertEqual(data["sources"][0]["stage"], "unknown")
+                    self.assertNotIn("本人确认", data["answer"])
+                    self.assertEqual("排期原文" in data["answer"], planned)
+
+        text = "计划周三下午三点验收。实际周四已通过验收。"
+        self.project("复核", text, "accepted", text, branch="split", certainty="confirmed")
+        clock = self.ask("几点验收？", topic="青枫", branch="split")
+        self.assertTrue(clock["needs_review"])
+        self.assertEqual(clock["sources"][0]["stage"], "unknown")
+        self.assertFalse(self.ask("哪天验收？", topic="青枫", branch="split")["needs_review"])
+
+    def test_typed_question_can_start_with_the_selected_topic(self):
+        self.project("开支", "预算 300 元。", "unknown", "", topic="预算")
+        self.project("其他", "仅供参考。", "unknown", "", topic="预算")
+        data = self.ask("预算是多少？", topic="预算")
+        self.assertEqual([s["title"] for s in data["sources"]], ["开支"])
+        text = "验收没通过。"
+        self.project("结果", text, "accepted", text, topic="验收", certainty="confirmed")
+        result = self.ask("验收通过了吗？", topic="验收")
+        self.assertTrue(result["needs_review"])
+        self.assertIn("否定", result["answer"])
+        self.assertNotIn("本人确认", result["answer"])
+
+    def test_timing_conflict_precedes_latest_and_limits(self):
+        earlier = "一期验收已于周三下午三点通过。"
+        for branch, denial in (("short", "一期验收未通过。"), ("clock", "一期验收周三下午三点未通过。")):
+            with patch("memory.stamp", side_effect=["2026-01-01", "2026-01-02"]):
+                for title, text in (("初稿", earlier), ("复核", denial)):
+                    self.project(title, text, "accepted", text, branch=branch, certainty="confirmed")
+            for query in ("一期几点验收？", "最近一次几点验收？"):
+                for limit in (1, 6):
+                    with self.subTest(branch=branch, query=query, limit=limit):
+                        data = self.ask(query, topic="青枫", branch=branch, limit=limit)
+                        self.assertTrue(data["needs_review"])
+                        self.assertIn("矛盾", data["answer"])
+                        self.assertNotIn("本人确认", data["answer"])
+                        self.assertIn(denial, data["answer"])
+                        self.assertEqual(len(data["sources"]), min(limit, 2))
+                        self.assertEqual({s["stage"] for s in data["sources"]}, {"unknown"})
+
+    def test_timing_conflict_must_concern_the_same_event(self):
+        earlier = "一期验收已于周三下午三点通过。"
+        self.project("进展", earlier, "accepted", earlier, certainty="confirmed")
+        for text in ("一期测试未通过。", "二期验收未通过。", "一期周四验收未通过。"):
+            self.project("复核", text, "accepted", text, certainty="confirmed")
+        for kw in (dict(branch="dev"), dict(actor=self.bob), dict(topic="白桦")):
+            self.project("复核", "一期验收未通过。", "accepted", "一期验收未通过。", **kw)
+        for query in ("一期几点验收？", "最近一次几点验收？"):
+            data = self.ask(query, topic="青枫")
+            self.assertFalse(data["needs_review"])
+            self.assertEqual([s["excerpt"] for s in data["sources"]], [earlier])
+            self.assertFalse(self.ask(query, topic="青枫", branch="dev")["sources"])
+
+        for text in ("甲已于周三下午三点通过验收。", "乙未通过验收。"):
+            self.project("摘录", text, "accepted", text, branch="pair", certainty="confirmed")
+        result = self.ask("最近一次几点验收？", topic="青枫", branch="pair")
+        self.assertFalse(result["needs_review"])
+        self.assertNotIn("矛盾", result["answer"])
+
     def test_conflicting_receipts_survive_different_headings_and_limit(self):
         for heading, text in (("初稿", "周五已通过验收。"), ("复核", "周五未通过验收。")):
             self.project(heading, text, "accepted", text, certainty="confirmed")
