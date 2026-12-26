@@ -143,6 +143,64 @@ class AskTests(unittest.TestCase):
         self.assertIn("发布排期原文", result["answer"])
         self.assertFalse(self.ask("青枫何时上线？", topic="青枫", branch="beta")["sources"])
 
+    def test_studio_starters_filter_by_visible_category_and_scope(self):
+        def note(body, **kw):
+            return self.project("项目摘录", body, "unknown", "", topic="星云", **kw)
+
+        todo = note("待办：补齐验收清单。")
+        scope = note("交付范围：本期仅提供离线地图。")
+        decision = self.project("取舍", "先做本地版。", "decided", "优先离线。", topic="星云")
+        note("还有三份无关资料，交付已经完成。")
+        note("暂无待办，尚未决定。")
+        note("待办：其他分支。", branch="beta")
+        note("待办：其他人。", actor=self.bob)
+        self.project("其他项目", "待办：补齐另一份清单。", "unknown", "")
+        for q, expected in (("还有哪些待办？", todo), ("最近有哪些决定？", decision),
+                            ("上次约定的交付范围是什么？", scope)):
+            for depth in ("fast", "auto", "explore"):
+                data = self.ask("星云" + q, topic="星云", depth=depth)
+                self.assertEqual([s["id"] for s in data["sources"]], [expected["id"]])
+                self.assertNotIn("实现记录", data["answer"])
+            self.assertFalse(self.ask(q)["sources"])
+            self.assertFalse(self.ask("不存在的库存" + q, topic="星云")["sources"])
+        self.assertFalse(self.ask("星云还有哪些待办？")["sources"])
+        self.assertFalse(self.ask("最近有哪些决定？", topic="星云", branch="beta")["sources"])
+
+    def test_confirmed_milestone_checks_what_the_receipt_actually_says(self):
+        for branch, text in (("plan", "计划周五验收"), ("denied", "周五验收未通过"),
+                             ("cancelled", "计划周五验收，后来取消。"),
+                             ("mixed", "计划周五验收，实际周六已通过验收。"),
+                             ("done", "周五已按计划完成验收，尚未上线。")):
+            self.project("日期", text, "accepted", text, branch=branch, certainty="confirmed")
+            for query in ("青枫何时验收？", "青枫是否已完成验收？"):
+                with self.subTest(branch=branch, query=query):
+                    result = self.ask(query, topic="青枫", branch=branch)
+                    done = branch in ("done", "mixed")
+                    self.assertEqual(result["needs_review"], not done)
+                    self.assertEqual(result["sources"][0]["stage"], "accepted" if done else "unknown")
+                    self.assertEqual("本人确认" in result["answer"], done)
+                    self.assertEqual("排期原文" in result["answer"], branch == "plan")
+                    if branch == "plan":
+                        self.assertIn("无法确认已完成验收", result["answer"])
+
+    def test_conflicting_receipts_survive_different_headings_and_limit(self):
+        for heading, text in (("初稿", "周五已通过验收。"), ("复核", "周五未通过验收。")):
+            self.project(heading, text, "accepted", text, certainty="confirmed")
+        for limit in (1, 6):
+            result = self.ask("青枫何时验收？", topic="青枫", limit=limit)
+            self.assertEqual(len(result["sources"]), min(2, limit))
+            self.assertTrue(result["needs_review"])
+            self.assertIn("矛盾", result["answer"])
+            self.assertNotIn("本人确认", result["answer"])
+        text = "周五完成测试。验收时间待定。"
+        self.project("待定", text, "accepted", text, branch="later", certainty="confirmed")
+        self.assertFalse(self.ask("青枫何时验收？", topic="青枫", branch="later")["sources"])
+        self.project("复核", "周五未通过验收。", "accepted", "周五验收通过。", branch="check", certainty="confirmed")
+        result = self.ask("青枫何时验收？", topic="青枫", branch="check")
+        self.assertTrue(result["needs_review"])
+        self.assertIn("矛盾", result["answer"])
+        self.assertEqual(result["sources"][0]["stage"], "unknown")
+
     def test_no_model_long_tail_and_stale_revisions(self):
         body = "背景。" * 450 + "旧版导出工具在右侧菜单。"
         note = self.save("使用说明", body)

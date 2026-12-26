@@ -13,6 +13,7 @@ import agent_tools as tools
 import ask_routes as routes
 import ask_safe
 from ask_trace import Trace
+import project_evidence
 import ranking
 
 
@@ -47,10 +48,26 @@ _INTENT = {
 }
 # A release plan is a subject, not a request to confirm a release.
 _RELEASE_PLAN = re.compile(r"(?:上线|发布)的?(?:计划|安排)|(?:计划|安排)(?:上线|发布)")
-_SCHEDULED = re.compile(r"排期|安排|定于|定在|改到|改为|改至|暂定|预计|计划|每(?:周|星期|月|天|日)|将于")
+_MILESTONES = {"accepted", "tested", "released", "implemented"}
+_SCHEDULED = re.compile(r"排期|安排|定于|定在|改到|改为|改至|暂定|预计|计划|每(?:周|星期|月|天|日)|"
+                        r"将于|拟于|预定|原定|准备|打算|(?:拟|将|待)(?:完成|通过|验收|测试|上线|发布)")
 _UNSET = re.compile(r"取消|作废|尚未|未定|待定|不再|暂缓|延期|推迟|改期|原定|已完成|已通过|[?？]")
+_RESULT = re.compile(r"已(?:经)?(?:于|验收|发布|上线|实现|交付)|通过|完成|成功|合格|回执|签收|签字|实际")
+_DENIAL = re.compile(r"没(?:有)?(?:验收|完成|通过)|未(?:能)?(?:完成|通过)|不合格|暂缓|延期|推迟|改期|取消|作废|撤回")
+_OTHER_STAGE = re.compile(r"验收|测试|验证|发布|上线|实现|交付")
 _HABIT = re.compile(r"习惯(?=是|如何|怎样|什么|[?？]|$)")
 _ROUTINE = re.compile(r"习惯|偏好|通常|总是|一般会|固定|定期|每(?:次|隔|天|日|周|月|年|星期)")
+# These are questions about a category within a subject, not subject keywords
+# or requests to certify an implementation. Keep any preceding subject intact.
+_CATEGORY = re.compile(
+    r"(?:(?:还有|有)?哪些(?P<todo>待办)(?:事项)?|(?:最近|最新)?有哪些(?P<decision>决定|决策)|"
+    r"(?:上次)?(?:约定的)?(?P<scope>交付范围)是什么)\s*[?？]?$"
+)
+_CATEGORY_TEXT = {
+    "todo": re.compile(r"(?<!无)(?<!没有)(?<!完成)待办(?!(?:事项|清单|列表)?[\s:：]*(?:无|暂无|已完成|已清空|清零))"),
+    "decision": re.compile(r"(?<!未)(?<!没有)(?:决定|决策)(?![?？])|敲定|确定采用"),
+    "scope": re.compile(r"交付的?(?:范围|内容|清单)|约定[^，,。；;\n]{0,20}交付"),
+}
 _FILLER = re.compile(
     r"请问|告诉我|帮我|找一下|关于|我们|我的|之前|现在|(?:最近|最新)(?:一次)?|到底|有没有|是不是|是否|"
     r"是怎样|是什么|在哪里|什么时候|什么|哪些|哪个|如何|怎么|怎样|多少|哪里|情况|进度|到了哪一步|了吗|了没|的|吗|呢|"
@@ -78,9 +95,44 @@ class _Hit(NamedTuple):
     omitted: bool = False
     leading: bool = False
     inventory: bool = False
+    claim: str = ""
 
     def order(self):
         return not self.weak, self.matches_stage, self.relevance + self.hybrid, self.updated, self.source["id"]
+
+
+def _claim(stage, text):
+    """Qualify the named milestone only, including a following cancellation."""
+    state = ""
+    active = False
+    for clause in re.split(r"[,，。;；!！\n]", text):
+        if not re.search(_INTENT[stage], clause):
+            active = active and not _OTHER_STAGE.search(clause)
+            if active and _DENIAL.search(clause):
+                return "negative"
+            continue
+        active = True
+        clause = re.sub(r"按(?:照)?(?:既定|原)?计划", "", clause)
+        if project_evidence._NEGATIVE.search(clause) or _DENIAL.search(clause):
+            return "negative"
+        if _SCHEDULED.search(clause) or project_evidence._PENDING.search(clause):
+            state = state or "planned"
+        elif project_evidence._UNCERTAIN.search(clause):
+            return "uncertain"
+        elif _RESULT.search(clause):
+            state = "actual"
+    return state
+
+
+def _timed(stage, text, clock=False, scheduled=False):
+    for clause in re.split(r"[,，。;；!！\n]", text):
+        if not re.search(_INTENT[stage], clause) or (scheduled and not _SCHEDULED.search(clause)):
+            continue
+        when = (routes._CLOCK_VALUE.search(ranking.normalize(clause)) if clock
+                else routes._TIME_EVIDENCE.search(clause) or tools._DATE.search(clause))
+        if when:
+            return True
+    return False
 
 
 def _excerpt(text, words, chunk=None, *, negative=None, signals=routes.signals, references=None, supports=None):
@@ -121,16 +173,18 @@ def _excerpt(text, words, chunk=None, *, negative=None, signals=routes.signals, 
 
 
 def _matches(rows, c, p, words, stage, plan, habit, policy, passages, mixed, *, signals, trace,
-             linked=False, deployment=""):
+             linked=False, deployment="", category=None, timing=False):
     codes = {word for word in words if routes._CODE.fullmatch(word)}
     names = routes.named_terms(p.query, words)
-    required = codes | names
+    required = words if category else codes | names
     dates = routes.dates(p.query)
     partial_date = any(routes._MONTH_DAY.fullmatch(day) for day in dates)
     numbers = routes.identifiers(p.query)
     query = ranking.normalize(p.query)
     natural = bool(routes._QUESTION.search(query))
-    supports = routes.constraints(query)
+    constraints = routes.constraints(query)
+    milestone_time = timing and stage in _MILESTONES
+    clock = bool(routes._CLOCK_QUERY.search(query))
     negative = routes.negative_evidence(query)
 
     def references(piece):
@@ -147,7 +201,19 @@ def _matches(rows, c, p, words, stage, plan, habit, policy, passages, mixed, *, 
             not dates or dates <= routes.dates(normalized, evidence=True)
         ) and (not plan or _RELEASE_PLAN.search(sentence)) and (not habit or _ROUTINE.search(sentence))
 
+    def timed(text):
+        return (not constraints or constraints(text)) and _timed(stage, text, clock)
+
+    def categorized(text):
+        return _CATEGORY_TEXT[category].search(text) and (not constraints or constraints(text))
+
     for row, meta in rows:
+        supports = constraints
+        if milestone_time:
+            supports = timed
+        elif category and not (category == "decision" and
+                               (row["kind"] == "decision" or meta.get("stage") == "decided")):
+            supports = categorized
         weight = policy.weight(row["id"])
         if not weight:
             continue
@@ -234,7 +300,8 @@ def _matches(rows, c, p, words, stage, plan, habit, policy, passages, mixed, *, 
             actual = "unknown"
         # A status request may still return other milestones for review. They
         # cannot establish the requested stage even with high vector similarity.
-        use_proof = bool(evidence and (prefer_receipt or actual == stage))
+        use_proof = bool(evidence and (prefer_receipt or actual == stage
+                                       or (category == "decision" and actual == "decided")))
         chunk = passage.chunk if passage else native.chunk if native else None
         if negative and not negative.search(ranking.normalize(evidence)):
             use_proof = False
@@ -258,7 +325,7 @@ def _matches(rows, c, p, words, stage, plan, habit, policy, passages, mixed, *, 
             if routes.different_codes(excerpt, codes):
                 continue
             quoted = ranking.normalize(row["title"] + "\n" + excerpt)
-            if supports and not supports(quoted):
+            if supports and not supports(excerpt if milestone_time else quoted):
                 continue
             if dates:
                 quoted_dates = routes.dates(quoted, evidence=True)
@@ -287,6 +354,21 @@ def _matches(rows, c, p, words, stage, plan, habit, policy, passages, mixed, *, 
         if partial_date:
             # The year must not be inferred from a month and day.
             weak = True
+        milestone = stage if stage in _MILESTONES else actual
+        claim = _claim(milestone, excerpt) if milestone in _MILESTONES else ""
+        if actual in _MILESTONES:
+            # A confirmed field can itself be a plan. Check the full receipt
+            # before accepting a cropped passage, and respect explicit denials.
+            receipt = claim if actual == milestone and excerpt == evidence else _claim(actual, evidence)
+            body = receipt if row["body"] == evidence else _claim(actual, row["body"])
+            if {body, receipt} == {"actual", "negative"}:
+                receipt = "conflict"
+            elif body == "negative" or (not receipt and body == "planned"):
+                receipt = body
+            if receipt and receipt != "actual":
+                if actual == milestone:
+                    claim = receipt
+                actual, certainty = "unknown", None
         source = dict(id=row["id"], revision=row["revision"], title=row["title"],
                       excerpt=excerpt,
                       client=row["client"], scope=row["scope"], kind=row["kind"],
@@ -299,7 +381,7 @@ def _matches(rows, c, p, words, stage, plan, habit, policy, passages, mixed, *, 
         yield _Hit(actual == stage, relevance, row["updated"], source, certainty,
                    use_proof, weak, links, semantic_only, native.bonus * policy.semantic if native else 0.,
                    frozenset(common), bool(secondary), support,
-                   leading=bool(native and native.position < 3), inventory=inventory)
+                   leading=bool(native and native.position < 3), inventory=inventory, claim=claim)
 
 
 def _diverse(hits, limit):
@@ -448,6 +530,10 @@ def collect(store, c, p: Request):
     query = ranking.normalize(p.query)
     window = routes.requested_window(query)
     focus = query.replace(ranking.normalize(p.topic), " ") if p.topic else query
+    question = _CATEGORY.search(focus)
+    category = question.lastgroup if question else None
+    if question:
+        focus = focus[:question.start()]
     focus, plan = _RELEASE_PLAN.subn(" ", focus)
     focus, habit = _HABIT.subn(" ", focus)
     # In 完成验收 / 验收已完成 the verb modifies the named milestone.
@@ -461,19 +547,19 @@ def collect(store, c, p: Request):
     if timing:
         # Keep the subject as the search anchor. The original query still
         # supplies exact date, time and identifier constraints.
-        focus = re.sub(r"何时|什么时候|哪一天|哪天|几号|几点|时间|排期", " ", focus)
+        focus = re.sub(r"何时|什么时候|哪一天|哪天|几号|几点|时间|排期|实际", " ", focus)
     focus = routes.reformulate(_FILLER.sub(" ", focus))
     deployment = routes.deployment_host(query) if p.depth == "explore" else ""
     if deployment:
         focus = deployment
     words = routes.signals(focus)
     steps = ["核对查询范围 · 问题缺少可检索的主题或关键词，本次未检索，返回 0 条"]
-    overview = p.topic and (stage or re.search("进展|进度|状态", query) or query == ranking.normalize(p.topic))
+    overview = p.topic and (category or stage or re.search("进展|进度|状态", query) or query == ranking.normalize(p.topic))
     if not words and not overview and not plan:
         return _empty(steps, "请先选择项目或在问题中补充主题和关键词。")
     # For a pure stage/overview request keep newest-first order. A vector
     # match to an older statement must not eclipse a newer release statement.
-    latest = bool(re.search(r"(?:最近|最新)一次", query))
+    latest = bool(re.search(r"(?:最近|最新)一次", query) or (category == "scope" and "上次" in query))
     mode = p.depth
     if mode == "auto":
         mode = "deep" if len(words) >= 6 or len(intents) > 1 else "smart"
@@ -506,7 +592,7 @@ def collect(store, c, p: Request):
         screen = partial(_matches, c=c, p=p, words=words, stage=stage, plan=plan,
                          habit=habit, policy=policy, passages=passages, mixed=mixed,
                          signals=routes.probes(store, words, routes.signals), trace=trace,
-                         deployment=deployment)
+                         deployment=deployment, category=category, timing=timing)
         groups = set()
         weak_groups = set()
 
@@ -556,14 +642,11 @@ def _schedule_quotes(selected, stage):
     """Only cite direct, visible passages with a milestone and time in the same clause."""
     for i, hit in enumerate(selected, 1):
         text = hit.source["excerpt"]
-        if hit.weak or hit.omitted or _UNSET.search(text):
+        if hit.weak or hit.omitted or hit.claim != "planned" or _UNSET.search(text):
             continue
         for sentence in re.split(r"[。！？；;\n]", text):
-            for clause in re.split(r"[,，]", sentence):
-                if (re.search(_INTENT[stage], clause) and _SCHEDULED.search(clause)
-                        and (routes._TIME_EVIDENCE.search(clause) or tools._DATE.search(clause))):
-                    yield i, sentence.strip()
-                    break
+            if _timed(stage, sentence, scheduled=True):
+                yield i, sentence.strip()
 
 
 def _answer(hits, selected, steps, intents, plan, timing=False):
@@ -579,9 +662,13 @@ def _answer(hits, selected, steps, intents, plan, timing=False):
     skipped = [_STAGE[key] for key in intents if key in available and key not in shown]
     # A timetable can answer a timing question, never certify an outcome.
     stage = intents[0] if len(intents) == 1 else None
-    schedule = list(_schedule_quotes(selected, stage)) if missing and stage in {
-        "accepted", "tested", "released", "implemented"
-    } else []
+    claims = {hit.claim for hit in hits if not hit.weak}
+    conflict = "conflict" in claims or (stage in _MILESTONES and "negative" in claims and (
+        stage in available or "planned" in claims or "actual" in claims))
+    if conflict:
+        lines.append("同一阶段的记录存在矛盾，无法确认完成情况，请核对原文。")
+        review = True
+    schedule = list(_schedule_quotes(selected, stage)) if missing and stage in _MILESTONES and not conflict else []
     quoted = None
     if schedule:
         name = _STAGE[stage].removesuffix("记录")
@@ -589,7 +676,7 @@ def _answer(hits, selected, steps, intents, plan, timing=False):
             index, sentence = schedule[0]
             when = f"{name}排期原文「{sentence}」[{index}]。"
             source = selected[index - 1]
-            if source.source["excerpt"] == sentence and not source.certainty and not source.proof:
+            if source.source["excerpt"] == sentence and not source.certainty:
                 quoted = index
         else:
             refs = "、".join(dict.fromkeys(f"[{i}]" for i, _ in schedule))
@@ -609,9 +696,11 @@ def _answer(hits, selected, steps, intents, plan, timing=False):
     for i, hit in enumerate(selected, 1):
         src, certainty = hit.source, hit.certainty
         label = _STAGE[src["stage"]] if src["topic"] else "记忆"
-        if certainty:
+        if conflict and src["stage"] == stage:
+            label = "阶段待核对"
+        elif certainty:
             label += "（本人确认）" if certainty == "confirmed" else "（自述）"
-        if src["stage"] == "proposed" or certainty == "reported":
+        if src["stage"] == "proposed" or certainty == "reported" or hit.claim not in ("", "actual"):
             review = True
         if i == quoted:
             continue
