@@ -143,7 +143,7 @@ window.eternityxDesk = function (initial = "home", target = {}) {
     `<button type="button" data-d="${cmd}" data-value="${esc(val)}" class="${cls}">${icon ? I(icon) : ""}${esc(label)}</button>`;
   const go = (k, label = pages[k][0]) => btn("page", label, pages[k][1], k);
   const select = (name, label, entries, value) =>
-    `<label class="dk-select"><span>${esc(label)}</span><select name="${name}">${entries.map(([k, l]) => `<option value="${esc(k)}" ${String(value) === String(k) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>${I("ChevronRight")}</label>`;
+    `<label class="dk-select"><span>${esc(label)}</span><select name="${name}">${entries.map(([k, l]) => `<option value="${esc(k)}" ${String(value) === String(k) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
   const none = (t) => `<p class="dk-empty">${esc(t)}</p>`;
   const note = (id, rev, opened = false) => {
     const n = noteFor(id);
@@ -713,6 +713,8 @@ window.eternityxDesk = function (initial = "home", target = {}) {
   }
   const subjectSlot = "【填写主题】";
   const starters = ["最近有哪些决定？", "上次约定的交付范围是什么？", "还有哪些待办？"];
+  // Project and branch travel in dedicated fields, never as lookup criteria.
+  const starterText = (scope, question) => scope ? question : subjectSlot + question;
   function askScopes() {
     const scopes = new Map();
     for (const note of arr(store.notes)) {
@@ -734,7 +736,7 @@ window.eternityxDesk = function (initial = "home", target = {}) {
       <div class="dk-talk">${
         conversation
           .map(
-            (turn) => `<div class="dk-prompt">${esc(turn.query)}</div>
+            (turn) => `<div class="dk-prompt">${turn.scope ? `<small>${esc([turn.scope.topic, turn.scope.branch].filter(Boolean).join(" · "))}</small><br>` : ""}${esc(turn.query)}</div>
         <article><small>${routeLabel(turn)} · ${depths[turn.depth]}</small>
         ${turn.needs_review ? `<strong>${arr(turn.sources).length ? "引用内容待核对" :
           arr(turn.steps).some(step => String(step).includes("未检索")) ? "本次未检索" : "没有可直接引用的结果"}</strong>` : ""}
@@ -752,7 +754,7 @@ window.eternityxDesk = function (initial = "home", target = {}) {
           )
           .join("") || `<div class="dk-starters"><h3>想找回哪段记忆？</h3>
           <p>${topic ? "示例使用下方所选项目。" : scopes.size ? "选择项目，或使用示例后补充主题。" : "选择示例后填入项目名或关键词。"}</p>
-          <div>${starters.map(q=>btn("example", (topic || "") + q, "", q)).join("")}</div></div>`
+          <div>${starters.map(q=>btn("example", q, "", q)).join("")}</div></div>`
       }</div>
       <form class="dk-form" data-form="ask">
       ${options.length > 1 ? select("askScope", "检索范围", options, askScope) : ""}
@@ -977,7 +979,7 @@ window.eternityxDesk = function (initial = "home", target = {}) {
         : await api("ask", fields, "POST", () => live(n));
       if (!live(n)) return;
       if (typeof result?.answer !== "string") throw new Error();
-      conversation.push({ ...result, query, depth, cloud: online });
+      conversation.push({ ...result, query, scope, depth, cloud: online });
       draft = "";
       cloud = false;
       message("");
@@ -1053,7 +1055,7 @@ window.eternityxDesk = function (initial = "home", target = {}) {
         if (tab !== "chat" || !field) return;
         if (field.value.trim() && !confirm("用示例问题替换当前输入？")) return;
         const topic = askScopes().get(askScope)?.topic;
-        field.value = draft = (topic || subjectSlot) + v;
+        field.value = draft = starterText(topic, v);
         field.focus();
         if (!topic) field.setSelectionRange(0, subjectSlot.length);
         return;
@@ -1201,10 +1203,9 @@ window.eternityxDesk = function (initial = "home", target = {}) {
       case "askScope": {
         if (tab !== "chat") return;
         const scopes = askScopes();
-        const old = scopes.get(askScope)?.topic || subjectSlot;
+        const example = starters.find(q => draft === starterText(scopes.get(askScope), q));
         askScope = f.value;
-        const example = starters.find(q => draft === old + q);
-        if (example) draft = (scopes.get(askScope)?.topic || subjectSlot) + example;
+        if (example) draft = starterText(scopes.get(askScope), example);
         cloud = false;
         message("");
         break;

@@ -554,14 +554,6 @@ span.ac-light {
 .au-settings section.ac-between > div { flex: 1 1 290px; }
 .au-settings form { display: flex; flex-flow: row wrap; align-items: flex-end; gap: 12px; margin-top: 12px; }
 .au-settings label { flex: 1 1 180px; }
-#agentConsole select {
-  appearance: none;
-  padding-inline-end: 36px;
-  background-image: linear-gradient(45deg, transparent 50%, var(--sub) 50%), linear-gradient(135deg, var(--sub) 50%, transparent 50%);
-  background-size: 5px 5px;
-  background-repeat: no-repeat;
-  background-position: right 19px center, right 14px center;
-}
 .au-settings [role=status]:empty { display: none !important; }
 .au-settings summary { cursor: pointer; color: var(--accent); }
 .au-destinations { margin-top: 10px; }
@@ -569,6 +561,3 @@ span.ac-light {
   border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--text); }
 #agentConsole .au-settings button { min-height: 40px; border-radius: 9px; background: var(--tint); color: var(--accent); }
 #agentConsole .au-settings button:hover { background: var(--accent); color: var(--panel); }
-@media (forced-colors: active) {
-  #agentConsole select { appearance: auto; background-image: none; }
-}

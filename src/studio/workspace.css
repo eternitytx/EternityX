@@ -1255,19 +1255,21 @@ body #app:has(#shell) {
 #found .search-hit { min-width: 0; }
 #found .search-hit .item { min-width: 0; max-width: 100%; }
 #found .search-hit .item .truncate { min-width: 0; }
-#memory .memory-directory select, #memory .net-bar select, .libline select:not([multiple]), #reviewInbox .ri-auto select {
-  appearance: none;
-  padding-right: 32px;
-  text-overflow: ellipsis;
-  background-image: linear-gradient(45deg, transparent 48%, currentColor 50% 65%, transparent 67%),
-    linear-gradient(-45deg, transparent 48%, currentColor 50% 65%, transparent 67%);
-  background-size: 6px 7px;
-  background-position: right 17px center, right 12px center;
-  background-repeat: no-repeat;
-}
-@media (forced-colors:active) {
-  #memory .memory-directory select, #memory .net-bar select, .libline select:not([multiple]), #reviewInbox .ri-auto select {
-    appearance: auto; background-image: none; padding-right: 6px;
+/* One text gutter and arrow for single-line Studio selects, including dialogs.
+   Keep the native picker and let the OS draw it in forced-colour mode. */
+@media not (forced-colors: active) {
+  :is(#shell, #modal) select:not([multiple]):not([size]) {
+    appearance: none;
+    padding-inline-end: 32px;
+    text-overflow: ellipsis;
+    background-image: linear-gradient(45deg, transparent 48%, currentColor 50% 65%, transparent 67%),
+      linear-gradient(-45deg, transparent 48%, currentColor 50% 65%, transparent 67%);
+    background-size: 6px 7px;
+    background-position: right 17px center, right 12px center;
+    background-repeat: no-repeat;
+  }
+  :is(#shell, #modal) select:not([multiple]):not([size]):dir(rtl) {
+    background-position: left 12px center, left 17px center;
   }
 }
 @media (max-width: 680px) {

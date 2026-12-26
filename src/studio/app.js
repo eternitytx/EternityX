@@ -3497,10 +3497,10 @@ function edit(id, topic, candidate) {
   };
   task("#edit", async (values, form) => {
     const draft = !!candidate || form.dataset.status === "draft";
-    const { topic, stage, evidence, branch, confirmed, decisionTime, decisionEvidence, ...note } = values;
+    const { topic, stage, evidence, branch, confirmed, decisionTime, decisionEvidence: basis, ...note } = values;
     if (decisionTime === undefined && (form.elements.decisionTime.value || form.elements.decisionEvidence.value) &&
         !confirm("当前类型或共享范围不保留私人决定日期与依据，继续保存吗？")) return;
-    if (decisionTime || decisionEvidence?.trim()) {
+    if (decisionTime || basis?.trim()) {
       const time = decisionTime && new Date(decisionTime);
       if (time && (!Number.isFinite(+time) || time > new Date() ||
           localDecisionTime(time.toISOString()).slice(0, decisionTime.length) !== decisionTime))
@@ -3509,8 +3509,16 @@ function edit(id, topic, candidate) {
       note.decision = {
         occurred_at: time ? (localDecisionTime(previous) === localDecisionTime(time.toISOString())
           ? previous : time.toISOString()) : null,
-        evidence: decisionEvidence.trim(),
+        evidence: basis.trim(),
       };
+      // An edited claim must not silently reuse the previous decision's basis.
+      if (n && (note.title.trim() !== n.title || note.body.trim() !== n.body) &&
+          ((previous && note.decision.occurred_at === previous) ||
+           (note.decision.evidence && note.decision.evidence === decisionEvidence(n))) &&
+          !confirm("记忆内容已修改。仍要沿用原来的决定时间或依据吗？")) return;
+    } else if (decisionTime !== undefined && (n?.decided_at || n?.occurred_at || decisionEvidence(n))) {
+      // Explicit removal is different from a status-only action that omits decision.
+      note.decision = {};
     }
     if (
       n?.record &&

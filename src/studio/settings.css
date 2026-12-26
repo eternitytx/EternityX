@@ -230,7 +230,7 @@ details > summary:has(> .ic:last-child)::after {content:none}
 #agentConsole .role-picker > small { grid-column: 1/-1; }
 #agentConsole .role-picker select, #modal .mg-editor select {
   width: 100%; min-width: 0; max-width: 100%; min-height: 40px;
-  padding: 0 28px 0 10px; border: 1px solid var(--line); border-radius: 9px;
+  padding: 0 10px; border: 1px solid var(--line); border-radius: 9px;
   color: var(--text); background-color: var(--panel); font: inherit; text-overflow: ellipsis;
 }
 #agentConsole .role-picker button { min-height:40px; white-space:nowrap; }

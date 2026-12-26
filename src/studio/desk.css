@@ -298,23 +298,15 @@
 }
 #desk select {
   width: 100%;
-  appearance: none;
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 10px;
-  padding: 0 40px 0 12px;
+  padding: 0 12px;
   height: 40px;
   font: inherit;
   font-size: 14px;
   color: var(--text);
   text-overflow: ellipsis;
-}
-#desk .dk-select .ic {
-  position: absolute;
-  right: 13px;
-  bottom: 12px;
-  transform: rotate(90deg);
-  pointer-events: none;
 }
 #desk .dk-inline:has(select),
 #desk .dk-actions:has(select) {
