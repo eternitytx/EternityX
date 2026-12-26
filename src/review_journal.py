@@ -316,10 +316,16 @@ def status(db, who, uid):
     return None
 
 
-def record_step(db, who, job, index, step, actual, bindings=None):
+def record_step(db, who, job, index, step, actual, bindings=None, *, leads=()):
     """A closed receipt in its own lane, stripped with other review data."""
     seals = {k: digest(bindings[k]) for k in step["result"] if bindings and k in bindings}
-    meta = json.dumps([step["focus"], step["goal"], step["result"], seals], separators=(",", ":"))
+    details = [step["focus"], step["goal"], step["result"], seals]
+    if leads:
+        if any(not re.fullmatch(r"C(?:[1-9]|1[0-2])", ref) or gap not in GAPS or
+               not re.fullmatch(r"U(?:[0-9]|[1-5][0-9]|6[0-4])", pointer) for ref, gap, pointer in leads):
+            raise ValueError("调查依据无效")
+        details.append(leads)
+    meta = json.dumps(details, separators=(",", ":"))
     inserted = db.execute("""INSERT INTO astra_review_log
         SELECT ?,project,owner,'investigation',target,revision,grant_hash,evidence,?,
         'observed',?,?,?,'',0,result_revision,0,? FROM astra_review_log

@@ -723,33 +723,30 @@ def dispatch(queue, who, row, turns, prepared):
     job = row["job"]
     prepared, rounds = prepared
     route = prepared[0] if isinstance(prepared[0], lan_review.Route) else None
-    steps = []
-    if not route:
+    if route:
+        decision = review_loop.routine(queue, who, row, turns, prepared, rounds)
+        if decision is None:
+            return True
+        prepared, steps, leads, provider, response, trace = decision
+        model = route.model if provider == "flash" else route.astra
+    else:
         investigation = review_loop.investigate(queue, who, row, turns, prepared, rounds)
         if investigation is None:
             return True
         prepared, steps = investigation
-    model, message, refs, note = prepared
+        model, provider, trace, leads = prepared[0], "astra", {}, ()
+    _, message, refs, note = prepared
 
     def current(db):
-        return review_loop.current(db, who, queue, row, turns, prepared, steps, rounds)
+        return review_loop.current(db, who, queue, row, turns, prepared, steps, rounds, leads=leads)
 
     def check():
         with queue.store.db() as db:
             db.execute("BEGIN")
-            if not current(db):
+            if not lan_review.reserved(db, who, job, provider, model) or not current(db):
                 raise PermissionError("当前授权、项目或证据已变化")
 
-    if route:
-        def escalate(item):
-            vote = review_clauses.parse(item, refs, message)
-            return vote is not None and (vote["gaps"] or vote["ground"] not in
-                                         ("explicit", "preference", "temporary"))
-
-        provider, model, response, trace = lan_review.dispatch(
-            queue, who, job, route, message, current, escalate)
-    else:
-        provider, trace = "astra", {}
+    if provider == "astra":
         response = astra_decisions._call(model, message, check=check, trace=trace)
     with queue.store.db(True) as db:
         if response is None:

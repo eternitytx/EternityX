@@ -687,8 +687,7 @@ def operator():
             from file_guard import local_scan
             ids = wanted(db, who, queue, batch["ids"])
             answer = dict(wanted=ids, delegated=delegated(db, who, queue))
-            import astra_decisions
-            if answer["delegated"] and astra_decisions._model(db, who, queue):
+            if answer["delegated"] and ids:
                 answer["supports_peers"] = True
                 if batch.get("seeds"):
                     with local_scan():

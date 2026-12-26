@@ -15,7 +15,7 @@ from ranking import normalize
 from review_tools import _probes
 
 
-def peers(db, who, source, proof):
+def peers(db, who, source, proof, *, bound=False):
     """Require a previously attested, still approved, immutable peer of this writer."""
     import private_review
     if not proof.get("topic") or proof.get("evidence") != "verified":
@@ -33,6 +33,11 @@ def peers(db, who, source, proof):
         (*who, source["id"], proof["workspace"], proof["topic"]))
     for r in rows:
         old = json.loads(r["proof"])
+        if bound:
+            import lan_review
+            if (old.get("evidence") != "verified" or not old.get("context_hash")
+                    or not lan_review.same_source(db, who, source["device"], {"peer": (r["id"], r["revision"])})):
+                continue
         if (not old.get("supported") or old.get("id") != r["id"] or old.get("event") != r["idem"]
                 or old.get("digest") != draft_review.fingerprint(r)
                 or learn_store.branch_of(r) != branch or not review_evidence.summary_safe(r)
@@ -52,10 +57,13 @@ def peers(db, who, source, proof):
 
 def requested(db, who, queue, wanted, seeds):
     """Only the private receipt operator can ask for candidates. Never return texts."""
+    import astra_decisions
+    import lan_review
     import review_journal
     if not wanted or not draft_review.delegated(db, who, queue):
         return []
     allowed = set()
+    routine = lan_review.enabled(queue, who)
     for seed in seeds:
         if not draft_review.valid_receipt(seed) or seed["id"] not in wanted:
             continue
@@ -65,7 +73,12 @@ def requested(db, who, queue, wanted, seeds):
             seed = dict(seed, **{key:job["revision"]})
         source = draft_review.current(db, who, seed)
         if source:
-            allowed.update(n["id"] for n, _ in peers(db, who, source, seed))
+            bound = routine and not {"archive", "continuation"}.intersection(seed)
+            if bound and not lan_review.select(db, queue, who, source["device"], None):
+                continue
+            if not bound and not astra_decisions._model(db, who, queue):
+                continue
+            allowed.update(n["id"] for n, _ in peers(db, who, source, seed, bound=bound))
     return sorted(allowed)[:16]
 
 
@@ -122,20 +135,34 @@ def records(db, who, queue, source, proof):
             continue
 
 
-def expand(db, who, queue, source, proof, query, data, message, limit, *, history_refs=()):
+def expand(db, who, queue, source, proof, query, data, message, limit, *, history_refs=(), peer_only=False,
+           leads=()):
     """Read-only project references cannot be selected as mutation targets."""
     if not proof["topic"]:
         return []
     keys = _probes(query)
     context = _probes(source["title"] + " " + source["body"]) - _probes(proof["topic"])
+    if peer_only:
+        # Follow only host-resolved claim and user ordinals. Neither an
+        # assistant question nor a model-generated search term can steer this.
+        users = {t["ref"]: t["user"] for t in data["user_context"]}
+        keys = _probes(" ".join(data["claims"][ref] for ref, _, _ in leads) or query)
+        context = _probes(" ".join(users[ptr] for _, _, ptr in leads if ptr != "U0"))
+        keys -= _probes(proof["topic"])
+        context -= _probes(proof["topic"]) | keys
+
+    def identity(text):
+        return normalize(text).strip(" 。.!?！？") if peer_only else text
+
     def rank(text):
-        tokens = _probes(text)
+        tokens = _probes(text.replace(draft_context.GAP, " ") if peer_only else text)
         return (len(tokens & keys), len(tokens & context))
 
+    known = {identity(t["user"]) for t in data["user_context"]}
     candidates, indexed = [], []
     pool = getattr(queue, "review_support", {})
-    for note, old in peers(db, who, source, proof):
-        if db.execute("""SELECT 1 FROM discovery_index WHERE project=? AND owner=? AND note=?
+    for note, old in peers(db, who, source, proof, bound=peer_only):
+        if not peer_only and db.execute("""SELECT 1 FROM discovery_index WHERE project=? AND owner=? AND note=?
                 AND revision=? AND topic=? AND decision<>'reject' AND (strength=3 OR decision='accept')""",
                 (*who, note["id"], note["revision"], proof["topic"])).fetchone():
             import private_review
@@ -150,20 +177,33 @@ def expand(db, who, queue, source, proof, query, data, message, limit, *, histor
         turns = pool.get(note["id"])
         if not validate_peer(db, who, note, old, turns):
             continue
-        score = max(rank(t["text"]) for t in turns)
-        if score[0] or score[1] >= 2:
-            candidates.append((score, note, old, turns))
+        scores = [rank(t["text"]) for t in turns if not peer_only or identity(t["text"]) not in known]
+        if peer_only:
+            # Require two distinct matches, even when a pointer repeats a claim.
+            scores = [score for score in scores if sum(score) >= 2]
+        if scores:
+            score = max(scores)
+            if score[0] or score[1] >= 2:
+                candidates.append((score, note, old, turns))
     result = []
     bindings = message.setdefault("review_bindings", {})
     users = data["user_context"]
     size = sum(len(t[k].encode()) for t in users for k in ("user", "assistant_question") if k in t)
-    known = {t["user"] for t in users}
     for _, note, old, turns in sorted(candidates, key=lambda x:x[0], reverse=True)[:2]:
-        added = [t for t in turns if t["text"] not in known]
+        added = []
+        seen = set(known)
+        for turn in turns:
+            key = identity(turn["text"])
+            if key and key not in seen:
+                added.append(turn)
+                seen.add(key)
+        if peer_only and not any(sum(rank(t["text"])) >= 2 for t in added):
+            continue
         cost = sum(len(t[k].encode()) for t in added for k in ("text","question") if k in t)
         if len(users)+len(added)>64 or size+cost>draft_context.MAX_EVIDENCE_BYTES:
             continue
         size += cost
+        known = seen
         sessions = {}
         for t in added:
             ref = f"U{len(users)+1}"
@@ -174,10 +214,11 @@ def expand(db, who, queue, source, proof, query, data, message, limit, *, histor
             if "question" in t:
                 entry["assistant_question"] = t["question"]
             users.append(entry)
-            known.add(t["text"])
             bindings[ref] = (note["id"], note["revision"], old["sources"], draft_context.seal(turns), t["key"])
             result.append(ref)
     data["verified_messages"] = len(users)
+    if peer_only:
+        return result
     archive = data.setdefault("project_records", [])
     used = sum(len(r["text"]) for r in data["history"] + archive)
     cards = [*records(db, who, queue, source, proof), *indexed]

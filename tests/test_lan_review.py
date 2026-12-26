@@ -261,3 +261,126 @@ class Routine(unittest.TestCase):
         self.assertTrue(self.h.deliver(p))
         self.assertEqual(self.h.status(p)["state"], "active")
         self.assertEqual(self.h.lab.call.call_count, 1)
+
+    def followup(self, *, cloud=False, rounds=2, gap="absent", budget=None, earlier="品牌筛选按季度汇总并保留门店选项。"):
+        import review_sources
+        if not cloud:
+            self.queue.providers.clear()
+        first = self.h.lab.receipt("earlier", body=earlier)
+        peer = self.h.lab.turns
+        self.assertTrue(self.h.deliver(first))
+        self.call.reset_mock()
+        target = self.h.lab.receipt("later", body="品牌筛选按季度汇总。")
+        with self.store.db(True) as db:
+            limits = agent_policy.Limits(rounds=rounds, unlimited=budget is None, task_tokens=budget or 24000)
+            db.execute("INSERT OR REPLACE INTO agent_settings VALUES(?,?,?,?)",
+                       (*self.who, limits.model_dump_json(), "2026-01-01"))
+            offered = review_sources.requested(db, self.who, self.queue, [target["id"]], [target])
+            self.assertEqual(offered, [first["id"]])
+            self.assertFalse(review_sources.requested(db, self.who, self.queue, [target["id"]],
+                                                     [dict(target, topic="黄杉")]))
+        self.queue.review_support = {first["id"]: peer}
+
+        def answer(model, message, check):
+            reply = self.reply(model, message, check)
+            data = json.loads(message["text"])
+            if data["user_context"][0].get("source") == "verified_peer":
+                for ref in data["claims"]:
+                    reply.item["U_" + ref] = data["user_context"][0]["ref"]
+                if getattr(self, "still_missing", False):
+                    reply.item.update(C2="absent", U_C2="U0")
+                if getattr(self, "revoke_peer", False):
+                    self.queue.review_support.clear()
+            else:
+                reply.item.update(C2=gap, U_C2="U0" if gap == "absent" else "U1")
+            return reply
+        self.call.side_effect = answer
+        return target, first, peer
+
+    def test_new_peer_only_and_replayable_trace(self):
+        p, first, peer = self.followup()
+        self.assertTrue(self.h.deliver(p))
+        self.assertEqual(self.h.status(p)["state"], "active", self.h.status(p))
+        self.assertEqual(self.call.call_count, 2)
+        message = self.call.call_args.args[1]
+        data = json.loads(message["text"])
+        self.assertEqual([(u["ref"], u["user"]) for u in data["user_context"]], [("U2", peer[0]["text"])])
+        self.assertEqual(message["brain_schema"]["properties"]["U_C2"]["enum"], ["U0", "U2"])
+        self.assertFalse(data["history"])
+        self.assertNotIn(first["id"], str(message))
+        self.h.lab.call.assert_not_called()
+        with self.store.db() as db:
+            steps = review_journal.trace(db, self.who, p["id"])
+            self.assertEqual(steps[0], dict(tool="search_history", focus="C2", count=1))
+            self.assertEqual(steps[-1]["tool"], "verified")
+            self.assertNotIn(peer[0]["text"], str(list(map(tuple, db.execute("SELECT * FROM astra_review_log")))))
+
+    def test_duplicate_peer_does_not_trigger_a_second_call(self):
+        p, _, _ = self.followup(earlier="品牌筛选按季度汇总！")
+        self.assertTrue(self.h.deliver(p))
+        self.assertEqual(self.h.status(p)["outcome"], "escalation")
+        self.assertFalse(self.h.deliver(p))
+        self.assertEqual(self.call.call_count, 1)
+        self.h.lab.call.assert_not_called()
+        with self.store.db() as db:
+            self.assertEqual(review_journal.trace(db, self.who, p["id"]),
+                             [dict(tool="search_history", focus="C2", count=0)])
+
+    def test_unverified_or_withdrawn_peer_cannot_support_a_vote(self):
+        p, first, peer = self.followup()
+        self.queue.review_support[first["id"]] = [dict(peer[0], text="更换过的品牌筛选证据。")]
+        self.assertTrue(self.h.deliver(p))
+        self.assertEqual(self.h.status(p)["outcome"], "escalation")
+        self.assertEqual(self.call.call_count, 1)
+        self.h.lab.call.assert_not_called()
+
+    def test_removed_peer_invalidates_followup_during_dispatch(self):
+        p, _, _ = self.followup()
+        self.revoke_peer = True
+        self.assertTrue(self.h.deliver(p))
+        self.assertEqual(self.h.status(p)["outcome"], "revoked")
+        self.assertEqual(self.call.call_count, 2)
+        self.h.lab.call.assert_not_called()
+
+    def test_conflict_preserves_astra_planning_under_four_total_calls(self):
+        p, _, peer = self.followup(cloud=True, rounds=4, gap="conflict")
+        self.h.vote("accept", "explicit")
+        final = self.h.lab.call.side_effect
+        def respond(role, model, message):
+            if "tool" not in message["brain_schema"]["properties"]:
+                return final(role, model, message)
+            tool, focus = (("inspect_turn", "C2") if self.h.lab.call.call_count == 1
+                           else ("search_history", "C1"))
+            return agent_models.Reply(dict(tool=tool, focus=focus, goal="conflict"), USAGE, model.model)
+        self.h.lab.call.side_effect = respond
+        self.assertTrue(self.h.deliver(p))
+        self.assertEqual(self.h.status(p)["state"], "active", self.h.status(p))
+        self.assertEqual([s[0] for s in self.ledger()[1:]], ["flash", "astra", "astra", "astra"])
+        self.assertEqual(self.h.context["user_context"][-1]["user"], peer[0]["text"])
+        with self.store.db() as db:
+            self.assertEqual([r["tool"] for r in review_journal.trace(db, self.who, p["id"])],
+                             ["search_history", "inspect_turn", "search_history", "verified"])
+
+    def test_second_missing_vote_preserves_one_planner_and_one_final_slot(self):
+        p, _, _ = self.followup(cloud=True, rounds=4)
+        self.still_missing = True
+        self.h.vote("accept", "explicit")
+        final = self.h.lab.call.side_effect
+        def respond(role, model, message):
+            if "tool" in message["brain_schema"]["properties"]:
+                self.assertEqual(json.loads(message["text"])["remaining"], 1)
+                return agent_models.Reply(dict(tool="inspect_turn", focus="C2", goal="support"), USAGE, model.model)
+            return final(role, model, message)
+        self.h.lab.call.side_effect = respond
+        self.assertTrue(self.h.deliver(p))
+        self.assertEqual(self.h.status(p)["state"], "active", self.h.status(p))
+        self.assertEqual([s[0] for s in self.ledger()[1:]], ["flash", "flash", "astra", "astra"])
+
+    def test_both_lan_charges_count_towards_escalation(self):
+        p, _, _ = self.followup(cloud=True, rounds=4, budget=800)
+        self.still_missing = True
+        with patch("agent_models.allowance", return_value=500):
+            self.assertTrue(self.h.deliver(p))
+        self.assertEqual(self.h.status(p)["outcome"], "budget")
+        self.assertEqual(self.call.call_count, 2)
+        self.h.lab.call.assert_not_called()
