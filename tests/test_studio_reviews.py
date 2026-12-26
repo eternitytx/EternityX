@@ -1,6 +1,8 @@
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import socket
+import sqlite3
+from contextlib import closing
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -254,7 +256,14 @@ class ReviewTests(unittest.TestCase):
         restore(self.root / "legacy", self.root / "old", Stub())
         self.s = Store(self.root / "db", Stub())
         receipt = self.post(self.replace)["receipt"]
+        with self.s.db() as db:
+            stamp = db.execute("SELECT stamp FROM studio_source_clock WHERE id=1").fetchone()[0]
         info = backup(self.s, self.root / "snapshot")
+        with closing(sqlite3.connect(self.root / "snapshot" / "eternityx.sqlite")) as copy:
+            for table in ("studio_source_clock", "studio_graph_clock", "studio_graph_parts", "studio_workspace_clock"):
+                self.assertIsNone(copy.execute("SELECT 1 FROM " + table + " LIMIT 1").fetchone())
+        with self.s.db() as db:
+            self.assertEqual(db.execute("SELECT stamp FROM studio_source_clock WHERE id=1").fetchone()[0], stamp)
         self.assertEqual(info["counts"]["review_receipts"], 1)
         restore(self.root / "snapshot", self.root / "restored", Stub())
         restored = Store(self.root / "restored", Stub())

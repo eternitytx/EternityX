@@ -135,6 +135,16 @@ def _agent_tables(db):
     return present
 
 
+# These are local invalidation tokens and precomputed graph fragments.
+# Never copy viewer-specific caches into a portable backup.
+_STUDIO_CACHE = {
+    "studio_graph_clock": "project owner stamp",
+    "studio_graph_parts": "project owner parts",
+    "studio_source_clock": "id stamp",
+    "studio_workspace_clock": "project owner channel stamp",
+}
+
+
 def _derived(db, *, clear=False):
     """Keep inert history and protections, never carry permission to act."""
     tables = {r[0].lower() for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
@@ -155,6 +165,13 @@ def _derived(db, *, clear=False):
             db.execute("DELETE FROM " + table)
         elif db.execute("SELECT 1 FROM " + table + " LIMIT 1").fetchone():
             raise ValueError("快照包含管家授权或待撤销批次")
+    if clear:
+        # Old snapshots can still be read. Drop only known cache rows in the copy.
+        for table, columns in _STUDIO_CACHE.items():
+            if table in tables:
+                if [r[1] for r in db.execute("PRAGMA main.table_xinfo(" + table + ")")] != columns.split():
+                    raise ValueError("Studio 缓存字段不匹配")
+                db.execute("DELETE FROM " + table)
     if "learn_events" in tables:
         if clear:
             db.execute("""DELETE FROM learn_events WHERE status IN ('queued','running','failed')""")
@@ -513,6 +530,9 @@ def restore_json(source, target, encoder, *, sha256):
                 # triggers. This brand-new database has no plans to invalidate.
                 # Never scrub an incoming snapshot or relax inspect() checks.
                 db.execute("DELETE FROM curator_dirty")
+                for cache in _STUDIO_CACHE:
+                    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (cache,)).fetchone():
+                        db.execute("DELETE FROM " + cache)
                 for name, count in counts.items():
                     if db.execute("SELECT count(*) FROM " + name).fetchone()[0] != count:
                         raise ValueError("迁移后记录数量不符")
