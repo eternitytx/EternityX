@@ -85,9 +85,13 @@ function sessionHeaders(id) {
   return { "X-EternityX-Studio": "1", ...(id ? { "X-EternityX-Session": id } : {}) };
 }
 function forgetSession() {
-  ++refreshId;
   token = "";
   if (!webStudio) sessionStorage.removeItem("eternityx-session");
+  dropEditorInput();
+  clearWorkspace();
+}
+function clearWorkspace() {
+  ++refreshId;
   workspace.reset();
   resetMemoryView();
   store = null;
@@ -523,6 +527,8 @@ async function start(ticket) {
 }
 
 function remember() {
+  // Rebuilding a disconnected editor is read-only, including preferences.
+  if (reconnectingEditor) return Promise.resolve(false);
   const prefs = { mode, theme, view };
   const session = token, scope = store?.project, owner = store?.user;
   const current = () => session && session === token && scope === store?.project && owner === store?.user;
@@ -553,6 +559,7 @@ async function scopeForView(state) {
   }
 }
 function resetMemoryView() {
+  searchVisits.delete(store);
   paneSelection.fill("");
   filter = "active";
   memoryScope = editRoute = "";
@@ -622,6 +629,9 @@ function sameGraph(next) {
 async function refresh(initial = false, background = false, stillCurrent, readOnly = false) {
   const current = ++refreshId;
   const saved = await api("studio/state", undefined, "GET", stillCurrent);
+  if (reconnectingEditor && initial && (!saved?.user || !saved.project || !saved.version ||
+      !saved.prefs || !Array.isArray(saved.notes) || !Array.isArray(saved.calls)))
+    throw new Error("无法核对工作区。");
   const scope = initial ? await scopeForView(saved) : "";
   if (stillCurrent && !stillCurrent()) return;
   if (current !== refreshId || !token) return;
@@ -665,6 +675,116 @@ function userTyping() {
     "input,textarea,select,[contenteditable=true]",
   );
 }
+// Only plain, unsubmitted personal notes qualify for a short in-page hold.
+// Never retain a form, login credential, pending request or server response.
+let heldInput, holdTimer, reconnectTimer, reconnectingEditor = false;
+const inputLost = "无法安全恢复，未提交的编辑已清除。";
+function dropEditorInput() {
+  clearTimeout(holdTimer);
+  clearTimeout(reconnectTimer);
+  heldInput = null;
+  const message = $("#editorConnection");
+  if (message) message.textContent = inputLost + " 恢复连接后请重新核对。";
+}
+function plainEditorInput(form) {
+  if (!memoryScope || !store.user || !store.project || !store.version || store.sharedOnly ||
+      store.graph_version === null || document.hidden || editRoute || form.inert || form.checkSources ||
+      form.dataset.status || form.querySelector("button:disabled, #recheckDraft, #withRecord:checked, #withRecord:disabled") ||
+      form.elements.scope.value !== "private") return;
+  for (const [name, value] of new FormData(form))
+    if (value && !["title","body","kind","scope"].includes(name)) return;
+  const source = form.dataset.source, row = noteFor(source);
+  if (source && (row?.owner !== store.user || row.scope !== "private" || row.record || row.related?.length ||
+      String(row.revision) !== form.dataset.revision)) return;
+  const {title, body, kind} = form.elements;
+  if (title.value.length > 100 || body.value.length > 4000 || query.length > 2000) return;
+  const text = [title.value, body.value, query].join("\n").normalize("NFKC")
+    .replace(/\b(?:[01]?\d|2[0-3]):[0-5]\d\b/g, "时间");
+  if (/[^\p{Script=Han}A-Za-z0-9 \n、。,.!?;()「」《》“”‘’—…-]/u.test(text) ||
+      /[\da-z-]{12}|\d(?:[ .-]*\d){4}|密码|口令|密钥|令牌|凭据|验证码|恢复码|私钥|银行卡|身份证/i.test(text) ||
+      /pass(word|wd|phrase|code)|secret|token|cookie|bearer|authorization|(api|access|private).?key/i.test(text)) return;
+  return {title:title.value, body:body.value, kind:kind.value, source, revision:row?.revision,
+    scope:memoryScope, version:store.version, graph:store.graph_version, personal:store.personal_login,
+    route:workspace.current, filter, query, expires:Date.now() + 5000};
+}
+function restoreEditorInput() {
+  const input = heldInput;
+  dropEditorInput();
+  if (!input || !store || document.hidden || modal.open || Date.now() >= input.expires ||
+      memoryScope !== input.scope || workspace.current !== input.route || store.sharedOnly ||
+      store.version !== input.version || store.graph_version !== input.graph || store.personal_login !== input.personal)
+    return notice(inputLost);
+  const current = noteFor(input.source);
+  if (input.source && (current?.owner !== store.user || current.scope !== "private" ||
+      current.revision !== input.revision || current.record || current.related?.length)) return notice(inputLost);
+  if (input.route === "list") {
+    filter = input.filter;
+    query = input.query;
+    render(true);
+  }
+  edit(input.source);
+  const fields = $("#edit").elements;
+  fields.title.value = input.title;
+  fields.body.value = input.body;
+  fields.kind.value = input.kind;
+  fields.body.dispatchEvent(new Event("input", {bubbles:true}));
+  editConnection("已重新核对账号和版本，编辑已恢复，尚未提交。");
+  fields.body.focus();
+}
+const temporaryDisconnect = error => error instanceof TypeError || error?.name === "TimeoutError" ||
+  [500,502,503,504].includes(error?.status);
+async function reconnectEditor() {
+  const button = $("#retryEditor");
+  if (!button || !token || button.disabled || document.hidden) return;
+  clearTimeout(reconnectTimer);
+  const active = () => button.isConnected && !!token;
+  reconnectingEditor = button.disabled = true;
+  try {
+    // Web sessions are cookie-bound. The local Studio credential exposes its
+    // private grant through capabilities instead of the browser session route.
+    const grant = await api(webStudio ? "session" : "capabilities", undefined, "GET", active);
+    if (!active()) return;
+    if (webStudio && grant?.session !== token) {
+      forgetSession();
+      return login("登录状态已变化，未提交的编辑已清除。请重新登录。");
+    }
+    if (!webStudio && heldInput) {
+      const scope = await scopeForView({user:grant?.member, project:grant?.project});
+      if (!active()) return;
+      if (grant?.private !== true || grant.access !== "studio" || scope !== heldInput?.scope) dropEditorInput();
+    }
+    const stamp = await api("studio/version", undefined, "GET", active);
+    if (!active()) return;
+    if (stamp?.version !== heldInput?.version) dropEditorInput();
+    workspace.initial(location.hash.slice(1));
+    await refresh(true, false, active);
+    if (store && token) restoreEditorInput();
+  } catch (error) {
+    if (!active()) return;
+    if (error.status === 401 || error.status === 403) {
+      forgetSession();
+      return login("当前凭证已失效，未提交的编辑已清除。请重新登录。");
+    }
+    if (!temporaryDisconnect(error)) dropEditorInput();
+    if (heldInput) reconnectTimer = setTimeout(reconnectEditor, 750);
+  } finally {
+    reconnectingEditor = button.disabled = false;
+  }
+}
+function pauseEditor(temporary, retry) {
+  const form = $("#edit");
+  if (!token || !store || !modal.open || !form?.hasChanges?.()) return false;
+  heldInput = temporary && plainEditorInput(form);
+  clearWorkspace();
+  $("#app").innerHTML = '<div class="welcome"><h1>连接中断</h1><p id="editorConnection" role="status"></p>' +
+    '<button id="retryEditor" class="primary">重新核对</button></div>';
+  $("#editorConnection").textContent = heldInput
+    ? "编辑仅在本页内存暂存 5 秒，恢复连接后将重新核对。" : inputLost;
+  $("#retryEditor").onclick = reconnectEditor;
+  if (heldInput) holdTimer = setTimeout(dropEditorInput, 5000);
+  if (retry && temporary) reconnectTimer = setTimeout(reconnectEditor, 400);
+  return true;
+}
 function editConnection(message) {
   const form = $("#edit");
   if (!modal.open || !form) return;
@@ -683,6 +803,12 @@ async function checkUpdates() {
     if (previous !== store) return;
     if (modal.open) {
       await $("#contextPreview")?.recheck?.();
+      if (previous !== store) return;
+      if (current.version !== store.version && $("#lookup")?.result) {
+        searchVisits.delete(store);
+        modal.close();
+        notice("记录已变化，请重新检索。");
+      }
       if (current.version !== store.version)
         editConnection("项目有更新。已保留输入，保存时将核对版本。");
       else if (failedChecks) editConnection("连接已恢复，编辑尚未提交。");
@@ -697,7 +823,8 @@ async function checkUpdates() {
     }
     if (failedChecks >= 2) notice("已重新连接 EternityX。");
     failedChecks = 0;
-  } catch {
+  } catch (error) {
+    if (previous !== store || !token || pauseEditor(temporaryDisconnect(error), true)) return;
     if ($("#contextPreview")) modal.close();
     if (token && previous === store)
       editConnection("暂时无法核对版本，输入仍在本页。请等待连接恢复后再提交。");
@@ -718,12 +845,20 @@ setInterval(() => {
     checkUpdates();
   }
 }, 5000);
+window.addEventListener("offline", () => pauseEditor(true, false));
+window.addEventListener("online", reconnectEditor);
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden && $("#contextPreview")) modal.close();
+  if (document.hidden) {
+    dropEditorInput();
+    searchVisits.delete(store);
+    if ($("#contextPreview, #lookup")) modal.close();
+  }
   checkUpdates();
 });
 for (const event of ["hashchange", "pagehide"]) {
   window.addEventListener(event, () => {
+    dropEditorInput();
+    searchVisits.delete(store);
     if ($("#contextPreview")) modal.close();
   });
 }
@@ -900,11 +1035,15 @@ function selectEntry(cmd, id) {
 }
 // History carries only the surface name. Filters and the current selection
 // belong to the live document and are dropped on revocation or sign-out.
+const searchVisits = new WeakMap();
 function pushViewLayer(layer) {
   if (location.hash !== "#" + workspace.current || history.state?.studioLayer === layer) return;
   const state = {studioLayer:layer};
-  if (history.state?.studioLayer) history.replaceState(state, "");
-  else history.pushState(state, "");
+  const previous = history.state?.studioLayer;
+  if (layer === "detail" && previous !== "lookup") searchVisits.delete(store);
+  if (!previous || (previous === "lookup" && layer === "detail" && searchVisits.has(store)))
+    history.pushState(state, "");
+  else history.replaceState(state, "");
 }
 function leaveViewLayer(layer) {
   if (store && location.hash === "#" + workspace.current && history.state?.studioLayer === layer)
@@ -915,9 +1054,11 @@ window.addEventListener("popstate", event => {
   const layer = event.state?.studioLayer;
   if (modal.open && $("#lookup") && layer !== "lookup") modal.close();
   if (opened && layer !== "detail") dismiss();
-  if (layer === "lookup" && !modal.open) searchDialog();
+  const visit = searchVisits.get(store);
+  if (layer === "lookup" && !modal.open) searchDialog("", visit);
   if (layer === "detail" && !opened && narrow() && workspace.memory) {
-    if (view === 1 && noteFor(idx)) jump(idx);
+    if (view === 1 && visit) jump(visit.target);
+    else if (view === 1 && noteFor(idx)) jump(idx);
     else if (view === 2 && store.calls.some(c => c.id === log)) showCall(log);
     else if (view === 0 && (idx || category)) {
       opened = true;
@@ -945,6 +1086,12 @@ function jump(id, graphOnly = false) {
 function dismiss() {
   opened = false;
   leaveViewLayer("detail");
+  const visit = searchVisits.get(store);
+  if (visit && view === 1) {
+    idx = visit.selected;
+    filter = visit.tab;
+    return render(true);
+  }
   if (workspace.memory && view !== 0 && $("#memory .feed")) {
     paint();
     $("#memory main").inert = false;
@@ -3528,13 +3675,21 @@ function openMemoryQuestion(question = "") {
 function openRecent(id) {
   const note = noteFor(id);
   if (!note || note.status !== "active") return notice("这条记忆已变更，请刷新后查看。");
+  const result = $("#lookup")?.result;
+  if (modal.open && result && narrow() && workspace.current === "list" &&
+      result.rows.some(row => row.id === id && row.revision === note.revision)) {
+    searchVisits.set(store, {result, selected:idx, tab:filter, target:id, top:modal.scrollTop});
+    modal.close();
+    return jump(id);
+  }
   view = 1;
   query = "";
   jump(id);
   remember();
   $("#memory .entry.on")?.scrollIntoView({block:"nearest"});
 }
-function searchDialog(initial = "") {
+function searchDialog(initial = "", visit) {
+  if (!visit) searchVisits.delete(store);
   pushViewLayer("lookup");
   popup(
     "搜索记忆",
@@ -3547,25 +3702,45 @@ function searchDialog(initial = "") {
   ask.innerHTML = I("MessageSquareText") + "问记忆，核对来源";
   ask.onclick = () => openMemoryQuestion($("#lookup input").value);
   $("#lookup").after(ask);
-  task("#lookup", async (values, form) => {
-    const d = await api("search", values);
-    await refresh(false, false, undefined, true);
-    if (!form.isConnected) return;
-    $("#found").innerHTML =
-      d.items.map(n => {
-        const current = noteFor(n.id);
-        if (n.authorized === false || current?.status !== "active" ||
-            (n.revision != null && n.revision !== current.revision)) return "";
-        const excerpt = String(n.body ?? n.content ?? "").trim().slice(0,160);
-        return `<article class="search-hit">${item(n, n.keyword ? "词项与向量" : "向量", "openRecent")}
-          <p class="match-text">${esc(excerpt)}</p><small>${esc(current.client || "记忆")}</small></article>`;
-      }).join("") ||
-      '<p class="muted">没有匹配的生效记忆。</p>';
-    $("#found").addEventListener("click", (e) => {
-      if (e.target.closest("button")) modal.close();
-    });
+  const form = $("#lookup"), list = $("#found");
+  function display(result) {
+    form.result = result;
+    list.innerHTML = result.rows.map(row =>
+      `<article class="search-hit">${item(row, row.keyword ? "词项与向量" : "向量", "openRecent")}
+        <p class="match-text">${esc(row.excerpt)}</p><small>${esc(noteFor(row.id)?.client || "记忆")}</small></article>`
+    ).join("") || '<p class="muted">没有匹配的生效记忆。</p>';
+  }
+  list.onclick = e => {
+    if (e.target.closest("button")) modal.close();
+  };
+  task("#lookup", async values => {
+    searchVisits.delete(store);
+    delete form.result;
+    list.replaceChildren();
+    const {project, user} = store, session = token;
+    const live = () => modal.open && form.isConnected && session === token &&
+      store?.user === user && store.project === project;
+    const response = await api("search", values, "POST", live);
+    if (!live()) return;
+    await refresh(false, false, live, true);
+    if (!live()) return;
+    const rows = [];
+    for (const hit of response.items) {
+      const note = noteFor(hit.id);
+      if (hit.authorized === false || note?.status !== "active" ||
+          (hit.revision != null && hit.revision !== note.revision)) continue;
+      rows.push({id:note.id, revision:note.revision, title:hit.title, keyword:hit.keyword,
+        excerpt:String(hit.body ?? hit.content ?? "").trim().slice(0,160)});
+    }
+    display({term:values.query, rows});
   });
-  if (initial.trim()) {
+  if (visit) {
+    form.elements.query.value = visit.result.term;
+    display(visit.result);
+    const index = visit.result.rows.findIndex(row => row.id === visit.target);
+    modal.scrollTop = visit.top;
+    list.querySelectorAll("button.item")[index]?.focus({preventScroll:true});
+  } else if (initial.trim()) {
     $("#lookup input").value = initial;
     $("#lookup").requestSubmit();
   }
