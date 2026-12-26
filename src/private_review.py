@@ -588,7 +588,7 @@ def plan(db, who, queue, row, turns):
     state, note, context, _ = review_evidence.prepare(db, who, queue, live, turns, routine=routine)
     if state != "ready":
         return {"boundary": "protected", "stale": "revoked"}.get(state, "evidence")
-    model = lan_review.select(db, queue, who, note["device"], astra) if routine else astra
+    model = lan_review.select(db, queue, who, note["device"], astra, record=note) if routine else astra
     if not model:
         return "unavailable"
     if proof.get("archive") and not (_original(db, who, live["note"]) or _rejected(db, who, live["note"])):

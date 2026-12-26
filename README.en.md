@@ -75,6 +75,8 @@ Studio Ask supports [optional LAN inference](docs/ask-routes.md#studio-单次语
 
 **When you ask**, keyword and vector search run locally first. Automatic retrieval supplies up to four relevant memories and skips recognized conflicts. To opt out for a turn, say “Do not save or retrieve memories this turn.”
 
+**In Studio**, [a model on your local network](docs/ask-routes.md#studio-单次语义核对) can plan a search, inspect passages from long memories and follow up on missing evidence. Studio confirms each request. Codex and Hermes recall and routine review have separate, device-bound permissions. Recall sends only the approved short question to the planner. Complex reviews wait for valid Astra authorization.
+
 **After a turn**, [optional learning](docs/automatic-learning.md) selects durable preferences, corrections and project decisions. Your policy determines what becomes active and what stays in draft. Automatic retrieval skips drafts. Inspect the evidence and undo writes in Studio.
 
 **As projects grow**, you can [configure and authorize models](docs/agent-config.md) for background work. Astra leads project discovery. Flash assists with classification and retrieval. A separate [daily optimization](docs/retrieval-optimization.md) option can validate and apply changes to local ranking and Flash follow-up searches. You can roll changes back.

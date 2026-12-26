@@ -1353,6 +1353,16 @@ window.eternityxAutomation = (() => {
     const option = role?.valid && role.options?.find(o => o.slot === role.slot);
     return [option?.model, modelState(d,key)].filter(Boolean).join(" · ");
   }
+  function lanStatus(d) {
+    const l = d.lan;
+    if (!l) return "";
+    const status = n => n ? count(n) + " 个已授权连接" : "未启用或授权已失效";
+    return `<section><h3>局域网模型 · ${esc(l.model || "等待授权")}</h3>
+      ${integer(l.recall) ? `<p>自动召回 · ${status(l.recall)}</p>` : ""}
+      ${integer(l.review) ? `<p>日常审核 · ${status(l.review)}</p>
+        <small>只核对已授权的原话和候选。复杂审核${l.escalation ? "可交由已授权的 Astra 复核" : "等待 Astra 授权有效后再处理"}。</small>` : ""}
+      <small>局域网绑定由服务端管理。${l.plaintext ? "当前内网 HTTP 传输未加密。" : ""}新增或重新配对的设备需要单独确认。</small></section>`;
+  }
   function modelRows(d) {
     return `<dl class="au-models">
       <dt>SOTA</dt><dd>审核草稿，规划复杂检索</dd><dd>${esc(roleSummary(d,"astra"))}</dd>
@@ -1361,6 +1371,8 @@ window.eternityxAutomation = (() => {
     </dl>`;
   }
   function lookupSummary(d) {
+    if (integer(d.lan?.recall)) return d.lan.recall
+      ? `局域网检索 · ${count(d.lan.recall)} 个连接` : "局域网检索已停用 · 仅本机召回";
     const l = d.deep_lookup, opt = d.optimization;
     if (!Array.isArray(l?.active) || !integer(l.granted)) return "检索状态待核对";
     return [
@@ -1375,6 +1387,11 @@ window.eternityxAutomation = (() => {
   function lookupSettings(d, write) {
     const l = d.deep_lookup;
     if (!l || !integer(l.granted) || !Array.isArray(l.active) || !Array.isArray(l.eligible)) return "";
+    if (integer(d.lan?.recall)) return window.eternityxSettings.row("settingsRetrieval","智能检索",lookupSummary(d),`
+      <section id="au-deep-lookup">${lanStatus(d)}
+        <small>只发送通过检查的短问题，记忆正文留在服务端。模型按需改写查询，超时或撤权时仅用本机结果，不转发至云端。</small>
+        ${write && l.granted ? '<button type="button" data-setting="deep_lookup" data-enable="no">关闭自动深查</button>' : ""}
+        ${optimization(d,write,true)}</section>`);
     const n = l.active.length, available = l.eligible.length;
     const state = n ? `${count(n)} 个连接已开启` : l.granted ? "已暂停" : "未开启";
     const labels = connections(d).filter(c => l.eligible.includes(c.id));
@@ -1406,11 +1423,11 @@ window.eternityxAutomation = (() => {
         ${d.daily?.full_read ? "<small>已授权每日全库读取，与普通托管独立。</small>" : ""}
       </section>
       ${window.eternityxSettings.row("settingsGrants","模型与来源",`${count(sources)} 个已授权来源`,`
-        ${modelRows(d)}
+        ${lanStatus(d)}${modelRows(d)}
         <small>普通托管已授权 ${count(sources)} 个已配对来源${d.existing ? "和 " + count(d.existing.authorized) + " 条存量记忆" : ""}。调用前会再次核对授权和内容限制。</small>
         <small>每日${integer(d.daily?.hour) && d.daily.hour <= 23 ? dailyClock(d.daily,d.mode) : "整理范围待核对"}。${d.daily?.full_read ? "全库读取已单独授权，所选强模型可分批读取获准的历史正文，不限于普通托管范围。" : ""}</small>
         <div class="au-actions">${action("查看来源与例外","automationScope","SlidersHorizontal","action")}
-        ${d.deep_lookup ? action(`自动深查 · ${count(d.deep_lookup.active?.length)} 个连接`,"route retrieval","ArrowRight","action") : ""}</div>`)}
+        ${d.deep_lookup ? action(`自动深查 · ${count(d.lan?.recall ?? d.deep_lookup.active?.length)} 个连接`,"route retrieval","ArrowRight","action") : ""}</div>`)}
       </div>`;
   }
   function gatewayView(g,write) {
@@ -1456,6 +1473,7 @@ window.eternityxAutomation = (() => {
     const eligible = write && s.available && !!active;
     const editors = rolePicker(d,"flash",write) + rolePicker(d,"astra",write);
     return `<section class="model-settings" id="settingsSota">
+      ${lanStatus(d)}
       ${gatewayView(d.gateway,write)}
       ${editors}
       ${managedLink(d)}
@@ -1506,7 +1524,7 @@ window.eternityxAutomation = (() => {
   }
   function modelSummary(d, unlimited) {
     const enabled = key => d.providers.some(p => p.key === key && p.authorized && p.configured && p.available !== false);
-    const roles = [enabled("astra") && "SOTA 规划", enabled("flash") && "Flash 执行", "本地向量检索"];
+    const roles = [d.lan?.model && "局域网模型", enabled("astra") && "SOTA 规划", enabled("flash") && "Flash 执行", "本地向量检索"];
     const budget = typeof unlimited === "boolean" ? unlimited ? "每日不限额" : "已设预算" : "";
     const role = d.mode === "managed" ? roles.filter(Boolean).join(" · ") : d.mode === "paused" ? "后台已暂停" : modes[d.mode];
     return [role,budget].filter(Boolean).join(" · ");
@@ -1518,7 +1536,7 @@ window.eternityxAutomation = (() => {
       <strong>${title}</strong><small>${esc(hint)}</small>${I("ChevronRight")}</button>`;
     const daily = d.daily;
     const schedule = integer(daily?.hour) && daily.hour <= 23 ? dailyClock(daily,d.mode,false) : "计划待核对";
-    const roles = `SOTA 审核与规划（${roleSummary(d,"astra")}） · Flash 提炼（${roleSummary(d,"flash")}）`;
+    const roles = d.lan?.review ? `${d.lan.model} · 日常审核，复杂项${d.lan.escalation ? "由 Astra 复核" : "等待授权"}` : `SOTA 审核与规划（${roleSummary(d,"astra")}） · Flash 提炼（${roleSummary(d,"flash")}）`;
     return `<div class="settings-index">
       ${link("writing","采集与入库策略",window.eternityxLearning?.policySummary?.(d) || "入库策略待核对")}
       ${link("daily","每日整理",schedule)}

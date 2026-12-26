@@ -57,7 +57,7 @@ class LanRecall(unittest.TestCase):
         self.note = self.store.save(lab.admin, dict(title="青枫试运行", kind="experience", scope="private",
             body="青枫试运行位置是甲机，选择甲机是为了支持离线演示。", status="active"))
         lab.switch("managed", ["flash", "astra"])
-        self.state = dict(local_ask=dict(base="https://192.168.1.1:1234/v1", plaintext=False,
+        self.state = dict(local_ask=dict(base="https://127.0.0.1:1234/v1", plaintext=False,
             slot="lan-" + "a" * 32, model="fixture-qwen", wire="flash", account="", key="fixture-secret"))
         self.enterContext(patch.object(model_gateway, "eligible", side_effect=lambda q, w: w == self.who))
         self.enterContext(patch.object(model_gateway, "registry", side_effect=lambda *a, **kw: nullcontext(self.state)))

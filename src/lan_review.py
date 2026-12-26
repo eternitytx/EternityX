@@ -4,6 +4,7 @@ Only the existing private review worker may call this module. The flash and
 Astra steps share one job, so admission counts both calls and token budgets.
 """
 from dataclasses import dataclass
+from datetime import datetime
 
 import agent_ledger
 import agent_policy
@@ -18,6 +19,17 @@ class Route:
     model: Connection
     astra: Assistant | None
     grant: tuple
+    issued: float
+
+    def covers(self, record):
+        # Only new review targets are enrolled. Older approved material may
+        # still be checked separately as evidence under its own source ACL.
+        try:
+            created = datetime.fromisoformat(record["created"])
+            return (created.utcoffset() is not None and
+                    int(created.timestamp() * 1000) >= int(self.issued * 1000))
+        except (KeyError, IndexError, ValueError, OverflowError, TypeError):
+            return False
 
 
 def enabled(queue, who):
@@ -42,7 +54,7 @@ def authority(db, queue, who):
     return tuple(row) if row else None
 
 
-def select(db, queue, who, client, astra):
+def select(db, queue, who, client, astra, *, record=None):
     """A missing or rotated local binding must never select the cloud model."""
     import astra_decisions
     grant = authority(db, queue, who)
@@ -54,7 +66,8 @@ def select(db, queue, who, client, astra):
     model, nonce, issued = selection
     if not isinstance(model, Connection) or model.who != who or not nonce or not issued:
         return None
-    return Route(model, astra, (*grant, client, nonce, issued, agent_policy.read(db, who).model_dump_json()))
+    route = Route(model, astra, (*grant, client, nonce, agent_policy.read(db, who).model_dump_json()), issued)
+    return route if record is None or route.covers(record) else None
 
 
 def same_source(db, who, client, refs):

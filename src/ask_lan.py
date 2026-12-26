@@ -1,6 +1,6 @@
-"""Owner-installed, read-only Studio inference on one pinned private IP.
+"""Owner-installed inference on one pinned private IP.
 
-This is separate from both internet providers and unattended automation. Only
+Unattended callers need a separate purpose grant from lan_control. Only
 the server terminal can provision a destination. Browsers see a revocable slot,
 never its address or credential. No redirects, proxies, DNS or fallback routes.
 """
@@ -37,10 +37,10 @@ def endpoint(base, *, plaintext=False):
     raise ValueError("需要明确的内网 IPv4、端口和 /v1 路径。明文局域网需单独确认。")
 
 
-def _request(route, body=None, check=None):
+def _request(route, body=None, check=None, *, timeout=22):
     p = endpoint(route["base"], plaintext=route["plaintext"])
     transport = http.client.HTTPSConnection if p.scheme == "https" else http.client.HTTPConnection
-    conn = transport(p.hostname, p.port, timeout=22 if body else 5)
+    conn = transport(p.hostname, p.port, timeout=min(45, max(.05, timeout)) if body else 5)
     try:
         data = canonical(body) if body else None
         conn.connect()
@@ -86,7 +86,7 @@ def install(base, model, key, *, plaintext=False):
         raise ValueError("此服务未提供指定的模型。")
     connection = _connection(who, route)
     with gateway.registry(who, write=True) as state:
-        # Deliberately outside 'routes': never selectable by background jobs.
+        # Deliberately outside 'routes': only purpose-pinned jobs can use this slot.
         state["local_ask"] = route
     return connection
 
@@ -101,7 +101,7 @@ def selected(queue, who):
             return None  # Missing, unverified or revoked profile. Never try a cloud route.
 
 
-def send(model, message, check):
+def send(model, message, check, *, timeout=22):
     try:
         with gateway.registry(model.who) as state:
             route = state["local_ask"]
@@ -117,7 +117,7 @@ def send(model, message, check):
             models._guard_dispatch(body)
         check()
 
-    raw = _request(route, body, before_send)
+    raw = _request(route, body, before_send, timeout=timeout)
     return models.decode("flash", raw, route["key"], expected_model=model.model)
 
 

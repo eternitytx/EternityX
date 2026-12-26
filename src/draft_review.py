@@ -600,7 +600,7 @@ def wanted(db, who, queue, ids, *, enroll=False):
     devices = {}
     if (enroll or delegated_on) and not delegated(db, who, queue):
         return []
-    rows = db.execute("""SELECT n.id,n.revision,n.status,e.client
+    rows = db.execute("""SELECT n.id,n.revision,n.status,e.client,n.created
         FROM notes n JOIN memory_events e ON e.note=n.id
         AND e.revision=1 AND e.owner=n.owner AND e.project=n.project
         JOIN members m ON m.project=n.project AND m.user=n.owner
@@ -626,8 +626,9 @@ def wanted(db, who, queue, ids, *, enroll=False):
             if routine:
                 client = item["client"]
                 if client not in devices:
-                    devices[client] = bool(lan_review.select(db, queue, who, client, astra))
-                if not devices[client] or (item["status"] != "draft" and not astra):
+                    devices[client] = lan_review.select(db, queue, who, client, astra)
+                if (not devices[client] or (item["status"] == "draft" and not devices[client].covers(item))
+                        or (item["status"] != "draft" and not astra)):
                     continue
             if not private_review.eligible(db, who, item, enroll=enroll, can_escalate=not routine or bool(astra)):
                 continue

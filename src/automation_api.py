@@ -670,6 +670,10 @@ def dashboard(db, queue, who, *, compact=False):
     ]
     managed = managed_learning.overview(db, who)
     controls = settings(db, queue, who)
+    import lan_control
+    lan = lan_control.summary(db, queue, who)
+    if lan is not None:
+        controls["lan"] = lan
     controls["deep_lookup"]["review"] = lookup_review.latest(db, who)
     controls["filing"]["recent"] = filing.recent(db, who)
     return dict(

@@ -126,7 +126,7 @@ def _next(db, queue, *, reservation=None):
                 retry = prior["state"] == "retry" or (prior["outcome"] == "escalation" and astra)
                 if not retry or not review_journal.due(db, who, row["id"], 1):
                     continue
-            model = lan_review.select(db, queue, who, row["device"], astra) if routine else astra
+            model = lan_review.select(db, queue, who, row["device"], astra, record=row) if routine else astra
             if model:
                 return who, token, model, "draft", dict(row)
         for row in db.execute(
@@ -145,7 +145,7 @@ def _next(db, queue, *, reservation=None):
                     AND job=?""", (*who, _learning_job(row["id"]))).fetchone():
                 # Do not re-issue a pre-upgrade charge whose effects are unknown.
                 continue
-            model = lan_review.select(db, queue, who, row["client"], astra) if routine else astra
+            model = lan_review.select(db, queue, who, row["client"], astra, record=row) if routine else astra
             if not model:
                 continue
             # Existing installations store the candidate in the event row.

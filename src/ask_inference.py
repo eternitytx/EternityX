@@ -1,4 +1,4 @@
-"""One explicit Studio question, one bound destination, no retries or memory writes."""
+"""Explicit Studio consultations. Legacy requests remain one-shot by default."""
 
 import time
 
@@ -23,6 +23,8 @@ from memory import new_id
 
 class Question(ask_api.ConsultQuestion):
     consent: StrictBool = Field(exclude=True)
+    agent: StrictBool = Field(default=False, exclude=True)
+    escalation: str = Field(default="", pattern=r"^(|astra-[a-f0-9]{64})$", exclude=True)
     target: str = Field(pattern=r"^(lan-[a-f0-9]{32}|astra-[a-f0-9]{64})$", exclude=True)
 
 
@@ -163,10 +165,20 @@ def run(queue, actor, question):
 
     if not question.consent or question.depth == "fast":
         raise ValueError("请单独确认本次模型咨询，极速模式仅查本机。")
+    if (question.agent and not question.target.startswith("lan-")) or (question.escalation and not question.agent):
+        raise ValueError("补查仅适用于本次授权的局域网检索。")
     with queue.store.db() as db:
         _destination(db, queue, actor, question.target)
+        if question.escalation:
+            _destination(db, queue, actor, question.escalation)
     observations = {}
     fallback = local(queue.store, actor, question, observations=observations)
+    if question.agent:
+        import ask_agent
+        try:
+            return ask_agent.run(queue, actor, question, fallback, observations)
+        except tools.Obsolete:
+            raise HTTPException(409, "资料、版本或保护设置已变化，请重新检索。") from None
     refs = ask_candidates.candidate_refs(
         queue.store, actor, question, fallback["sources"],
         scoped_rerank=question.target.startswith("lan-"))
