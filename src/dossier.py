@@ -8,6 +8,11 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS decision_fields(
+    note TEXT NOT NULL, revision INTEGER NOT NULL, occurred_at TEXT, evidence TEXT NOT NULL,
+    PRIMARY KEY(note,revision),
+    FOREIGN KEY(note,revision) REFERENCES revisions(note,revision)
+);
 CREATE TABLE IF NOT EXISTS project_records(
     note TEXT NOT NULL, revision INTEGER NOT NULL, payload TEXT NOT NULL,
     PRIMARY KEY(note,revision),
@@ -18,6 +23,34 @@ CREATE INDEX IF NOT EXISTS handoff_topic_branch ON project_records(
     json_extract(payload,'$.stage'), note, revision
 );
 """
+
+
+class Decision(BaseModel):
+    """Only explicit, private Studio inputs. Not a project or a verification."""
+    model_config = ConfigDict(extra="forbid", strict=True)
+    occurred_at: str | None = Field(default=None, max_length=40)
+    evidence: str = Field(default="", max_length=300)
+
+
+def decision_fields(note, actor, sensitive):
+    value = note.get("decision")
+    if value is None:
+        return None
+    if (actor["access"] != "studio" or not actor["private"] or not actor.get("id")
+            or actor["client"] == "Studio Picture Review"):
+        raise PermissionError("仅本人可在私人空间补录决定")
+    if (note.get("kind") != "decision" or note.get("scope", "private") != "private"
+            or note.get("status", "active") not in ("draft", "active")
+            or note.get("restore") or note.get("event_id")):
+        raise ValueError("决定时间与依据仅用于私人决定或草稿")
+    fields = Decision.model_validate(value)
+    fields.evidence = fields.evidence.strip()
+    if sensitive(fields.evidence) or re.search(
+            r"[\x00-\x1f\x7f]|eternityx-key://|\.eternityxkey|/Users/|/home/", fields.evidence, re.I):
+        raise ValueError("疑似凭据，已拒绝写入")
+    if fields.occurred_at is not None and _utc(fields.occurred_at) > dt.datetime.now(dt.timezone.utc):
+        raise ValueError("决定时间不能晚于现在")
+    return fields if fields.occurred_at or fields.evidence else None
 
 
 class Record(BaseModel):
@@ -52,6 +85,22 @@ def validate(value, actor, scope, sensitive):
     if (confirmed or record["stage"] not in ("unknown", "proposed")) and not record["evidence"]:
         raise ValueError("请填写支持这一阶段或确认的证据")
     return record
+
+
+def save_decision(db, actor, note, fields):
+    db.execute("INSERT INTO decision_fields VALUES(?,?,?,?)",
+               (note["id"], note["revision"], fields.occurred_at, fields.evidence))
+
+
+def attach_decisions(db, actor, notes):
+    from memory import secret
+
+    for uid, revision, moment, evidence in db.execute("""SELECT n.id,n.revision,f.occurred_at,f.evidence
+        FROM notes n JOIN decision_fields f ON f.note=n.id AND f.revision=n.revision
+        WHERE n.project=? AND n.owner=? AND n.kind='decision'
+        AND n.scope='private' AND n.status IN ('active','draft')""", (actor["project"], actor["user"])):
+        if uid in notes and notes[uid]["revision"] == revision and not secret(evidence):
+            notes[uid].update(occurred_at=moment, evidence=evidence)
 
 
 def lookup(db, uid, revision):

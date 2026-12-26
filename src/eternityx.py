@@ -61,6 +61,7 @@ class Strict(BaseModel):
 
 
 class Note(Strict):
+    decision: dossier.Decision | None = None
     record: dossier.Record | None = None
     id: str = ""
     title: str = Field(min_length=1, max_length=100)

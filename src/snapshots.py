@@ -268,6 +268,8 @@ def inspect(file, *, _legacy=False):
         tables = list(TABLES)
         if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='project_records'").fetchone():
             tables.append("project_records")
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='decision_fields'").fetchone():
+            tables.append("decision_fields")
         if db.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='review_receipts'"
         ).fetchone():
@@ -381,7 +383,7 @@ def restore(source, target, encoder):
 # Local, full-store migration. Never execute schema, SQL, paths or commands from
 # the transfer file. Triggers in the local schema require revisions before receipts.
 _JSON_TABLES = (
-    "members", "prefs", "notes", "revisions", "project_records", "review_receipts",
+    "members", "prefs", "notes", "revisions", "project_records", "decision_fields", "review_receipts",
     "memory_events", "calls", "retrieval_traces", "sources", "source_blobs", "pictures",
     "picture_calls", "atlas_entries", "atlas_labels", "evolution_life", "evolution_edges",
     "evolution_events", "adaptation_grants", "adaptation_shares", "adaptation_signals",

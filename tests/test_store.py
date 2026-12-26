@@ -48,6 +48,35 @@ class MemoryTests(unittest.TestCase):
     def put(self, c=None, **p):
         return self.s.save(c or self.owner, {"title": "标记", "body": "人工验证", "kind": "fact", **p})
 
+    def test_private_decision_details_bound_to_revision(self):
+        moment = "2025-01-02T03:04:00+08:00"
+        payload = dict(kind="decision", title="蓝杉界面", body="采用双栏布局",
+                       decision=dict(occurred_at=moment, evidence="设计评审记录"))
+        with self.assertRaises(PermissionError):
+            self.s.save(self.writer, payload)
+        for change in (dict(kind="fact"), dict(scope="shared"), dict(scope="auto"),
+                       dict(decision={"occurred_at":"2099-01-01T00:00:00Z"}),
+                       dict(decision={"evidence":"eternityx-key://forbidden"})):
+            with self.assertRaises(ValueError):
+                self.s.save(self.owner, {**payload, **change})
+        self.assertFalse(self.s.state(self.owner)["notes"])
+        token = self.s.issue("A", "project", "Studio", "studio", True)
+        with TestClient(app_for(self.s, 19741), headers={"Authorization":"Bearer " + token}) as http:
+            first = http.post("/v1/memories", json={**payload, "status":"draft"})
+            self.assertEqual(first.status_code, 200, first.text)
+            note, = http.get("/v1/studio/state").json()["notes"]
+            self.assertEqual((note["occurred_at"], note["evidence"]), (moment, "设计评审记录"))
+            update = dict(payload, id=note["id"], revision=1,
+                          decision={"occurred_at": moment, "evidence":"本人复核"})
+            saved = http.post("/v1/memories", json=update)
+            self.assertEqual(saved.status_code, 200, saved.text)
+            self.assertGreaterEqual(http.post("/v1/memories", json=update).status_code, 400)
+            head, = http.get("/v1/studio/state").json()["notes"]
+            self.assertEqual((head["id"], head["revision"], head["occurred_at"], head["evidence"]),
+                             (note["id"], 2, moment, "本人复核"))
+        self.assertFalse(self.s.state(self.grant("B", "Studio", "studio", True))["notes"])
+        self.assertNotIn("evidence", self.s.read(self.writer, head["id"]))
+
     def test_graph_version_ignores_retrieval_but_tracks_visible_memory(self):
         self.put()
         before = self.s.state(self.owner)

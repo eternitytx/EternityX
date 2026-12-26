@@ -1176,8 +1176,8 @@ function details() {
  ${props([
    ["状态", statuses[n.status]],
    ...(n.kind === "decision" ? [
-     ["决定依据", n.record?.evidence || "未记录依据"],
-     ["决定日期", n.decided_at || n.occurred_at || "未记录决定时间"],
+     ["决定依据", decisionEvidence(n) || n.record?.evidence || "未记录依据"],
+     ["决定日期", decisionDate(n)],
    ] : []),
    ["记录来源", n.client],
    ["归属", n.owner],
@@ -1194,8 +1194,8 @@ function details() {
      : []),
    ...(n.origin ? [["来源编号", n.origin]] : []),
  ])}
- ${owner && n.kind === "decision" && n.scope === "private" && n.status !== "archived" && !n.record?.evidence
-    ? action("补充项目依据", `editEvidence ${n.id}`, "PencilLine", "linkwide") : ""}
+ ${owner && n.kind === "decision" && n.scope === "private" && n.status !== "archived"
+    ? action("编辑决定日期与依据", `editEvidence ${n.id}`, "PencilLine", "linkwide") : ""}
  ${owner && n.client === "OpenViking" ? action("核对原始来源", `showSources ${n.id}`, "FolderOpen", "linkwide") : ""}
  ${!view ? branches.relations(n.id) : `<section class="block"><h3>直接关联 <small>${near.length}</small></h3>${near.map((m) => item(m)).join("") || '<p class="muted">暂无关联</p>'}</section>`}
  ${called ? action("查看召回依据", `showCall ${called.id}`, "History", "linkwide") : ""}`
@@ -2127,6 +2127,10 @@ async function reviews(id, message = "") {
   }
 }
 
+function decisionDate(n) {
+  const value = n.decided_at || n.occurred_at;
+  return value && Number.isFinite(Date.parse(value)) ? dossierTime(value) : "未记录决定时间";
+}
 function dossierTime(value) {
   return new Date(value).toLocaleString("zh-CN", {
     hourCycle: "h23",
@@ -3214,10 +3218,27 @@ async function dossierDialog(preferred) {
   }
 }
 
+function decisionEvidence(note) {
+  return typeof note?.evidence === "string" ? note.evidence : "";
+}
+function localDecisionTime(iso) {
+  if (!iso || !Number.isFinite(Date.parse(iso))) return "";
+  const date = new Date(iso);
+  return new Date(+date - date.getTimezoneOffset()*60000).toISOString().slice(0,19);
+}
+function decisionFields(note) {
+  const time = localDecisionTime(note?.decided_at || note?.occurred_at);
+  const evidence = decisionEvidence(note);
+  return `<fieldset id="decisionFields" hidden disabled>
+    <legend>决定信息 · 仅自己可见</legend>
+    <label>决定时间（本地）<input name="decisionTime" type="datetime-local" step="1" value="${esc(time)}"></label>
+    <label>决定依据<input name="decisionEvidence" maxlength="300" autocomplete="off" placeholder="例如：周五评审会上确认" value="${esc(evidence)}"></label>
+    <p class="description">两项均可留空。未填写依据时显示项目证据摘要。</p>
+  </fieldset>`;
+}
 function recordFields(record) {
   return `<div>
     <label class="check"><input type="checkbox" id="withRecord" ${record ? "checked" : ""}>加入项目档案（仅自己可见）</label>
-    <p class="description" id="decisionHint" hidden>加入项目档案后可填写证据摘要。未记录的决定时间会留空。</p>
     <fieldset id="recordFields" hidden disabled>
       <label>项目主题<input name="topic" required maxlength="80" autocomplete="off" value="${esc(record?.topic)}"></label>
       <div class="libline">记录阶段<select name="stage" aria-label="记录阶段">
@@ -3241,9 +3262,11 @@ function bindRecordFields(form) {
   const shared = form.querySelector('[name="scope"][value="shared"]');
   const update = () => {
     fields.disabled = fields.hidden = !enabled.checked;
-    form.querySelector("#decisionHint").hidden = enabled.checked || form.elements.kind.value !== "decision" || enabled.disabled;
     shared.disabled = $("#checkScope").disabled = enabled.checked;
     if (enabled.checked) form.elements.scope.value = "private";
+    const details = form.querySelector("#decisionFields");
+    details.disabled = details.hidden = form.elements.kind.value !== "decision" ||
+      form.elements.scope.value !== "private";
     form.elements.evidence.required =
       form.elements.confirmed.checked ||
       !["unknown", "proposed"].includes(form.elements.stage.value);
@@ -3266,6 +3289,7 @@ function edit(id, topic, candidate) {
  <label>正文<textarea name="body" rows="5" maxlength="4000" required>${esc(n?.body)}</textarea></label>
  ${store.assistant ? '<button class="action" type="button" id="refine" data-cmd="refine">提炼建议</button><div id="suggestion"></div>' : ""}
  <fieldset><legend>记忆类型</legend>${choices("kind", kinds, n?.kind || "fact")}</fieldset>
+ ${decisionFields(n)}
  ${recordFields(n?.record || (topic !== undefined ? { topic } : null))}
  <fieldset><legend>可见范围</legend>${choices("scope", { private: "仅自己", shared: "项目共享" }, n?.scope || "private")}</fieldset>
  <p class="description">共享后，项目成员和获准客户端可见标题、正文、作者及来源。<button type="button" id="checkScope" class="hint-link">检查共享范围</button></p>
@@ -3321,7 +3345,19 @@ function edit(id, topic, candidate) {
   };
   task("#edit", async (values, form) => {
     const draft = !!candidate || form.dataset.status === "draft";
-    const { topic, stage, evidence, branch, confirmed, ...note } = values;
+    const { topic, stage, evidence, branch, confirmed, decisionTime, decisionEvidence, ...note } = values;
+    if (decisionTime || decisionEvidence?.trim()) {
+      const time = decisionTime && new Date(decisionTime);
+      if (time && (!Number.isFinite(+time) || time > new Date() ||
+          localDecisionTime(time.toISOString()).slice(0, decisionTime.length) !== decisionTime))
+        throw new Error("请填写有效的本地决定时间，不能晚于现在。");
+      const previous = n?.decided_at || n?.occurred_at;
+      note.decision = {
+        occurred_at: time ? (localDecisionTime(previous) === localDecisionTime(time.toISOString())
+          ? previous : time.toISOString()) : null,
+        evidence: decisionEvidence.trim(),
+      };
+    }
     if (
       n?.record &&
       topic === undefined &&
@@ -3983,7 +4019,7 @@ const commands = {
     if (!n || n.kind !== "decision" || n.scope !== "private" || n.owner !== store.user ||
         n.status === "archived") return;
     edit(id);
-    $("#edit")?.querySelector(n.record ? '[name="evidence"]' : "#withRecord")?.focus();
+    $("#edit")?.querySelector('[name="decisionTime"]')?.focus();
   },
   dossierDialog,
   reviews,

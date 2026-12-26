@@ -310,7 +310,8 @@ const workspace = (() => {
       const names = window.eternityxDevices;
       const source = event ? ["学习记录 · " + states[event.status], names.computer(event),
         names.program(event) || event.client, names.agent(event)] : [note.client];
-      const info = [kinds[item.kind], ...source, scopeName(item)].filter(Boolean).join(" · ");
+      const cue = note?.kind === "decision" ? [decisionDate(note), decisionEvidence(note) || note.record?.evidence] : [];
+      const info = [...cue, kinds[item.kind], ...source, scopeName(item)].filter(Boolean).join(" · ");
       const inspect = event?.can_undo ? "查看与撤销" : event?.can_restore ? "查看与恢复" : "学习详情";
       return `<div class="ws-change">
         <button data-cmd="${esc(open)}">${ico(kindsIcon[item.kind] || "FileText", visualKey(item))}

@@ -551,6 +551,7 @@ class Store:
         studio = c["access"] == "studio"
         if not studio and p.get("id"):
             raise PermissionError("仅作者可在管理界面修改")
+        decision = dossier.decision_fields(p, c, secret)
         # A Studio action can commit its receipt and the note in one write transaction.
         with self.db(True) if transaction is None else nullcontext(transaction) as db:
             if c.get("id"):
@@ -661,6 +662,8 @@ class Store:
                 else "",
             )
             self._write_revision(db, c, n, meta, action="restore_version" if p.get("restore") else None)
+            if decision is not None:
+                dossier.save_decision(db, c, n, decision)
             # Subscribe to a writer ID, never to a user-controlled label. The worker
             # receives references only. Old records, retries and Studio edits never enter.
             if (
@@ -957,6 +960,8 @@ class Store:
             import astra_decisions
             with studio_timing.phase("notes"):
                 notes = self.visible(db, c)
+            if c["private"]:
+                dossier.attach_decisions(db, c, notes)
             for row in dossier.rows(db, c, False):
                 notes[row["id"]]["record"] = json.loads(row["payload"])
             calls = []
