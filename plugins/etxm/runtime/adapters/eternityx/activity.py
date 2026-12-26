@@ -169,7 +169,9 @@ def verify_turn(value, verifier, channel, query, branch, limit, now):
         return None
     prefix, _, mac = value.rpartition(".")
     fields = prefix.split(".")
-    if (len(fields) != 5 or fields[0] != "1" or fields[2] != channel
+    # L1 signs the same input, restricted to the LAN-only Hermes SDK path.
+    versions = ("1", "L1") if channel == "hermes" else ("1",)
+    if (len(fields) != 5 or fields[0] not in versions or fields[2] != channel
             or not re.fullmatch(r"[0-9]{13}", fields[1]) or abs(now - int(fields[1]) / 1000) > 120
             or not _HEX.fullmatch(fields[4]) or not _HEX.fullmatch(mac)):
         return None
