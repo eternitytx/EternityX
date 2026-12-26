@@ -97,6 +97,9 @@ async function exercise(browser, web) {
   page.once("dialog", d => d.dismiss());
   await page.keyboard.press("Escape");
   assert.equal(await page.inputValue("#edit textarea"),text);
+  await page.locator('#edit [name="kind"][value="decision"] + span').click();
+  await page.fill("#edit [name=decisionTime]","2025-01-02T10:30");
+  await page.fill("#edit [name=decisionEvidence]","评审记录");
   await disconnect();
   assert.match(await page.innerText("#editorConnection"),/暂存/);
   await connect();
@@ -110,8 +113,10 @@ async function exercise(browser, web) {
   assert.equal(await page.inputValue("#edit textarea"),text);
   assert.equal(await filter.inputValue(),"周五");
   assert.match(await page.innerText(".sync-warning"),/恢复.*尚未提交/);
+  assert.equal(await page.inputValue("#edit [name=decisionTime]"),"2025-01-02T10:30");
+  assert.equal(await page.inputValue("#edit [name=decisionEvidence]"),"评审记录");
   const storage = await page.evaluate(() => JSON.stringify([history.state, location.href, localStorage, sessionStorage]));
-  for (const value of ["周五","周六","临时安排",notes[1].id]) assert(!storage.includes(value));
+  for (const value of ["评审记录","周五","周六","临时安排",notes[1].id]) assert(!storage.includes(value));
   page.once("dialog", d => d.accept());
   await page.keyboard.press("Escape");
   await page.click(".entry");

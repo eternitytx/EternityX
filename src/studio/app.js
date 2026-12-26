@@ -691,19 +691,22 @@ function plainEditorInput(form) {
       store.graph_version === null || document.hidden || editRoute || form.inert || form.checkSources ||
       form.dataset.status || form.querySelector("button:disabled, #recheckDraft, #withRecord:checked, #withRecord:disabled") ||
       form.elements.scope.value !== "private") return;
-  for (const [name, value] of new FormData(form))
-    if (value && !["title","body","kind","scope"].includes(name)) return;
+  const fields = new FormData(form);
+  for (const [name, value] of fields)
+    if (value && !["title","body","kind","scope","decisionTime","decisionEvidence"].includes(name)) return;
   const source = form.dataset.source, row = noteFor(source);
   if (source && (row?.owner !== store.user || row.scope !== "private" || row.record || row.related?.length ||
       String(row.revision) !== form.dataset.revision)) return;
   const {title, body, kind} = form.elements;
   if (title.value.length > 100 || body.value.length > 4000 || query.length > 2000) return;
-  const text = [title.value, body.value, query].join("\n").normalize("NFKC")
+  const decisionTime = fields.get("decisionTime") || "", decisionEvidence = fields.get("decisionEvidence") || "";
+  if (decisionEvidence.length > 300 || (decisionTime && !form.elements.decisionTime.validity.valid)) return;
+  const text = [title.value, body.value, query, decisionEvidence].join("\n").normalize("NFKC")
     .replace(/\b(?:[01]?\d|2[0-3]):[0-5]\d\b/g, "时间");
   if (/[^\p{Script=Han}A-Za-z0-9 \n、。,.!?;()「」《》“”‘’—…-]/u.test(text) ||
       /[\da-z-]{12}|\d(?:[ .-]*\d){4}|密码|口令|密钥|令牌|凭据|验证码|恢复码|私钥|银行卡|身份证/i.test(text) ||
       /pass(word|wd|phrase|code)|secret|token|cookie|bearer|authorization|(api|access|private).?key/i.test(text)) return;
-  return {title:title.value, body:body.value, kind:kind.value, source, revision:row?.revision,
+  return {title:title.value, body:body.value, kind:kind.value, decisionTime, decisionEvidence, source, revision:row?.revision,
     scope:memoryScope, version:store.version, graph:store.graph_version, personal:store.personal_login,
     route:workspace.current, filter, query, expires:Date.now() + 5000};
 }
@@ -727,6 +730,8 @@ function restoreEditorInput() {
   fields.title.value = input.title;
   fields.body.value = input.body;
   fields.kind.value = input.kind;
+  fields.decisionTime.value = input.decisionTime;
+  fields.decisionEvidence.value = input.decisionEvidence;
   fields.body.dispatchEvent(new Event("input", {bubbles:true}));
   editConnection("已重新核对账号和版本，编辑已恢复，尚未提交。");
   fields.body.focus();
@@ -3493,6 +3498,8 @@ function edit(id, topic, candidate) {
   task("#edit", async (values, form) => {
     const draft = !!candidate || form.dataset.status === "draft";
     const { topic, stage, evidence, branch, confirmed, decisionTime, decisionEvidence, ...note } = values;
+    if (decisionTime === undefined && (form.elements.decisionTime.value || form.elements.decisionEvidence.value) &&
+        !confirm("当前类型或共享范围不保留私人决定日期与依据，继续保存吗？")) return;
     if (decisionTime || decisionEvidence?.trim()) {
       const time = decisionTime && new Date(decisionTime);
       if (time && (!Number.isFinite(+time) || time > new Date() ||
