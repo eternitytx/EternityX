@@ -42,10 +42,15 @@ def options(db, queue, actor):
     if "astra" in providers and keeper_state.permitted(db, who, providers, actor["id"]):
         result["advanced"] = dict(target="astra-" + keeper_state.binding(providers),
                                   model=providers["astra"].model)
+    elif lan:
+        import review_binding
+        pin = review_binding.studio(db, queue, actor)
+        if pin:
+            result["escalation"] = dict(target=pin[0], model=pin[1].model)
     return result
 
 
-def _destination(db, queue, actor, target):
+def _destination(db, queue, actor, target, *, escalation=False):
     ranking.require_reader(db, actor)
     if (actor["access"] != "studio" or not actor["private"] or not actor.get("id")
             or actor["client"] == "Studio Picture Review" or queue.stop.is_set()):
@@ -57,6 +62,11 @@ def _destination(db, queue, actor, target):
             return "flash", model
     else:
         from keeper import require_grant
+        if escalation:
+            import review_binding
+            pin = review_binding.studio(db, queue, actor)
+            if pin and pin[0] == target:
+                return "astra", pin[1]
         _, providers = require_grant(db, queue, actor)
         if "astra" in providers and "astra-" + keeper_state.binding(providers) == target:
             return "astra", providers["astra"]
@@ -170,7 +180,7 @@ def run(queue, actor, question):
     with queue.store.db() as db:
         _destination(db, queue, actor, question.target)
         if question.escalation:
-            _destination(db, queue, actor, question.escalation)
+            _destination(db, queue, actor, question.escalation, escalation=True)
     observations = {}
     fallback = local(queue.store, actor, question, observations=observations)
     if question.agent:

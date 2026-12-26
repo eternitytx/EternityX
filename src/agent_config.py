@@ -136,6 +136,18 @@ def load(base=None, *, reviews=False) -> dict[str, Assistant]:
         raise PermissionError("Agent 配置、密文或模型绑定校验失败") from None
 
 
+def verified_slot(provider, model):
+    """Return the opaque vault ID only for the live, authenticated destination."""
+    with _locked(None) as state:
+        if state is None:
+            raise PermissionError
+        _, vault, refs = state
+        ref = refs.get(provider)
+        if not ref or _assistant(vault, provider, ref) != model:
+            raise PermissionError("当前模型与已签名的凭据配置不一致。")
+        return vault.resolve(ref).stem
+
+
 def _replace(config, data):
     fd, name = tempfile.mkstemp(dir=config.parent, prefix=".agent-")
     try:

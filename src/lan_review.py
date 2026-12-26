@@ -3,7 +3,7 @@
 Only the existing private review worker may call this module. The flash and
 Astra steps share one job, so admission counts both calls and token budgets.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 
 import agent_ledger
@@ -20,6 +20,15 @@ class Route:
     astra: Assistant | None
     grant: tuple
     issued: float
+    direct: Assistant | None = None
+
+    def can_resume(self, db, who, prior):
+        # A mixed-source or edit-only hold has no valid routine vote. A
+        # complex-only pin must not wake these jobs or repeatedly bill LAN.
+        return bool(self.direct or (self.astra and db.execute(
+            """SELECT 1 FROM agent_ledger WHERE project=? AND owner=? AND job=?
+               AND provider='flash' AND status='ok' AND model=?""",
+            (*who, prior["job"], self.model.model)).fetchone()))
 
     def covers(self, record):
         # Only new review targets are enrolled. Older approved material may
@@ -66,8 +75,14 @@ def select(db, queue, who, client, astra, *, record=None):
     model, nonce, issued = selection
     if not isinstance(model, Connection) or model.who != who or not nonce or not issued:
         return None
-    route = Route(model, astra, (*grant, client, nonce, agent_policy.read(db, who).model_dump_json()), issued)
-    return route if record is None or route.covers(record) else None
+    route = Route(model, astra, (*grant, client, nonce, agent_policy.read(db, who).model_dump_json()),
+                  issued, direct=astra)
+    if record is not None and not route.covers(record):
+        return None
+    import review_binding
+    reviewer, epoch = review_binding.resolve(db, queue, who, "review", default=astra,
+                                              selection=(client, selection))
+    return replace(route, astra=reviewer, grant=(*route.grant, epoch))
 
 
 def same_source(db, who, client, refs):
@@ -124,8 +139,8 @@ def dispatch(queue, who, job, route, message, current, escalate):
             valid = False
         if not valid:
             return provider, model, None, {"hold": "revoked"}
-        # The plan's cloud destination was independently checked by _model()
-        # on claim and again by current(). Never upgrade after a transport error.
+        # The claim and current() independently verify the exact reviewer and
+        # its grant epoch. Never upgrade after a transport error.
         if not route.astra:
             return provider, model, None, {"hold": "escalation"}
         provider, model = "astra", route.astra

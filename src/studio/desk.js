@@ -740,9 +740,11 @@ window.eternityxDesk = function (initial = "home", target = {}) {
     const options = [["", "当前空间"], ...Array.from(scopes, ([key, s]) =>
       [key, s.topic + (s.branch ? " · " + s.branch : " · 无分支")])];
     if (askScope && !topic) options.push([askScope, "原范围已变化，请重新选择"]);
-    const allowed = model.automation?.cloud === true && depth !== "fast";
+    const direct = model.automation?.cloud === true;
+    const escalation = direct ? model.ask_models?.advanced : model.ask_models?.escalation;
+    const allowed = depth !== "fast" && (direct || (escalation && model.ask_models?.middle));
     if (!allowed) cloud = false;
-    const middle = depth !== "fast" && (!cloud || model.ask_models?.advanced) && model.ask_models?.middle;
+    const middle = depth !== "fast" && (!cloud || escalation) && model.ask_models?.middle;
     return `<div class="dk-row"><h3>问记忆</h3>${btn("console", "选择原文提问", "ScanLine", "ask")}</div>
       <div class="dk-talk">${
         conversation
@@ -771,8 +773,8 @@ window.eternityxDesk = function (initial = "home", target = {}) {
       ${options.length > 1 ? select("askScope", "检索范围", options, askScope) : ""}
       <textarea aria-label="问题" name="query" minlength="2" maxlength="400" required rows="3" placeholder="例如，离线地图的交付范围是什么？">${esc(draft)}</textarea>
       <div class="dk-actions">${select("depth", "检索深度", Object.entries(depths), depth)}
-      <label><input name="cloud" type="checkbox" ${cloud ? "checked" : ""} ${allowed ? "" : "disabled"}> 云端咨询</label>
-      <button class="${middle ? "" : "primary"}">${cloud ? "直接咨询云端" : "本地查询"}</button>
+      <label><input name="cloud" type="checkbox" ${cloud ? "checked" : ""} ${allowed ? "" : "disabled"}> ${!direct && escalation ? "仅本次复杂问题交由 Astra 复核" : "云端咨询"}</label>
+      ${cloud && !direct ? "" : `<button class="${middle ? "" : "primary"}">${cloud ? "直接咨询云端" : "本地查询"}</button>`}
       ${middle ? `<button class="primary" type="submit" name="lanAsk">智能检索 · ${safe(middle.model)}</button>` : ""}</div>
       <small>${depth === "fast" ? "极速只查本地。" : middle ? (cloud ? "智能检索会先在局域网查证，复杂问题可按本次授权交给高级模型。" : "智能检索可分段查阅和补查，需单次授权，不发云。本地查询仅查本机。") : !allowed ? "本空间未开启云端咨询。" : cloud ? "服务端按授权范围选取材料，可能产生费用。" : "当前仅查本地。"} 每次单独提问，离开对话页后清空本页对话。</small></form>
       ${conversation.length ? btn("clearChat", "清空对话", "X") : ""}`;
@@ -974,14 +976,17 @@ window.eternityxDesk = function (initial = "home", target = {}) {
       return;
     }
     if (query.length < 2) return message("请输入至少两个字。", true);
-    const online = depth !== "fast" && model.automation?.cloud === true && !!data.cloud;
+    const direct = model.automation?.cloud === true;
+    const escalation = direct ? model.ask_models?.advanced : model.ask_models?.escalation;
+    const online = depth !== "fast" && !!data.cloud;
+    if (online && !direct && !(lan && escalation)) return message("仅可在智能检索中授权复杂问题复核。", true);
     const chosen = lan ? model.ask_models?.middle : online && model.ask_models?.advanced;
     if (online && model.ask_models && !chosen) return message("云端授权已变化，请刷新后重试。", true);
-    if (lan && (!chosen || (online && !model.ask_models?.advanced) || depth === "fast")) return message("模型或范围已变化，请重新选择。", true);
+    if (lan && (!chosen || (online && !escalation) || depth === "fast")) return message("模型或范围已变化，请重新选择。", true);
     if (lan && !confirm(
       `本次向局域网模型 ${chosen.model} 发送问题并按需补查，共最多 4 轮。每轮最多 12 段同一范围内的私人记忆，含标题、原文和依据。` +
       (chosen.plaintext ? "局域网 HTTP 传输未加密。" : "") +
-      (online ? `若仍有复杂歧义，允许向云端 ${model.ask_models.advanced.model} 发送问题和最多 8 条获准的完整原文，可能产生费用。` : "不发云。") +
+      (online ? `若仍有复杂歧义，允许向云端 ${escalation.model} 发送问题和最多 8 条获准的完整原文，可能产生费用。` : "不发云。") +
       "仅本机的资料不会发送。是否继续？"
     )) return;
     if (!lan && online && !confirm(
@@ -997,7 +1002,7 @@ window.eternityxDesk = function (initial = "home", target = {}) {
         ? await call("semantic", {
             ...fields, target: chosen.target, consent: true,
             ...(lan ? { agent: true } : {}),
-            ...(lan && online ? { escalation: model.ask_models.advanced.target } : {}),
+            ...(lan && online ? { escalation: escalation.target } : {}),
           }, n)
         : online ? await call("consult", fields, n)
           : await api("ask", fields, "POST", () => live(n));

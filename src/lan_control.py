@@ -99,6 +99,7 @@ def summary(db, queue, who):
             clients = [r[0] for r in db.execute(
                 "SELECT client FROM learn_clients WHERE project=? AND owner=? AND enabled=1", who)]
             counts = {}
+            reviewer_source = None
             model, plaintext = "", False
             for purpose in PURPOSES:
                 if purpose in pinned:
@@ -107,10 +108,14 @@ def summary(db, queue, who):
                         match = _verify(db, who, purpose, uid, state)
                         if match:
                             counts[purpose] += 1
+                            if purpose == "review":
+                                reviewer_source = uid
                             model, plaintext = match[0].model, match[0].url.startswith("http://")
         import astra_decisions
-        return dict(**counts, model=model, plaintext=plaintext,
-                    escalation=bool(counts.get("review") and astra_decisions._model(db, who, queue)))
+        import lan_review
+        route = reviewer_source and lan_review.select(
+            db, queue, who, reviewer_source, astra_decisions._model(db, who, queue))
+        return dict(**counts, model=model, plaintext=plaintext, escalation=bool(route and route.astra))
     except Exception:
         return dict(recall=0, review=0, model="", plaintext=False, escalation=False)
 

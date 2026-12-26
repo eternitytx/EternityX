@@ -136,15 +136,18 @@ def grant(db, who, providers, uid, enabled):
 
 
 def permitted(db, who, providers, uid):
-    if not settings(db, who, providers)["cloud"]:
-        return False
+    return settings(db, who, providers)["cloud"] and active_client(db, who, uid)
+
+
+def active_client(db, who, uid, *, studio_only=False):
+    """Client eligibility only. Callers must independently check the purpose grant."""
     return bool(
         db.execute(
             """SELECT 1 FROM clients c JOIN members m ON c.project=m.project AND c.user=m.user
         WHERE c.project=? AND c.user=? AND c.id=? AND c.private=1 AND (c.expires=0 OR c.expires>?)
-        AND (c.access='studio' OR (c.access IN ('read','write') AND EXISTS
+        AND (c.access='studio' OR (NOT ? AND c.access IN ('read','write') AND EXISTS
         (SELECT 1 FROM keeper_grants g WHERE g.project=c.project AND g.owner=c.user AND g.client=c.id)))""",
-            (*who, uid, time.time()),
+            (*who, uid, time.time(), studio_only),
         ).fetchone()
     )
 

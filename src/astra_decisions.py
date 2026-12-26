@@ -123,11 +123,12 @@ def _next(db, queue, *, reservation=None):
             # must not spin or starve another project. Ignore older attempts.
             prior = review_journal.last(db, who, row["id"])
             if prior and not (prior["job"] == reservation and prior["state"] == "running"):
-                retry = prior["state"] == "retry" or (prior["outcome"] == "escalation" and astra)
+                retry = prior["state"] == "retry" or prior["outcome"] == "escalation"
                 if not retry or not review_journal.due(db, who, row["id"], 1):
                     continue
             model = lan_review.select(db, queue, who, row["device"], astra, record=row) if routine else astra
-            if model:
+            if model and (not routine or not prior or prior["outcome"] != "escalation"
+                          or model.can_resume(db, who, prior)):
                 return who, token, model, "draft", dict(row)
         for row in db.execute(
             """SELECT * FROM learn_events WHERE project=? AND owner=? AND status='pending'
@@ -137,8 +138,6 @@ def _next(db, queue, *, reservation=None):
                 continue
             prior = review_journal.last(db, who, row["id"], "learn")
             if prior:
-                if prior["outcome"] == "escalation" and not astra:
-                    continue
                 if prior["job"] != reservation and not review_journal.due(db, who, row["id"], 1, "learn"):
                     continue
             elif db.execute("""SELECT 1 FROM agent_ledger WHERE project=? AND owner=?
@@ -146,7 +145,8 @@ def _next(db, queue, *, reservation=None):
                 # Do not re-issue a pre-upgrade charge whose effects are unknown.
                 continue
             model = lan_review.select(db, queue, who, row["client"], astra, record=row) if routine else astra
-            if not model:
+            if not model or (routine and prior and prior["outcome"] == "escalation"
+                             and not model.can_resume(db, who, prior)):
                 continue
             # Existing installations store the candidate in the event row.
             # Recheck the current pairing and the capture epoch before use.
@@ -470,7 +470,7 @@ def tick(queue):
         # with a prior decision also need the separately authorized reviewer.
         editing = lane == "learn" and (row["action"] != "add" or row["origin"] != "user" or row["conflict"])
         if route and (editing or json.loads(message["text"])["existing"]):
-            model, route = route.astra, None
+            model, route = route.direct, None
             if not model:
                 review_journal.finish(db, job, "escalation")
                 return True

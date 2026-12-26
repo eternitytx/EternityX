@@ -101,7 +101,8 @@ class Investigation:
 
     def _current(self, db):
         for target, route in self.destinations.items():
-            if inference._destination(db, self.queue, self.actor, target) != route:
+            if inference._destination(db, self.queue, self.actor, target,
+                                      escalation=target == self.q.escalation) != route:
                 raise tools.Obsolete
         if any(tools.local_only(v) for v in (self.q.query, self.q.topic, self.q.branch) if v):
             raise tools.Obsolete
@@ -136,7 +137,7 @@ class Investigation:
             raise ledger.BudgetExceeded
         with self.store.db(True) as db:
             self._current(db)
-            role, model = inference._destination(db, self.queue, self.actor, target)
+            role, model = inference._destination(db, self.queue, self.actor, target, escalation=cloud)
             self.destinations[target] = role, model
             limits = policy.read(db, self.who)
             reserve = models.allowance(role, model.model, message, model)

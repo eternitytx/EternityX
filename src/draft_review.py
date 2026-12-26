@@ -630,7 +630,7 @@ def wanted(db, who, queue, ids, *, enroll=False):
                 if (not devices[client] or (item["status"] == "draft" and not devices[client].covers(item))
                         or (item["status"] != "draft" and not astra)):
                     continue
-            if not private_review.eligible(db, who, item, enroll=enroll, can_escalate=not routine or bool(astra)):
+            if not private_review.eligible(db, who, item, enroll=enroll, route=devices[client] if routine else None):
                 continue
         elif item["status"] != "draft" or db.execute(
                 "SELECT 1 FROM draft_checks WHERE note=?", (item["id"],)).fetchone():

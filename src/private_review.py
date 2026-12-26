@@ -198,12 +198,12 @@ def request_recheck(db, who, queue, uid, previous):
     return True
 
 
-def eligible(db, who, n, *, enroll=False, can_escalate=True):
+def eligible(db, who, n, *, enroll=False, route=None):
     """A delivery cannot re-open an arbitrary prior review, privacy hold or manual archive."""
     import draft_review
     uid = n["id"]
     prior = journal.last(db, who, uid)
-    if prior and prior["outcome"] == "escalation" and not can_escalate:
+    if prior and prior["outcome"] == "escalation" and route and not route.can_resume(db, who, prior):
         return False
     appeal = False
     if enroll:
