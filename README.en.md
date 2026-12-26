@@ -69,6 +69,8 @@ Issue a separate credential for each client in Studio. Use the same identity and
 
 The [Codex plugin](docs/codex-plugin.md) supports a paired profile or a companion install alongside existing MCP and hooks. Hermes keeps its own configuration. Studio prepares graph snapshots in the background and reuses unaffected project and branch relationships. A ready snapshot travels with the initial workspace response.
 
+Studio Ask supports [optional LAN inference](docs/ask-routes.md#studio-单次语义核对). Confirm each request to let a local model rank authorized records and distinguish outstanding work from completed tasks. Local-only searches stay on the server. A failed LAN request never switches to a cloud provider.
+
 ## What does EternityX remember?
 
 **When you ask**, keyword and vector search run locally first. Automatic retrieval supplies up to four relevant memories and skips recognized conflicts. To opt out for a turn, say “Do not save or retrieve memories this turn.”

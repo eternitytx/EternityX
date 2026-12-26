@@ -183,6 +183,58 @@ class AskTests(unittest.TestCase):
                     if branch == "plan":
                         self.assertIn("无法确认已完成验收", result["answer"])
 
+    def test_confirmed_label_cannot_supply_an_action_or_change_its_object(self):
+        for branch, stage, question, evidence in (
+                ("report", "accepted", "验收通过了吗？", "验收报告已完成，客户还没来看。"),
+                ("object", "accepted", "验收通过了吗？", "周五已完成验收材料。"),
+                ("missing", "accepted", "验收通过了吗？", "客户已签字。工作已完成。"),
+                ("receipt", "accepted", "验收通过了吗？", "验收回执 run-55"),
+                ("release", "released", "上线了吗？", "上线申请已通过。"),
+                ("test", "tested", "测试通过了吗？", "测试用例已完成。"),
+                ("delivery", "implemented", "交付了吗？", "已完成交付清单。")):
+            with self.subTest(stage=stage, evidence=evidence):
+                self.project("记录", evidence, stage, evidence, branch=branch, certainty="confirmed")
+                answer = self.ask(question, topic="青枫", branch=branch)
+                self.assertTrue(answer["needs_review"])
+                self.assertEqual(answer["sources"][0]["stage"], "unknown")
+                self.assertNotIn("本人确认", answer["answer"])
+                self.assertNotIn("排期原文", answer["answer"])
+
+    def test_milestone_results_stay_with_their_subject_and_visible_clause(self):
+        receipt = "一期验收报告周五下午三点已完成。二期验收已经通过。"
+        self.project("验收", receipt, "accepted", receipt, certainty="confirmed")
+        for query in ("一期验收通过了吗？", "一期几点验收？"):
+            with self.subTest(query=query):
+                answer = self.ask(query, topic="青枫")
+                self.assertTrue(answer["needs_review"])
+                self.assertNotIn("本人确认", answer["answer"])
+                self.assertNotIn("排期原文", answer["answer"])
+        result = self.ask("二期验收通过了吗？", topic="青枫")
+        self.assertFalse(result["needs_review"])
+        self.assertEqual(result["sources"][0]["stage"], "accepted")
+
+    def test_quoted_claim_requires_a_visible_predicate_and_same_version(self):
+        proof = "v2.1 验收已按计划完成。"
+        quote = "v2.1 验收资料已完成。"
+        full = proof + quote
+        hidden = ask.assess("accepted", "accepted", "confirmed", quote, full, full)
+        self.assertEqual(hidden, ("unknown", None, "uncertain"))
+        for version, result in (("v2.1", "conflict"), ("v2.2", "actual")):
+            with self.subTest(version=version):
+                correction = version + " 验收未通过。"
+                stage, _, claim = ask.assess("accepted", "accepted", "confirmed", proof, proof, correction)
+                self.assertEqual(claim, result)
+                self.assertEqual(stage, "accepted" if result == "actual" else "unknown")
+
+    def test_body_must_support_the_identified_receipt_for_the_same_event(self):
+        for branch, body in (("empty", "收到材料。"), ("other", "二期验收通过。"),
+                             ("same", "一期验收通过。")):
+            self.project("回执", body, "accepted", "一期验收回执 run-53", branch=branch, certainty="confirmed")
+            with self.subTest(branch=branch):
+                answer = self.ask("一期验收通过了吗？", topic="青枫", branch=branch)
+                self.assertEqual(answer["needs_review"], branch != "same")
+                self.assertEqual(answer["sources"][0]["stage"], "accepted" if branch == "same" else "unknown")
+
     def test_topic_is_a_scope_not_a_question_constraint(self):
         for topic in ("预算管理", "昨日票价", "2026-08-01 办公地点", "几点上线"):
             todo = self.project("登记", "待办：联系设计师。", "unknown", "", topic=topic)

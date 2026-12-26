@@ -10,10 +10,11 @@ from typing import Literal, NamedTuple
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 import agent_tools as tools
+import ask_categories as categories
 import ask_routes as routes
 import ask_safe
+from ask_facts import _claim, _event, _same_event, _timed, assess
 from ask_trace import Trace
-import project_evidence
 import ranking
 
 
@@ -49,32 +50,9 @@ _INTENT = {
 # A release plan is a subject, not a request to confirm a release.
 _RELEASE_PLAN = re.compile(r"(?:上线|发布)的?(?:计划|安排)|(?:计划|安排)(?:上线|发布)")
 _MILESTONES = {"accepted", "tested", "released", "implemented"}
-_SCHEDULED = re.compile(r"排期|安排|定于|定在|改到|改为|改至|暂定|预计|计划|每(?:周|星期|月|天|日)|"
-                        r"将于|拟于|预定|原定|准备|打算|即将|将要|将会|(?:拟|将|待)(?:在|完成|通过|验收|测试|上线|发布)|"
-                        r"明(?:天|日|早|晚|年)|后天|下(?:个)?(?:周|星期|礼拜|月|季度)")
 _UNSET = re.compile(r"取消|作废|尚未|未定|待定|不再|暂缓|延期|推迟|改期|原定|已完成|已通过|[?？]")
-_RESULT = re.compile(r"已(?:经)?(?:于|验收|发布|上线|实现|交付|部署)|通过|完成|成功|合格|回执|签收|签字")
-_DENIAL = re.compile(r"(?:没(?:有)?|未)(?:能|过|验收|完成|通过|上线|发布|测试|交付|实现)|不(?:合格|予通过|通过|达标)|"
-                     r"暂缓|延期|推迟|改期|取消|作废|撤回|撤销|驳回|拒绝|失败|回滚")
-_OTHER_STAGE = re.compile(r"验收|测试|验证|回归|发布|上线|实现|开发|部署|投产|交付")
-_CLAUSES = re.compile(r"[,，。;；!！\n]|(?:但是|但|然而|不过|而)(?=[^，。；\n]{0,12}(?:验收|测试|验证|发布|上线|交付|实现))")
-_PHASE = re.compile(r"第?([\d〇零一二三四五六七八九十百两]+(?:期|轮|批|阶段|版))")
-_DAY = re.compile(r"(?:周|星期|礼拜)([一二三四五六日天])|(?:昨|今|明|后)天")
-_LINK = re.compile(r"(?:随后|稍后|后来|后续|现在|目前|实际|结果|最终|结论|原定|已经|依然|仍然|本次|排期|计划|"
-                   r"[该此现已又被也仍后但却再并才还的\s])*")
 _HABIT = re.compile(r"习惯(?=是|如何|怎样|什么|[?？]|$)")
 _ROUTINE = re.compile(r"习惯|偏好|通常|总是|一般会|固定|定期|每(?:次|隔|天|日|周|月|年|星期)")
-# These are questions about a category within a subject, not subject keywords
-# or requests to certify an implementation. Keep any preceding subject intact.
-_CATEGORY = re.compile(
-    r"(?:(?:还有|有)?哪些(?P<todo>待办)(?:事项)?|(?:最近|最新)?有哪些(?P<decision>决定|决策)|"
-    r"(?:上次)?(?:约定的)?(?P<scope>交付范围)是什么)\s*[?？]?$"
-)
-_CATEGORY_TEXT = {
-    "todo": re.compile(r"(?<!无)(?<!没有)(?<!完成)待办(?!(?:事项|清单|列表)?[\s:：]*(?:无|暂无|已完成|已清空|清零))"),
-    "decision": re.compile(r"(?<!未)(?<!没有)(?:决定|决策)(?![?？])|敲定|确定采用"),
-    "scope": re.compile(r"交付的?(?:范围|内容|清单)|约定[^，,。；;\n]{0,20}交付"),
-}
 _FILLER = re.compile(
     r"请问|告诉我|帮我|找一下|关于|我们|我的|之前|现在|(?:最近|最新)(?:一次)?|到底|有没有|是不是|是否|"
     r"是怎样|是什么|在哪里|什么时候|什么|哪些|哪个|如何|怎么|怎样|多少|哪里|情况|进度|到了哪一步|了吗|了没|的|吗|呢|"
@@ -107,63 +85,6 @@ class _Hit(NamedTuple):
 
     def order(self):
         return not self.weak, self.matches_stage, self.relevance + self.hybrid, self.updated, self.source["id"]
-
-
-def _names(stage, clause):
-    # 完成 in “测试完成” describes that test, not the implementation.
-    if stage == "implemented" and _OTHER_STAGE.search(clause):
-        return re.search(r"实现|交付|开发", clause)
-    return re.search(_INTENT[stage], clause)
-
-
-def _when(clause, clock=False):
-    if clock:
-        return routes._CLOCK_VALUE.search(ranking.normalize(clause))
-    return routes._TIME_EVIDENCE.search(clause) or tools._DATE.search(clause)
-
-
-def _outcome(clause):
-    clause = re.sub(r"按(?:照)?(?:既定|原)?计划", "", clause)
-    if project_evidence._NEGATIVE.search(clause) or _DENIAL.search(clause):
-        return "negative"
-    if _SCHEDULED.search(clause) or project_evidence._PENDING.search(clause):
-        return "planned"
-    if project_evidence._UNCERTAIN.search(clause):
-        return "uncertain"
-    if _RESULT.search(clause):
-        return "actual"
-    # A bare time attached to a milestone describes a slot, not a receipt.
-    return "planned" if _when(clause) else ""
-
-
-def _claim(stage, text, *, tagged=False):
-    """A receipt can omit the milestone name, but cannot certify another one."""
-    state = ""
-    active = False
-    implicit = tagged and not _OTHER_STAGE.search(text)
-    for clause in _CLAUSES.split(text):
-        if not clause.strip():
-            continue
-        if not implicit and not _names(stage, clause):
-            active = active and not _OTHER_STAGE.search(clause)
-            if active and _DENIAL.match(clause, _LINK.match(clause).end()):
-                return "negative"
-            continue
-        active = True
-        outcome = _outcome(clause)
-        if outcome == "negative":
-            return outcome
-        if outcome == "actual" or not state:
-            state = outcome
-    if not state and not active and tagged:
-        return "uncertain"
-    return state
-
-
-def _timed(stage, text, clock=False, outcome=None):
-    return any(_names(stage, clause) and _when(clause, clock)
-               and (not outcome or _outcome(clause) == outcome)
-               for clause in _CLAUSES.split(text))
 
 
 def _excerpt(text, words, chunk=None, *, negative=None, signals=routes.signals, references=None, supports=None):
@@ -204,7 +125,7 @@ def _excerpt(text, words, chunk=None, *, negative=None, signals=routes.signals, 
 
 
 def _matches(rows, c, question, words, stage, plan, habit, policy, passages, mixed, *, signals, trace,
-             linked=False, deployment="", category=None, timing=False):
+             linked=False, deployment="", category=None, timing=False, tasks=None):
     codes = {word for word in words if routes._CODE.fullmatch(word)}
     names = routes.named_terms(question, words)
     required = words if category else codes | names
@@ -244,13 +165,13 @@ def _matches(rows, c, question, words, stage, plan, habit, policy, passages, mix
                                and _claim(stage, text, tagged=meta.get("stage") == stage) == "negative")
 
     def categorized(text):
-        return _CATEGORY_TEXT[category].search(text) and (not constraints or constraints(text))
+        return categories.DIRECT[category].search(text) and (not constraints or constraints(text))
 
     for row, meta in rows:
         supports = constraints
         if milestone_time:
             supports = timed_or_denied
-        elif category and not (category == "decision" and
+        elif category in categories.DIRECT and not (category == "decision" and
                                (row["kind"] == "decision" or meta.get("stage") == "decided")):
             supports = categorized
         weight = policy.weight(row["id"])
@@ -264,7 +185,7 @@ def _matches(rows, c, question, words, stage, plan, habit, policy, passages, mix
             trace.rejected["condition"] += 1
             continue
         if ask_safe.has_location(row["body"]):
-            if deployment or linked or not c["private"] or row["scope"] != "private" or row["owner"] != c["user"]:
+            if tasks or deployment or linked or not c["private"] or row["scope"] != "private" or row["owner"] != c["user"]:
                 trace.rejected["protected"] += 1
                 continue
             excerpt = ask_safe.extract(
@@ -349,6 +270,20 @@ def _matches(rows, c, question, words, stage, plan, habit, policy, passages, mix
         fields = (use_proof, not use_proof) if evidence else (False,)
         inventory = False
         literal = ""
+        if tasks:
+            # Read the entire authorized note and receipt before quoting. A
+            # word in the title or a cropped status is not sufficient.
+            def applicable(sentence):
+                text = row["title"] + "\n" + sentence
+                return (eligible(text) and (not constraints or constraints(text))
+                        and required <= signals(text + " " + meta.get("topic", "")))
+
+            task = tasks.inspect(row, meta, semantic=bool(passage and passage.similarity >= .61),
+                                 supports=applicable, max_chars=_EXCERPT)
+            if not task.quote:
+                trace.rejected["evidence"] += 1
+                continue
+            literal, fields = task.quote, (task.proof,)
         if deployment and linked:
             record = routes.deployment_record(deployment, row["title"], row["body"], meta)
             if not record or len(record[2]) > _EXCERPT:
@@ -382,6 +317,18 @@ def _matches(rows, c, question, words, stage, plan, habit, policy, passages, mix
         else:
             trace.rejected["evidence"] += 1
             continue
+        if tasks:
+            source = dict(id=row["id"], revision=row["revision"], title=row["title"],
+                          excerpt=excerpt, client=row["client"], scope=row["scope"], kind=row["kind"],
+                          topic=meta.get("topic", ""), branch=meta.get("branch", ""), stage="unknown")
+            score = passage.score if passage else 0.
+            bonus = native.bonus if native else 0.
+            if not words:
+                relevance = .08 * (weight - 1) + .35 * policy.semantic * score
+            yield _Hit(False, relevance, row["updated"], source, None,
+                       use_proof, True, (), False, policy.semantic * bonus,
+                       frozenset(common), False, score)
+            continue
         # A matching body cannot verify a milestone whose own receipt
         # failed the query constraints (for instance a different run ID).
         certainty = meta.get("certainty")
@@ -393,31 +340,12 @@ def _matches(rows, c, question, words, stage, plan, habit, policy, passages, mix
         if partial_date:
             # The year must not be inferred from a month and day.
             weak = True
-        milestone = stage if stage in _MILESTONES else actual
-        claim = _claim(milestone, excerpt, tagged=actual == milestone) if milestone in _MILESTONES else ""
-        if actual in _MILESTONES:
-            # A confirmed field can itself be a plan. Check the full receipt
-            # before accepting a cropped passage, and respect explicit denials.
-            receipt = claim if actual == milestone and excerpt == evidence else _claim(actual, evidence, tagged=True)
-            body = receipt if row["body"] == evidence else _claim(actual, row["body"], tagged=True)
-            if ("negative" in (body, receipt) and body != receipt and
-                    not _same_event(_event(actual, evidence), _event(actual, row["body"]))):
-                body = ""
-            if {body, receipt} == {"actual", "negative"}:
-                receipt = "conflict"
-            elif body == "negative" or (not receipt and body == "planned"):
-                receipt = body
-            # A completed milestone in another clause does not establish the
-            # hour of completion. The only clock may belong to its earlier plan.
-            if (milestone_time and actual == stage and receipt == "actual"
-                    and not _timed(stage, excerpt, clock, outcome="actual")):
-                receipt = "uncertain"
-            if not receipt and stage == actual:
-                receipt = "uncertain"
-            if receipt and receipt != "actual":
-                if actual == milestone:
-                    claim = receipt
-                actual, certainty = "unknown", None
+        milestone = stage if stage in _MILESTONES else None
+        actual, certainty, claim = assess(
+            milestone, actual, certainty, excerpt, evidence, row["body"],
+            subject=_FILLER.sub(" ", query) if milestone else "", topic=meta.get("topic", ""),
+            timing=milestone_time, clock=clock,
+        )
         source = dict(id=row["id"], revision=row["revision"], title=row["title"],
                       excerpt=excerpt,
                       client=row["client"], scope=row["scope"], kind=row["kind"],
@@ -451,30 +379,6 @@ def _diverse(hits, limit):
         chosen.append(best)
         pending.remove(best)
     return chosen
-
-
-def _event(stage, text, heading="", topic=""):
-    """Compare only the named milestone. Missing detail is not disagreement."""
-    text = ranking.normalize(text)
-    clause = next((part for part in _CLAUSES.split(text) if _names(stage, part)), text)
-    prefix = clause[:match.start()] if (match := _names(stage, clause)) else ""
-    prefix = prefix.removeprefix(ranking.normalize(topic))
-    prefix = routes._TIME_EVIDENCE.sub(" ", tools._DATE.sub(" ", _PHASE.sub(" ", prefix)))
-    prefix = _SCHEDULED.sub(" ", routes._CODE.sub(" ", prefix))
-    prefix = re.sub(r"项目|已经|没有|已|未|没|于|原定|后来|随后|按计划|实际|现已|通过|完成|在|每|的|将|定|按", " ", prefix)
-    # Retrieval tokens omit single characters. Here 甲 and 乙 may name two
-    # different objects even when both receipts have exactly the same hour.
-    subject = set(re.findall(r"[a-z0-9]+|[\u3400-\u9fff]+", prefix))
-    heading = ranking.normalize(heading)
-    phase = _PHASE.findall(clause) or _PHASE.findall(heading)
-    codes = routes._CODE.findall(clause) or routes._CODE.findall(heading)
-    day = _DAY.search(clause)
-    date = {d for d in routes.dates(clause) if routes._FULL_DAY.fullmatch(d)}
-    return (set(phase), set(codes), date, {day[1] or day[0]} if day else set(), subject)
-
-
-def _same_event(a, b):
-    return all(not x or not y or x & y for x, y in zip(a, b))
 
 
 def _milestone_hits(pool, stage, limit, latest, *, final):
@@ -653,7 +557,7 @@ def _expand(db, c, allowed, screen, hits, limit, trace, *, deployment=""):
         frontier = following
 
 
-def collect(store, c, p: Request):
+def collect(store, c, p: Request, *, observations=None):
     if c["access"] not in ("read", "write", "studio") or (p.topic and not c["private"]):
         raise PermissionError("缺少查询该范围的权限")
     if any(tools.sensitive(value) for value in (p.query, p.topic, p.branch) if value):
@@ -662,16 +566,12 @@ def collect(store, c, p: Request):
     # Only the older starter templates unambiguously prepend the topic.
     # In a typed question the same text can be the attribute or action itself
     # (预算是多少？ / 验收通过了吗？). Keep that question for all filters.
-    question = p.query
+    question, tail = categories.question_text(p.query, p.topic)
     topic = ranking.normalize(p.topic)
     query = ranking.normalize(question)
-    tail = query if _CATEGORY.fullmatch(query) else query.removeprefix(topic).strip()
-    if topic and query != tail and _CATEGORY.fullmatch(tail):
-        question = tail
-        query = tail
     window = routes.requested_window(query)
     focus = query if any(re.fullmatch(pattern, topic) for pattern in _INTENT.values()) else tail
-    starter = _CATEGORY.search(focus)
+    starter = categories.STARTER.search(focus)
     category = starter.lastgroup if starter else None
     if starter:
         focus = focus[:starter.start()]
@@ -713,7 +613,7 @@ def collect(store, c, p: Request):
             steps[0] += "，本次未检索，返回 0 条"
             return _empty(steps, window.label() + "。")
     vectors = []
-    if store.encoder and words and mode != "fast":
+    if store.encoder and (words or category) and mode != "fast":
         vectors.append(store.encoder.encode(question))
         if mode in ("deep", "explore") and focus and focus != query:
             vectors.append(store.encoder.encode(focus))
@@ -732,10 +632,11 @@ def collect(store, c, p: Request):
         mixed = routes.mixed(db, store, allowed, question, vectors, policy, _MAX_CANDIDATES)
         anchors = {"上线", "发布"} if plan and not words else words
         rows = routes.rows(db, allowed, anchors, passages.keys() | mixed.keys(), topic=bool(p.topic))
+        tasks = categories.Tasks() if category == "todo" else None
         screen = partial(_matches, c=c, question=question, words=words, stage=stage, plan=plan,
                          habit=habit, policy=policy, passages=passages, mixed=mixed,
                          signals=routes.probes(store, words, routes.signals), trace=trace,
-                         deployment=deployment, category=category, timing=timing)
+                         deployment=deployment, category=category, timing=timing, tasks=tasks)
         groups = set()
         weak_groups = set()
 
@@ -757,6 +658,8 @@ def collect(store, c, p: Request):
             hits = nlargest(1, candidates(), key=lambda h: (not h.weak, h.matches_stage, h.updated, h.source["id"]))
         else:
             hits = _unique(candidates(), _MAX_CANDIDATES, trace, milestone=milestone, latest=latest)
+        if tasks:
+            hits = [hit for hit in hits if tasks.open(hit)]
         trace.search_time = trace.checkpoint()
         if len(groups) > 1 or (hits and hits[0].weak and len(weak_groups) > 1):
             return trace.finish(_empty(steps, "命中不同主题或分支，请指定主题和分支后再查询。"), reason="需先明确主题或分支")
@@ -776,6 +679,18 @@ def collect(store, c, p: Request):
             trace.paths = routes.citation_paths(selected)
         if deployment and not trace.paths:
             return trace.finish(_empty(steps, "本次未找到可完整引用的服务部署路径。"), reason="缺少完整路径或引用名额")
+    if tasks:
+        lines = ["以下事项是否仍需处理，请核对原文。"]
+        for i, hit in enumerate(selected, 1):
+            field = "证据" if hit.proof else "原文"
+            lines.append(f'[{i}] 待核对线索 · {field}「{hit.source["excerpt"]}」')
+        return trace.finish(dict(answer="\n".join(lines), sources=[h.source for h in selected],
+                                 steps=steps, needs_review=True), selected)
+    if observations is not None:
+        # These facts stay in process. A second opinion must not hide a
+        # conflicting source just because the requested display limit is one.
+        observations.update({(h.source["id"], h.source["revision"]): h.claim
+                             for h in hits if h.claim and not h.weak})
     result = _answer(hits, selected, steps, intents, plan, timing)
     if trace.paths:
         result["answer"] += "\n显式关联路径 " + "、".join(trace.paths) + "。箭头表示记录中的关联方向。"

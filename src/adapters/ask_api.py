@@ -59,7 +59,7 @@ class LocalAnswer(BaseModel):
     needs_review: bool
 
 
-def collect(store, actor, arguments):
+def collect(store, actor, arguments, *, observations=None):
     if actor["access"] not in ("read", "write", "studio") or (arguments.get("topic") and not actor["private"]):
         raise ask.AskError("unauthorized")
     try:
@@ -71,7 +71,8 @@ def collect(store, actor, arguments):
             body.pop("depth", None)
         question = agent_ask.Request(**body)
         with local_scan():
-            result = agent_ask.collect(store, actor, question)
+            options = {} if observations is None else {"observations": observations}
+            result = agent_ask.collect(store, actor, question, **options)
         return ask.checked(result, body, private=bool(actor["private"]))
     except ModuleNotFoundError as exc:
         if exc.name == "agent_ask":

@@ -448,7 +448,7 @@ class Passage:
         return max(self.similarity, self.title - .08)
 
 
-def semantic(db, store, allowed, vectors, policy, cap):
+def semantic(db, store, allowed, vectors, policy, cap, *, minimum=.45):
     """Score authorized current vectors in one pass, including zero-overlap notes."""
     if not vectors or not policy.semantic:
         return {}
@@ -468,7 +468,7 @@ def semantic(db, store, allowed, vectors, policy, cap):
                 body = scores[start + 1:offset, 0]
                 chunk = int(body.argmax()) if size > 2 else 0
                 passage = Passage(float(body[chunk]), float(scores[start, 0]), chunk)
-                if math.isfinite(passage.score) and passage.score >= .45:
+                if math.isfinite(passage.score) and passage.score >= minimum:
                     yield uid, passage
 
     return dict(nlargest(cap, stream(), key=lambda pair: (pair[1].score, pair[0])))

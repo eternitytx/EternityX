@@ -12,6 +12,7 @@ import agent_policy as policy
 import agent_queue as jobs
 import agent_tools as tools
 import keeper_state as state
+import ask_inference
 from adapters import ask_api
 from adapters.eternityx.ask import AskError
 from memory import new_id, stamp
@@ -26,7 +27,9 @@ def report(db, who):
     rows = []
     for raw in db.execute(
         """SELECT l.day,l.provider,COALESCE(d.returned_model,l.model) model,l.project,
-        CASE WHEN pc.kind='question' THEN '图片问答' WHEN pc.kind='index' THEN '图片识别'
+        CASE WHEN l.job LIKE 'ask-lan-%' THEN '局域网问记忆'
+             WHEN l.job LIKE 'ask-astra-%' THEN '语义问记忆'
+             WHEN pc.kind='question' THEN '图片问答' WHEN pc.kind='index' THEN '图片识别'
              WHEN e.id IS NOT NULL THEN '自动记忆'
              WHEN m.job IS NOT NULL THEN '全局整理 · ' || m.task ELSE COALESCE(j.goal,'unknown') END goal, count(*) calls, sum(l.status='ok') ok,
         sum(input_tokens) inputs,sum(output_tokens) outputs,
@@ -41,7 +44,7 @@ def report(db, who):
     ):
         row = dict(raw, cost=None)
         rate = getattr(limits, row["provider"])
-        if not row["missing"] and rate.input_rate is not None and rate.output_rate is not None:
+        if row["goal"] != "局域网问记忆" and not row["missing"] and rate.input_rate is not None and rate.output_rate is not None:
             row["cost"] = round(
                 (row["inputs"] * rate.input_rate + row["outputs"] * rate.output_rate) / 1e6,
                 6,
@@ -58,7 +61,7 @@ def provider_health(db, who, providers):
             """SELECT d.started, l.status, d.returned_model, d.diagnostic
                FROM agent_ledger l LEFT JOIN agent_dispatch d
                ON d.job=l.job AND d.provider=l.provider
-               WHERE l.project=? AND l.owner=? AND l.provider=?
+               WHERE l.project=? AND l.owner=? AND l.provider=? AND l.job NOT LIKE 'ask-lan-%'
                ORDER BY l.seq DESC LIMIT 1""",
             (*who, key),
         ).fetchone()
@@ -102,16 +105,17 @@ def overview(db, queue, actor):
         usage=policy.overview(db, who, providers)["usage"],
         providers=models.describe(providers),
         automation=state.settings(db, who, providers),
+        ask_models=ask_inference.options(db, queue, actor),
         clients=state.clients(db, who),
         optimization=adaptation.tune(db, actor),
     )
 
 
-def local(store, actor, question):
+def local(store, actor, question, *, observations=None):
     import adaptation
 
     start = time.monotonic()
-    result = ask_api.collect(store, actor, question.model_dump())
+    result = ask_api.collect(store, actor, question.model_dump(), observations=observations)
     if actor["private"]:
         with store.db() as db:
             if not db.execute(
@@ -300,6 +304,7 @@ def command(queue, actor, payload):
         "overview",
         "usage.report",
         "consult",
+        "semantic",
         "evolution.overview",
         "evolution.impact",
         "atlas.tree",
@@ -325,7 +330,7 @@ def command(queue, actor, payload):
             if not read:
                 state.record(db, who, "管家操作", op)
             return result
-        if op != "consult":
+        if op not in ("consult", "semantic"):
             fields = {
                 "overview": (),
                 "usage.report": (),
@@ -376,11 +381,14 @@ def command(queue, actor, payload):
                 state.record(db, who, "目标", "已完成一个目标。")
             return overview(db, queue, actor)
     try:
-        question = ask_api.ConsultQuestion.model_validate(
+        schema = ask_inference.Question if op == "semantic" else ask_api.ConsultQuestion
+        question = schema.model_validate(
             {k: v for k, v in payload.items() if k != "op"}
         )
     except ValidationError:
         raise ValueError("请检查问题内容、范围及深度。") from None
+    if op == "semantic":
+        return ask_inference.run(queue, actor, question)
     return consult(queue, actor, question)
 
 

@@ -240,6 +240,11 @@ def role_payload(role, model, message):
     if isinstance(model,Connection):
         body.pop("thinking",None)
         body.pop("reasoning",None)
+    if isinstance(model, Connection) and model.key_path.startswith("lan-"):
+        # Charge the actual schema and framing to the same per-task budget.
+        body.update(temperature=0, chat_template_kwargs={"enable_thinking": False},
+                    response_format={"type": "json_schema", "json_schema": {
+                        "name": "evidence", "strict": True, "schema": message["brain_schema"]}})
     return wire,body
 
 

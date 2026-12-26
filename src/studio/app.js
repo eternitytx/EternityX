@@ -138,7 +138,7 @@ async function api(path, body, method = body ? "POST" : "GET", stillCurrent, can
     redirect: "error",
     cache: "no-store",
     signal: cancelSignal || AbortSignal.timeout(
-      path === "studio/caretaker" && body?.op === "consult" ? 90000 :
+      path === "studio/caretaker" && ["consult", "semantic"].includes(body?.op) ? 90000 :
       path === "studio/automation" && ["astra_full","astra_reasons","suggestions"].includes(body?.op) ? 60000 :
       path === "studio/state" && !store ? 60000 :
       path === "studio/caretaker" && body?.op === "graph.snapshot" ? 60000 :

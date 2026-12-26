@@ -60,3 +60,21 @@ PYTHONPATH=src:tests python -B tests/benchmark_ask_routes.py --model "$ETERNITYX
 PYTHONPATH=src:tests python -B tests/benchmark_ask_routes.py --model "$ETERNITYX_MODEL" --challenge
 PYTHONPATH=src:tests python -B tests/benchmark_ask_mix.py --model "$ETERNITYX_MODEL" --modules agent_ask
 ```
+
+## Studio 单次语义核对
+
+在「问记忆」里选好项目和分支。点「本地查询」只在服务所在的机器上检索。已配置局域网模型时，还可以点「局域网模型」并确认这一次发送的范围。极速模式只查本机。云端咨询需要另行授权。局域网模型不可用时保留本机结果，不会切换供应商。
+
+模型接收问题和同一范围内至多 8 条获准发送的私人记录，输入材料按完整条目限制在 2,000 字符内。包含标题、正文，局域网核对还可包含项目档案里的依据。个人决定的附加字段、客户端标识、项目名字段、记录 ID 和授权信息留在服务端。已标记仅本机、含受保护信息、非当前版本或其他身份的记录不会作为模型材料。局域网请求使用中间档的预算，记录返回模型、耗时和用量。后台整理、自动学习、MCP 的纯本地提问和已有云端开关保持各自的授权。
+
+每条候选都需要模型给出判断。Studio 按原文显示对应版本的引用，保留矛盾和不确定性。模型不能创建或批准记忆。服务会在发送前和回答前重新核对权限与版本。若内容或授权中途发生变化，请重新查询。
+
+### 安装与撤销
+
+在服务端使用运行 EternityX 的账号、Python 环境和同一配置目录。从仓库的 `src` 目录运行。以下示例使用回环地址，请把端口及模型标识换成自己服务公布的值。端点需要支持带身份验证的模型目录、Chat Completions 和 JSON Schema 结构化输出。按终端提示输入凭据，不要放进命令行参数。
+
+```sh
+python -B -m ask_lan --base http://127.0.0.1:8000/v1 --model your-model-id
+```
+
+仅支持固定的回环或内网 IPv4，内网优先使用证书有效的 HTTPS。若在可信内网显式加上 `--allow-lan-http`，问题、原文和鉴权信息均会明文传输。连接随当前身份和项目加密保存。重新配置后刷新 Studio，旧页面不能向新地址发送请求。撤回绑定用 `python -B -m ask_lan --remove`。

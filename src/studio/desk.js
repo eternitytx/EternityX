@@ -684,6 +684,11 @@ window.eternityxDesk = function (initial = "home", target = {}) {
   }
   // LocalAnswer exposes routing as keeper steps. Consent alone never proves dispatch.
   function routeLabel(turn) {
+    if (turn.lan) {
+      const attempt = arr(turn.steps).find(t => /^lan · [a-z_]+ · [0-9]+ ms$/.test(t));
+      if (!attempt) return "仅本机 · 未调用模型";
+      return attempt.startsWith("lan · ok · ") ? "局域网模型已核对" : "局域网模型未完成 · 保留本机结果";
+    }
     if (!turn.cloud) return "仅本地 · 未发云";
     const steps = arr(turn.steps).filter((t) => typeof t === "string");
     const calls = steps.filter((t) => /^(flash|astra) · [a-z_]+ · [0-9]+ ms$/i.test(t));
@@ -732,6 +737,7 @@ window.eternityxDesk = function (initial = "home", target = {}) {
     if (askScope && !topic) options.push([askScope, "原范围已变化，请重新选择"]);
     const allowed = model.automation?.cloud === true && depth !== "fast";
     if (!allowed) cloud = false;
+    const middle = depth !== "fast" && !cloud && model.ask_models?.middle;
     return `<div class="dk-row"><h3>问记忆</h3>${btn("console", "选择原文提问", "ScanLine", "ask")}</div>
       <div class="dk-talk">${
         conversation
@@ -761,8 +767,9 @@ window.eternityxDesk = function (initial = "home", target = {}) {
       <textarea aria-label="问题" name="query" minlength="2" maxlength="400" required rows="3" placeholder="例如，离线地图的交付范围是什么？">${esc(draft)}</textarea>
       <div class="dk-actions">${select("depth", "检索深度", Object.entries(depths), depth)}
       <label><input name="cloud" type="checkbox" ${cloud ? "checked" : ""} ${allowed ? "" : "disabled"}> 云端咨询</label>
-      <button class="primary">${cloud ? "确认咨询" : "本地查询"}</button></div>
-      <small>${depth === "fast" ? "极速只查本地。" : !allowed ? "本空间未开启云端咨询。" : cloud ? "服务端按授权范围选取材料，可能产生费用。" : "当前仅查本地。"} 每次单独提问，离开对话页后清空本页对话。</small></form>
+      <button class="primary">${cloud ? "确认咨询" : "本地查询"}</button>
+      ${middle ? `<button type="submit" name="lanAsk">局域网模型 · ${safe(middle.model)}</button>` : ""}</div>
+      <small>${depth === "fast" ? "极速只查本地。" : middle ? "本地查询仅查本机。局域网模型需单次确认，不自动转云端。" : !allowed ? "本空间未开启云端咨询。" : cloud ? "服务端按授权范围选取材料，可能产生费用。" : "当前仅查本地。"} 每次单独提问，离开对话页后清空本页对话。</small></form>
       ${conversation.length ? btn("clearChat", "清空对话", "X") : ""}`;
   }
   const views = {
@@ -950,7 +957,7 @@ window.eternityxDesk = function (initial = "home", target = {}) {
       if (live()) panel.focus({ preventScroll: true });
     }
   }
-  async function ask(data) {
+  async function ask(data, lan = false) {
     const query = data.query.trim();
     const scope = askScopes().get(askScope);
     if (askScope && !scope) return message("检索范围已变化，请重新选择项目。", true);
@@ -963,23 +970,30 @@ window.eternityxDesk = function (initial = "home", target = {}) {
     }
     if (query.length < 2) return message("请输入至少两个字。", true);
     const online = depth !== "fast" && model.automation?.cloud === true && !!data.cloud;
-    if (
-      online &&
-      !confirm("本次咨询可能向云端发送问题和服务端从已授权材料中选出的内容，可能产生费用。继续吗？")
-    )
-      return;
+    const chosen = lan ? model.ask_models?.middle : online && model.ask_models?.advanced;
+    if (online && model.ask_models && !chosen) return message("云端授权已变化，请刷新后重试。", true);
+    if (lan && (!chosen || online || depth === "fast")) return message("模型或范围已变化，请重新选择。", true);
+    if (lan && !confirm(
+      `本次向局域网模型 ${chosen.model} 发送问题及同一范围内最多 8 条私人记忆的标题、正文和依据。` +
+      (chosen.plaintext ? "局域网 HTTP 传输未加密。" : "") +
+      "仅本机的资料不会发送。是否继续？"
+    )) return;
+    if (online && !confirm(
+      `本次向云端${chosen ? " " + chosen.model : ""} 发送问题和获授权的候选材料，可能产生费用。是否继续？`
+    )) return;
     const n = ++seq;
     const form = find('[data-form="ask"]');
     form.inert = true;
-    message(online ? "正在咨询…" : "正在检索…");
+    message(lan ? "正在通过局域网核对原文…" : online ? "正在咨询…" : "正在检索…");
     try {
       const fields = { query, ...scope, ...(depth !== "auto" || online ? { depth } : {}) };
-      const result = online
-        ? await call("consult", fields, n)
-        : await api("ask", fields, "POST", () => live(n));
+      const result = chosen
+        ? await call("semantic", { ...fields, target: chosen.target, consent: true }, n)
+        : online ? await call("consult", fields, n)
+          : await api("ask", fields, "POST", () => live(n));
       if (!live(n)) return;
       if (typeof result?.answer !== "string") throw new Error();
-      conversation.push({ ...result, query, scope, depth, cloud: online });
+      conversation.push({ ...result, query, scope, depth, cloud: online, lan });
       draft = "";
       cloud = false;
       message("");
@@ -1238,7 +1252,7 @@ window.eternityxDesk = function (initial = "home", target = {}) {
           return changeStartup("preview", startPack.client, noteFor(data.note));
         return;
       case "ask":
-        return ask(data);
+        return ask(data, e.submitter?.name === "lanAsk");
       case "goal":
         if (data.text.trim()) return perform("goal.add", { text: data.text.trim() });
         return;
