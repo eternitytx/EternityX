@@ -117,6 +117,7 @@ def route_counts(db, who, clients, generation, last, checked):
         JOIN automation_lookup_grants g ON g.client=t.client AND g.project=t.project AND g.owner=t.owner
         JOIN agent_ledger l ON l.job=t.call AND l.project=t.project AND l.owner=t.owner
         WHERE t.project=? AND t.owner=? AND t.generation=? AND c.at>=g.granted
+          AND COALESCE(json_extract(r.statistics,'$.lookup.provider'),'')<>'lan'
           AND t.client IN (SELECT value FROM json_each(?)) AND t.received BETWEEN ? AND ?
         GROUP BY l.provider""", (*who, generation, json.dumps(clients),
                                  max(last+1, checked-retrieval_feedback.RETENTION), checked)):

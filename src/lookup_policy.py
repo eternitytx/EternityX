@@ -3,6 +3,7 @@
 import datetime
 import json
 import time
+from typing import NamedTuple
 
 import automation_policy as policy
 from memory import digest, new_id, stamp
@@ -86,7 +87,16 @@ def configure(db, queue, who, enabled):
                        (uid, *who, _eligible(db, queue, who, uid), new_id(), stamp()))
 
 
-def permit(db, queue, actor, call, query, branch, sent):
+class LanPermit(NamedTuple):
+    nonce: str
+    generation: int
+    hold: int
+    route_nonce: str
+    model: object
+    channel: str
+
+
+def permit(db, queue, actor, call, query, branch, sent, *, lan=False):
     """The authenticated session, paired source, installed keys and policy must all still agree."""
     if not actor.get("private") or actor.get("access") != "write" or not actor.get("id"):
         return None
@@ -98,7 +108,7 @@ def permit(db, queue, actor, call, query, branch, sent):
         WHERE t.call=? AND t.project=? AND t.owner=? AND t.client=?""", (call, *who, uid)).fetchone()
     if (not row or abs(int(time.time()) - row["received"]) > 15
             or policy.generation(db, who) != row["generation"]
-            or not row["binding"] or _eligible(db, queue, who, uid) != row["binding"]):
+            or not row["binding"] or not row["nonce"]):
         return None
     if actor.get("network") and not db.execute(
             "SELECT 1 FROM network_grants WHERE client_id=?", (uid,)).fetchone():
@@ -112,5 +122,20 @@ def permit(db, queue, actor, call, query, branch, sent):
     # A pre-consent request must not acquire rights by being delayed or replayed.
     if (sent < datetime.datetime.fromisoformat(row["granted"]).timestamp()
             or hold and sent < hold["resumed"] or abs(time.time() - sent) > 15):
+        return None
+    if lan:
+        import lan_control
+
+        # The LAN grant binds this exact deep-lookup row, generation, member,
+        # paired device and approved source. It confers no cloud capability.
+        route = lan_control.grant(db, queue, who, "recall", client=uid)
+        if not route:
+            return None
+        model, nonce, issued = route
+        if not model or not nonce or not (0 < issued <= sent):
+            return None
+        return LanPermit(row["nonce"], row["generation"], hold["version"] if hold else 0,
+                         nonce, model, row["channel"])
+    if _eligible(db, queue, who, uid) != row["binding"]:
         return None
     return row["nonce"], row["generation"], hold["version"] if hold else 0, row["channel"]

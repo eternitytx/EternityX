@@ -93,7 +93,7 @@ def summary(db, who, items):
     generation = policy.generation(db, who)
     recent = {item["id"]: item for item in items if item["evidence"]}
     totals = dict(reads=0, returned=0, linked=0, written=0, pending=0, hours=RETENTION // 3600,
-                  capacity=CAPACITY, local=0, flash=0, astra=0, supplemented=0, timeout=0,
+                  capacity=CAPACITY, local=0, lan=0, flash=0, astra=0, supplemented=0, timeout=0,
                   known_tokens=0, unknown_usage=0, alias=0, new=0, prior_absent=0, prior_returned=0)
     clients = db.execute("""SELECT client FROM learn_clients WHERE project=? AND owner=?
                             AND enabled=1 AND channel IN ('codex','hermes')""", who).fetchall()
@@ -119,9 +119,10 @@ def summary(db, who, items):
                 totals["reads"] += 1
                 totals["returned"] += bool(hits)
                 totals["alias"] += bool(r["alias"])
-                totals[r["provider"] or "local"] += 1
+                plan = json.loads(r["plan"] or "{}")
+                route = "lan" if r["provider"] and plan.get("provider") == "lan" else r["provider"]
+                totals[route or "local"] += 1
                 if r["provider"]:
-                    plan = json.loads(r["plan"] or "{}")
                     totals["supplemented"] += plan.get("added", 0) > 0
                     totals["timeout"] += plan.get("state") == "timeout"
                     totals["known_tokens"] += r["total_tokens"] or 0

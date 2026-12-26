@@ -2,6 +2,7 @@
 import base64
 from dataclasses import dataclass, field
 import hashlib
+import hmac
 import json
 from pathlib import Path
 import re
@@ -38,10 +39,26 @@ def owner(services):
     return hashlib.sha256(json.dumps(ref).encode()).hexdigest()
 
 
-def request(services, url, route, token, payload=None, *, proof=None, timeout=3):
+def recall_header(grant, session, turn, payload):
+    """Self-contained SDK counterpart of the server's verify_turn. Never send the pairing proof."""
+    if not grant.proof or not all(isinstance(value, str) and 0 < len(value) <= 256
+                                  and value.isprintable() and value == value.strip() for value in (session, turn)):
+        return None
+    raw = json.dumps(["hermes-sdk", session, turn], ensure_ascii=False, separators=(",", ":"))
+    complete = hmac.digest(grant.scope.encode(), raw.encode(), "sha256").hex()
+    prefix = f"L1.{int(time.time() * 1000)}.hermes.-.{complete}"
+    data = json.dumps(["eternityx-turn-v1", prefix, payload["query"], payload.get("branch", ""), payload["limit"]],
+                      separators=(",", ":"))
+    verifier = hashlib.sha256(grant.proof.encode("ascii")).hexdigest()
+    return prefix + "." + hmac.digest(verifier.encode("ascii"), data.encode(), "sha256").hex()
+
+
+def request(services, url, route, token, payload=None, *, proof=None, timeout=3, signed=None):
     headers = {"Authorization": "Bearer " + token, "Accept": "application/json"}
     if proof:
         headers["X-EternityX-Learning-Proof"] = proof
+    if signed and route == "context":
+        headers["X-EternityX-Turn"] = signed
     response = services.http.request("GET" if payload is None else "POST", url + "/v1/" + route,
                                      headers=headers, json=payload, timeout=timeout)
     if response.status != 200 or len(response.body) > 262144:

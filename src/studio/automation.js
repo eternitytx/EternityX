@@ -1167,7 +1167,7 @@ window.eternityxAutomation = (() => {
     return `<details class="au-feedback">
       <summary><strong>读写联动</strong> · 近 ${count(f.hours)} 小时 · ${count(f.reads)} 轮读取 · ${count(f.written)} 轮写入生效</summary>
       <div>
-        <p>本地直达 ${count(f.local)} 轮，Flash 补查 ${count(f.flash)} 轮，SOTA 深查 ${count(f.astra)} 轮。共 ${count(f.returned)} 轮返回记忆，其中 ${count(f.supplemented)} 轮通过补查增加了候选。</p>
+        <p>本地直达 ${count(f.local)} 轮，局域网补查 ${count(f.lan)} 轮，Flash 补查 ${count(f.flash)} 轮，SOTA 深查 ${count(f.astra)} 轮。共 ${count(f.returned)} 轮返回记忆，其中 ${count(f.supplemented)} 轮通过补查增加了候选。</p>
         <p>${count(f.linked)} 轮收到同轮写入，${count(f.pending)} 轮有待审核内容。新增知识 ${count(f.new)} 条。发生修订时，原版本已返回 ${count(f.prior_returned)} 条，未返回 ${count(f.prior_absent)} 条。</p>
         <p>已确认的项目简称参与 ${count(f.alias)} 轮检索。自动深查超时 ${count(f.timeout)} 轮，已知用量 ${count(f.known_tokens)} Token${tokens}。</p>
         ${r ? `<p>Astra 复盘 · ${esc(r.day)} · ${summary}。本次依据为 ${count(r.counts?.reads)} 轮已确认的读写，${integer(r.tokens) ? count(r.tokens) + " Token" : "用量未知"}。</p>` : ""}

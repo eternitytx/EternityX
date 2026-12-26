@@ -13,9 +13,9 @@ from hermes_sdk import CliArgument, CliResult, HookContext, Plugin, ToolCall, tu
 from hermes_sdk.hooks import AddContext, TurnInput, TurnReply
 
 from . import checkout, learning, turn_consent
-from .client import _validated_text, automatic_query
+from .client import _validated_text, automatic_query, deep_candidate
 from .diagnostics import History
-from .connection import Grant, SECRET, owner, pair, request
+from .connection import Grant, SECRET, owner, pair, recall_header, request
 
 plugin = Plugin()
 plugin.cli_command("eternityx pair", "Pair this profile with EternityX Studio.",
@@ -196,7 +196,13 @@ def recall(ctx: HookContext, event: TurnInput) -> AddContext | None:
             elif branch:
                 branch = None
             try:
-                reply = request(ctx.services, grant.server, "context", grant.token, data, timeout=1.8)
+                signed = None
+                direct = deep_candidate(data["query"])
+                if branch is not None and (direct or data["query"].endswith(("?", "？"))):
+                    signed = recall_header(grant, event.session_id, event.turn_id, data)
+                timeout = 3 if signed and direct else 1.8
+                reply = request(ctx.services, grant.server, "context", grant.token, data,
+                                timeout=timeout, signed=signed)
                 items = reply.get("items")
                 returned = len(items) if isinstance(items, list) else None
                 state = "empty" if reply == {"items": [], "text": ""} else "filtered"
@@ -211,6 +217,7 @@ def recall(ctx: HookContext, event: TurnInput) -> AddContext | None:
                 state = "timeout" if isinstance(exc, TimeoutError) else "error"
                 text, prepared = "", 0
         if (current(ctx, event) != bound or session.scope != _scope(bound, ctx.session.surface)
+                or (branch is not None and checkout.local(grant, cwd) != branch)
                 or not turn_consent.allowed(grant, "hermes", event.session_id)):
             return
         with _lock:

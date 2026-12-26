@@ -64,7 +64,8 @@ class BranchBridge(TestCase):
         query = "继续春水"
         with patch.object(EternityX, "request", return_value=context(self.decision)) as rpc:
             self.assertIn("甲机", str(self.event("first", query)))
-            rpc.assert_called_once_with("context", dict(query=query, limit=4, branch="feature/A"), timeout=1.8)
+            rpc.assert_called_once_with("context", dict(query=query, limit=4, branch="feature/A"), timeout=1.8,
+                                        turn=("codex", "test", "first"))
             for i, value in enumerate(("feature/B", "feature/token-private", "fake-credential", "secret",
                                        "feature/../bad", "Users/name/file", "a" * 121)):
                 self.select(value)

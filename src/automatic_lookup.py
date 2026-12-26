@@ -11,6 +11,7 @@ import agent_ledger
 import agent_models
 import agent_policy
 from file_guard import local_scan
+import lan_control
 import lookup_plan
 import lookup_policy
 import retrieval_paths
@@ -40,50 +41,77 @@ class Request:
 
     def current(self, db, queue):
         key = db, queue, self.actor, self.call, self.query, self.branch, self.sent
-        if queue.stop.is_set() or not self.grant or lookup_policy.permit(*key) != self.grant:
+        lan = self.provider == "lan"
+        who = self.actor["project"], self.actor["user"]
+        if (queue.stop.is_set() or not self.grant or (not lan and lan_control.enabled(queue, who, "recall"))
+                or lookup_policy.permit(*key, lan=lan) != self.grant):
             return False
         if not self.optimization:
             return True
         active = retrieval_paths.current(*key)
         return bool(active and all(active[k] == self.optimization[k] for k in ("id", "weight", "flash")))
 
+    def check_lan(self, queue):
+        # Connection setup may have overlapped a revocation or a new privacy marker.
+        with queue.store.db() as db, local_scan():
+            db.execute("BEGIN")
+            if (not self.current(db, queue) or not lookup_plan.lan_safe(self.query, self.branch)
+                    or time.monotonic() >= self.deadline - .1):
+                raise PermissionError
+
     def run(self, queue):
         who = self.actor["project"], self.actor["user"]
+        lan = self.provider == "lan"
+        budget = "flash" if lan else self.provider
         if time.monotonic() >= self.deadline - .15:
             self.state = "busy"
             return
         with queue.store.db(True) as db, local_scan():
-            if not self.current(db, queue) or not lookup_plan.safe(self.query):
+            if not self.current(db, queue) or not (
+                    lookup_plan.lan_safe(self.query, self.branch) if lan else lookup_plan.safe(self.query)):
                 self.state = "stale"
                 return
-            import model_roles,agent_tools
-            try:
-                model = model_roles.selected(db,who,queue,self.provider)
-            except agent_tools.Obsolete:
-                self.state = "stale"
-                return
+            if lan:
+                model = self.grant.model
+            else:
+                import model_roles, agent_tools
+                try:
+                    model = model_roles.selected(db, who, queue, self.provider)
+                except agent_tools.Obsolete:
+                    self.state = "stale"
+                    return
             payload = lookup_plan.message(self.provider, self.query)
             if time.monotonic() >= self.deadline - .15:
                 self.state = "busy"
                 return
-            agent_policy.admit(db, who, self.call, self.provider, model.model, payload,destination=model)
+            agent_policy.admit(db, who, self.call, budget, model.model, payload, destination=model)
         # The network never owns the SQLite writer or an application-level search lock.
         start = time.monotonic()
         actual, usage, diagnostic, phrases = None, {}, None, ()
         status = "error"
         try:
-            reply = agent_models.role_complete(self.provider, model, payload)
+            if lan:
+                remaining = self.deadline - start - .1
+                if remaining <= 0:
+                    raise agent_models.CallError("timeout")
+                reply = lan_control.complete(model, payload, lambda: self.check_lan(queue), timeout=remaining)
+            else:
+                reply = agent_models.role_complete(self.provider, model, payload)
             usage, actual = reply.usage, reply.actual
-            if actual not in agent_models.versions(model.model):
+            if actual not in ((model.model,) if lan else agent_models.versions(model.model)):
                 raise ValueError("model mismatch")
             with local_scan():
-                if self.provider == "astra":
+                if lan:
+                    phrases, self.directions = lookup_plan.lan_plan(reply.item, self.query)
+                elif self.provider == "astra":
                     phrases, self.directions = lookup_plan.evidence_plan(reply.item, self.query)
                 else:
                     phrases = lookup_plan.parse(reply.item, self.query)
             status = "ok"
         except agent_models.CallError as exc:
             usage, actual, diagnostic = exc.usage, exc.actual, exc.code
+        except PermissionError:
+            diagnostic = "stale"
         except ValueError:
             status, diagnostic = "invalid", "invalid"
         except Exception as exc:
@@ -92,8 +120,8 @@ class Request:
         elapsed = int((time.monotonic() - start) * 1000)
         # Always settle a dispatched call, including a late response or a revoked session.
         with queue.store.db(True) as db:
-            agent_policy.finish(db, who, self.call, self.provider, status, usage, elapsed, actual, diagnostic)
-        if time.monotonic() >= self.deadline:
+            agent_policy.finish(db, who, self.call, budget, status, usage, elapsed, actual, diagnostic)
+        if time.monotonic() >= self.deadline or (lan and diagnostic == "timeout"):
             self.state = "timeout"
         elif status == "ok":
             self.state = "expanded" if phrases else "no_plan"
@@ -166,19 +194,33 @@ def refine(queue, actor, query, branch, limit, local, receipt, start):
     query = query.strip()
     task = None
     try:
+        direct = lookup_plan.deep_candidate(query)
+        if not direct and not query.endswith(("?", "？")):
+            return local
+        who = actor["project"], actor["user"]
+        lan = lan_control.enabled(queue, who, "recall")
         with local_scan():
-            selection = lookup_plan.route(query, receipt["trace"], local["items"])
+            if lan:
+                if not lookup_plan.lan_candidate(query, branch, receipt["trace"]):
+                    return local
+                selection = "lan", "plan"
+            elif receipt["signed"].startswith("L1."):
+                return local  # SDK LAN-only signatures never authorize a cloud lookup.
+            else:
+                selection = lookup_plan.route(query, receipt["trace"], local["items"])
         if not selection:
             return local
         sent = int(receipt["signed"].split(".", 2)[1]) / 1000
         with queue.store.db() as db:
             db.execute("BEGIN")
-            grant = lookup_policy.permit(db, queue, actor, receipt["call"], query, branch, sent)
+            grant = lookup_policy.permit(db, queue, actor, receipt["call"], query, branch, sent, lan=lan)
         provider, reason = selection
         # Current Codex submit commands have six seconds. Hermes grants its
         # external provider eight seconds. Use the paired channel, never a hint
         # supplied by an arbitrary client, and leave room for the local read.
         window = (6.65 if grant and grant[-1] == "hermes" else 5.1) if provider == "astra" else 2.25
+        if lan and not direct:
+            window = 1.3  # Clients allow 1.8s for questions without explicit memory cues.
         task = Request(actor, receipt["call"], grant, query, branch, sent, provider, reason,
                        tuple((x["id"], x["revision"]) for x in local["items"]), start + window,
                        optimization=receipt["trace"].get("optimization"), embedding=receipt.get("embedding", ()))
