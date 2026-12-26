@@ -74,7 +74,7 @@ def requested(db, who, queue, wanted, seeds):
         source = draft_review.current(db, who, seed)
         if source:
             bound = routine and not {"archive", "continuation"}.intersection(seed)
-            if bound and not lan_review.select(db, queue, who, source["device"], None):
+            if bound and not lan_review.select(db, queue, who, source["device"], None, record=source):
                 continue
             if not bound and not astra_decisions._model(db, who, queue):
                 continue

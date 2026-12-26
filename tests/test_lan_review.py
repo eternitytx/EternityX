@@ -315,6 +315,37 @@ class Routine(unittest.TestCase):
             self.assertEqual(steps[-1]["tool"], "verified")
             self.assertNotIn(peer[0]["text"], str(list(map(tuple, db.execute("SELECT * FROM astra_review_log")))))
 
+    def carry(self, second_source):
+        target, _, _ = self.followup(gap="amount")
+        decide = self.call.side_effect
+        seen = []
+
+        def answer(model, message, check):
+            reply = decide(model, message, check)
+            data = json.loads(message["text"])
+            if "prior_support" in data:
+                seen.append((data["prior_support"], [t["ref"] for t in data["user_context"]]))
+                reply.item.update(U_C1="U1", U_C2=second_source)
+            return reply
+
+        self.call.side_effect = answer
+        self.assertTrue(self.h.deliver(target))
+        self.assertEqual(seen, [({"C1": "U1"}, ["U2"])])
+        self.assertEqual(self.call.call_count, 2)
+        return target
+
+    def test_old_evidence_only_carries_its_original_claim(self):
+        item = self.carry("U2")
+        self.assertEqual(self.h.status(item)["state"], "active")
+
+    def test_cannot_move_an_old_pointer_to_a_new_quantity(self):
+        item = self.carry("U1")
+        self.assertEqual(self.h.status(item)["state"], "failed")
+        with self.store.db() as db:
+            self.assertEqual(tuple(db.execute("SELECT status,revision FROM notes WHERE id=?",
+                                              (item["id"],)).fetchone()), ("draft", 1))
+            self.assertEqual(review_journal.last(db, self.who, item["id"])["state"], "retry")
+
     def test_duplicate_peer_does_not_trigger_a_second_call(self):
         p, _, _ = self.followup(earlier="品牌筛选按季度汇总！")
         self.assertTrue(self.h.deliver(p))

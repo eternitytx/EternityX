@@ -142,19 +142,28 @@ def investigate(queue, who, row, turns, prepared, rounds, *, steps=(), leads=(),
                 return None
 
 
-def _new_evidence(message, labels):
-    """Ask for independent support from the new turns, never repeat old excerpts."""
+def _new_evidence(message, labels, vote):
+    """Keep supported clause handles. Only new, independently verified turns travel again."""
     data = json.loads(message["text"])
     users = [turn for turn in data["user_context"] if turn["ref"] in labels]
-    data.update(user_context=users, verified_messages=len(users), history=[])
+    # A previous verdict is usable only for the identical, fully supported
+    # clause. Re-check the complete receipt before use; never transfer an
+    # earlier pointer to another clause or to a new quantity/scope.
+    prior = {key: ref for key, ref in vote["supported"].items() if key not in vote["gaps"]}
+    data.update(user_context=users, verified_messages=len(users), history=[], prior_support=prior)
     schema = json.loads(json.dumps(message["brain_schema"]))
     props = schema["properties"]
     props["target"]["enum"] = ["none"]
     for key in data["claims"]:
-        props["U_" + key]["enum"] = ["U0", *labels]
+        choices = ["U0", *labels]
+        if key in prior:
+            choices.append(prior[key])
+        props["U_" + key]["enum"] = choices
     return dict(system=message["system"] +
-                "\n本轮仅补查新增的本人原话。请独立审核完整提议，仅引用本轮可见的 U 编号。"
-                "不得假定旧证据支持未提及的分句。缺证时仍逐项标出，不能凭补查结果改变原意。",
+                "\n本轮提供新增原话。prior_support 是首轮已逐项核实的分句和各自的本人原话编号。"
+                "结合新旧依据判断完整提议。旧依据只对原分句有效。若新证据与该分句一致或无关，"
+                "保留 ok 并引用该分句原编号，无需新原话重复证明。发现矛盾必须标出 conflict。"
+                "其余分句必须由新增原话独立证明，不能借用旧编号。缺证时仍逐项标出。",
                 text=json.dumps(data, ensure_ascii=False, separators=(",", ":")), brain_schema=schema)
 
 
@@ -181,7 +190,9 @@ def routine(queue, who, row, turns, prepared, rounds):
     while True:
         trace = {}
         response = astra_decisions._call(model, message, check=check, trace=trace, lan=True)
-        vote = review_clauses.parse(response[0], refs, message) if response else None
+        # _call has checked the narrow, per-clause schema of the current round.
+        # Resolve its allowed pointers against the complete, revalidated receipt.
+        vote = review_clauses.parse(response[0], refs, prepared[1]) if response else None
         if not vote:
             # Do not re-interpret an invalid follow-up under the broader original schema.
             if response and response[0]:
@@ -217,7 +228,7 @@ def routine(queue, who, row, turns, prepared, rounds):
                             and vote["ground"] in ("explicit", "preference", "uncertain")
                             and all(reason in ("absent", "time", "amount", "referent", "scope")
                                     for _, reason, _ in leads)):
-                        message = _new_evidence(prepared[1], step["result"])
+                        message = _new_evidence(prepared[1], step["result"], vote)
                         review_budget.advance(db, who, job, 1, model, message, provider="flash")
                         continue
                 if not route.astra:
