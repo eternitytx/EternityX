@@ -256,11 +256,12 @@ def _transaction(db, who):
         db.execute("RELEASE private_review_apply")
 
 
-def apply(db, store, who, row, decision, related_id="", related_revision=0):
+def apply(db, store, who, row, decision, related_id="", related_revision=0, *, lan=False):
     """The surrounding write transaction also owns the model and audit receipts."""
     _require(type(decision) is str and decision in DECISIONS)
+    _require(not lan or decision in ("accept", "archive") and row["revision"] == 1)
     with _transaction(db, who):
-        return _apply(db, store, who, dict(row), decision, related_id, related_revision)
+        return _apply(db, store, who, dict(row), decision, related_id, related_revision, lan=lan)
 
 
 def _continuation(db, who, row, previous_body, grant):
@@ -337,11 +338,11 @@ def apply_partial(db, store, who, row, body, *, supported, previous_body=None, u
         return dict(outcome="partial", related_id="", revision=revision, related_revision=0)
 
 
-def _apply(db, store, who, row, decision, related_id, related_revision):
+def _apply(db, store, who, row, decision, related_id, related_revision, *, lan=False):
     _require(type(related_id) is str and type(related_revision) is int)
     source, record, origin = _source(db, who, row)
     actor = dict(project=who[0], user=who[1], access="studio", private=1,
-                 client="EternityX Astra 终审", batch=origin["id"])
+                 client="EternityX 局域网终审" if lan else "EternityX Astra 终审", batch=origin["id"])
     if decision in LINKED:
         target, meta = _target(db, who, source, record, related_id, related_revision, decision)
     else:

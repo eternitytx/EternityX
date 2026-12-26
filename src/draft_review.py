@@ -60,9 +60,11 @@ def fingerprint(n):
 
 def delegated(db, who, queue):
     import astra_decisions
+    import lan_review
     return bool(available(db) and db.execute(
         "SELECT 1 FROM sqlite_master WHERE name='astra_delegation'").fetchone()
-        and astra_decisions.enabled(db, who) and astra_decisions._model(db, who, queue))
+        and astra_decisions.enabled(db, who)
+        and (lan_review.authority(db, queue, who) or astra_decisions._model(db, who, queue)))
 
 
 def current(db, who, proof):
@@ -586,10 +588,16 @@ def wanted(db, who, queue, ids, *, enroll=False):
     import daily_full
     import automation_policy as policy
     import private_review
+    import lan_review
 
-    if not token(db, who) or not daily_full.access(db, who, queue):
+    if not token(db, who):
         return []
     delegated_on = astra_decisions.enabled(db, who)
+    routine = delegated_on and lan_review.enabled(queue, who)
+    if not (lan_review.authority(db, queue, who) if routine else daily_full.access(db, who, queue)):
+        return []
+    astra = astra_decisions._model(db, who, queue) if routine else None
+    devices = {}
     if (enroll or delegated_on) and not delegated(db, who, queue):
         return []
     rows = db.execute("""SELECT n.id,n.revision,n.status,e.client
@@ -615,7 +623,13 @@ def wanted(db, who, queue, ids, *, enroll=False):
         if not policy.allows(db, who, "global_cloud", client=item["client"], provider="astra"):
             continue
         if delegated_on:
-            if not private_review.eligible(db, who, item, enroll=enroll):
+            if routine:
+                client = item["client"]
+                if client not in devices:
+                    devices[client] = bool(lan_review.select(db, queue, who, client, astra))
+                if not devices[client] or (item["status"] != "draft" and not astra):
+                    continue
+            if not private_review.eligible(db, who, item, enroll=enroll, can_escalate=not routine or bool(astra)):
                 continue
         elif item["status"] != "draft" or db.execute(
                 "SELECT 1 FROM draft_checks WHERE note=?", (item["id"],)).fetchone():
@@ -649,11 +663,20 @@ def operator():
 
     store = LiveStore()
     def runtime():
-        providers = agent_config.load()
-        return SimpleNamespace(owner=user, store=store, refresh_draft_config=runtime,
-            review_support=batch.get("support", {}),
-            providers_for=lambda scope: providers if scope == who else {},
-            review_models=agent_config.load(reviews=True))
+        import lan_review
+        queue = SimpleNamespace(owner=user, store=store, refresh_draft_config=runtime,
+                                review_support=batch.get("support", {}))
+        try:
+            providers = agent_config.load()
+            queue.review_models = agent_config.load(reviews=True)
+        except PermissionError:
+            if not lan_review.enabled(queue, who):
+                raise
+            # A broken cloud profile precludes escalation. Neither connection
+            # supplies the identity, source pairing or grant of the other.
+            providers, queue.review_models = {}, {}
+        queue.providers_for = lambda scope: providers if scope == who else {}
+        return queue
 
     if sys.argv[1:] == ["--wanted"]:
         with store.db() as db:
@@ -663,7 +686,8 @@ def operator():
             from file_guard import local_scan
             ids = wanted(db, who, queue, batch["ids"])
             answer = dict(wanted=ids, delegated=delegated(db, who, queue))
-            if answer["delegated"]:
+            import astra_decisions
+            if answer["delegated"] and astra_decisions._model(db, who, queue):
                 answer["supports_peers"] = True
                 if batch.get("seeds"):
                     with local_scan():

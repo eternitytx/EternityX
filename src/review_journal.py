@@ -24,6 +24,7 @@ WAIT = {
     "protected": "当前资料受隐私、用途或来源限制，保持原状且不外发。",
     "revoked": "来源、授权或修订已变化，当前结果未应用。",
     "unavailable": "审核服务或已选模型暂不可用，等待重新核验。",
+    "escalation": "需要 Astra 独立复核，等待有效授权和模型绑定，原记录保留。",
     "budget": "本轮预算不足，等待预算恢复。",
     "invalid": "未获得可验证的模型结论，等待重新审核。",
     "interrupted": "审核中断，保留原记录和计费凭证，等待重新核验。",
@@ -208,6 +209,10 @@ def finish(db, job, code, *, model="", result=None, ground="", reason=""):
     now = time.time_ns()
     if result:
         state, reason, ready = "final", reason if code in ("reject", "partial") and reason else GROUNDS[ground], 0
+    elif code == "escalation":
+        # A later grant check may resume this job. Do not repeatedly charge
+        # the routine model while its independent reviewer is unavailable.
+        state, reason, ready = "waiting", WAIT[code], 0
     elif code in ("protected", "revoked"):
         state, reason, ready = "blocked", WAIT[code], 0
     elif code in ("uncertain", "interrupted"):
@@ -241,7 +246,7 @@ def reconcile(db, who, job, *, confirmed):
         raise PermissionError("需要逐项核对原请求")
     row = db.execute("""SELECT j.* FROM astra_review_log j JOIN agent_ledger l
         USING(project,owner,job) WHERE j.project=? AND j.owner=? AND j.job=?
-        AND l.provider='astra' AND l.status IN ('interrupted','error','invalid')
+        AND l.provider IN ('astra','flash') AND l.status IN ('interrupted','error','invalid')
         AND j.state='reconcile'""", (*who, job)).fetchone()
     if (not row or row["grant_hash"] != epoch(db, who)
             or last(db, who, row["target"], row["lane"])["job"] != job):

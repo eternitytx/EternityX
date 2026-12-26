@@ -13,6 +13,7 @@ import review_clauses
 import agent_ledger
 import agent_models
 import agent_policy
+import lan_review
 import review_journal as journal
 
 ACTIONS = {
@@ -197,11 +198,13 @@ def request_recheck(db, who, queue, uid, previous):
     return True
 
 
-def eligible(db, who, n, *, enroll=False):
+def eligible(db, who, n, *, enroll=False, can_escalate=True):
     """A delivery cannot re-open an arbitrary prior review, privacy hold or manual archive."""
     import draft_review
     uid = n["id"]
     prior = journal.last(db, who, uid)
+    if prior and prior["outcome"] == "escalation" and not can_escalate:
+        return False
     appeal = False
     if enroll:
         if prior or not _original(db, who, uid):
@@ -281,8 +284,11 @@ def _reviewed_source(db, who, uid, state):
         JOIN agent_dispatch s ON s.job=d.job AND s.provider=l.provider
         JOIN learn_clients a ON a.project=e.project AND a.owner=e.owner AND a.client=e.client
         WHERE d.project=? AND d.owner=? AND d.note=? AND d.state=? AND d.token=?
-        AND a.channel='codex' AND a.enabled=1 AND l.provider='astra' AND l.status='ok'
-        AND s.diagnostic IS NULL""", (*who, uid, state, draft_review.token(db, who))).fetchone()
+        AND a.channel='codex' AND a.enabled=1 AND l.status='ok' AND s.diagnostic IS NULL
+        AND (l.provider='astra' OR (l.provider='flash' AND l.model=d.model AND EXISTS (
+            SELECT 1 FROM astra_review_log j WHERE j.job=d.job AND j.project=d.project
+            AND j.owner=d.owner AND j.lane='draft' AND j.target=d.note AND j.model=d.model
+            AND j.state='final' AND j.outcome='accept' AND j.revision=1 AND j.result_revision=2)))""", (*who, uid, state, draft_review.token(db, who))).fetchone()
     if (not receipt or not receipt["model"] or receipt["model"] != receipt["returned_model"]
             or receipt["model"] not in agent_models.versions(receipt["requested"])
             or not astra_decisions._allowed(db, who, receipt["client"])):
@@ -573,13 +579,18 @@ def plan(db, who, queue, row, turns):
         AND state IN ('queued','running')""", (*who, row["job"])).fetchone()
     if not live or live["proof"] != row["proof"] or not astra_decisions.enabled(db, who):
         return "revoked"
-    model = astra_decisions._model(db, who, queue)
-    if not model:
+    proof = json.loads(live["proof"])
+    astra = astra_decisions._model(db, who, queue)
+    routine = (lan_review.enabled(queue, who)
+               and not {"archive", "continuation", "owner_reply"}.intersection(proof))
+    if not routine and not astra:
         return "unavailable"
-    state, note, context, _ = review_evidence.prepare(db, who, queue, live, turns)
+    state, note, context, _ = review_evidence.prepare(db, who, queue, live, turns, routine=routine)
     if state != "ready":
         return {"boundary": "protected", "stale": "revoked"}.get(state, "evidence")
-    proof = json.loads(live["proof"])
+    model = lan_review.select(db, queue, who, note["device"], astra) if routine else astra
+    if not model:
+        return "unavailable"
     if proof.get("archive") and not (_original(db, who, live["note"]) or _rejected(db, who, live["note"])):
         return "revoked"
     attempt = journal.last(db, who, live["note"])
@@ -589,6 +600,11 @@ def plan(db, who, queue, row, turns):
     if not review_evidence.owner_context(db, who, queue, note, proof, turns, context):
         return "revoked"
     history, refs = related(db, who, queue, note, proof)
+    if routine and not lan_review.same_source(db, who, note["device"], refs):
+        # Never share mixed, external or edited records under a single device's LAN grant.
+        if not astra:
+            return "escalation"
+        model = astra
     reply = getattr(queue, "owner_reply", None)
     context.update(kind=note["kind"], history=history,
                    latest_source=reply["receipt"]["at"] if reply else proof["at"])
@@ -681,9 +697,13 @@ def claim(db, who, queue, row, turns):
         return None
     model, message, _, _ = prepared
     rounds = agent_policy.read(db, who).rounds
-    message = review_loop.request(message, [], rounds)
+    if isinstance(model, lan_review.Route):
+        provider, model = "flash", model.model
+    else:
+        provider = "astra"
+        message = review_loop.request(message, [], rounds)
     try:
-        agent_policy.admit(db, who, row["job"], "astra", model.model, message, destination=model)
+        agent_policy.admit(db, who, row["job"], provider, model.model, message, destination=model)
     except agent_ledger.BudgetExceeded:
         hold(db, row, "budget")
         return None
@@ -702,10 +722,13 @@ def dispatch(queue, who, row, turns, prepared):
 
     job = row["job"]
     prepared, rounds = prepared
-    investigation = review_loop.investigate(queue, who, row, turns, prepared, rounds)
-    if investigation is None:
-        return True
-    prepared, steps = investigation
+    route = prepared[0] if isinstance(prepared[0], lan_review.Route) else None
+    steps = []
+    if not route:
+        investigation = review_loop.investigate(queue, who, row, turns, prepared, rounds)
+        if investigation is None:
+            return True
+        prepared, steps = investigation
     model, message, refs, note = prepared
 
     def current(db):
@@ -717,22 +740,29 @@ def dispatch(queue, who, row, turns, prepared):
             if not current(db):
                 raise PermissionError("当前授权、项目或证据已变化")
 
-    trace = {}
-    response = astra_decisions._call(model, message, check=check, trace=trace)
+    if route:
+        def escalate(item):
+            vote = review_clauses.parse(item, refs, message)
+            return vote is not None and (vote["gaps"] or vote["ground"] not in
+                                         ("explicit", "preference", "temporary"))
+
+        provider, model, response, trace = lan_review.dispatch(
+            queue, who, job, route, message, current, escalate)
+    else:
+        provider, trace = "astra", {}
+        response = astra_decisions._call(model, message, check=check, trace=trace)
     with queue.store.db(True) as db:
         if response is None:
-            managed_evidence.release_unsent(db, who, job, "astra")
+            managed_evidence.release_unsent(db, who, job, provider)
             hold(db, row, trace.get("hold", "revoked"))
             return True
         item, usage, actual, elapsed = response
         vote = review_clauses.parse(item, refs, message)
         actual = actual if actual in agent_models.versions(model.model) else ""
-        reserved = db.execute("""SELECT 1 FROM agent_ledger WHERE project=? AND owner=?
-            AND job=? AND provider='astra' AND status='running'""", (*who, job)).fetchone()
-        if not reserved:
+        if not lan_review.reserved(db, who, job, provider, model):
             hold(db, row, "interrupted", actual)
             return True
-        agent_policy.finish(db, who, job, "astra", "ok" if vote else "error", usage,
+        agent_policy.finish(db, who, job, provider, "ok" if vote else "error", usage,
                             elapsed, actual, None if vote else trace.get("diagnostic", "invalid"))
         if not vote:
             hold(db, row, trace.get("hold", "invalid" if actual else "unavailable"), actual)
@@ -768,8 +798,9 @@ def dispatch(queue, who, row, turns, prepared):
                         previous_body=note["body"] if previous else None, update=vote.get("update", ""))
                     action = "partial" if vote["gaps"] else "accept"
                 else:
-                    result = private_review_apply.apply(db, queue.store, who, note, action, target, revision)
-                review_verify.verify(db, who, note, vote, result, action)
+                    result = private_review_apply.apply(db, queue.store, who, note, action, target, revision,
+                                                        lan=provider == "flash")
+                review_verify.verify(db, who, note, vote, result, action, lan=provider == "flash")
                 if not journal.finish(db, job, action, model=actual, result=result, ground=ground, reason=pointers):
                     raise ValueError("任务已结束")
                 db.execute("INSERT INTO astra_dispositions VALUES(?,?,?,?,?,?,?,?,?)",
@@ -778,7 +809,8 @@ def dispatch(queue, who, row, turns, prepared):
                 state = ("partial" if action == "partial" else "approved" if action in ("accept", "replace")
                          else "duplicate" if action == "duplicate" else "declined")
                 draft_review.finish(db, row, state, reason)
-                keeper_state.record(db, who, "私人记忆终审", "Astra · " + reason)
+                reviewer = "局域网" if provider == "flash" else "Astra"
+                keeper_state.record(db, who, "私人记忆终审", reviewer + " · " + reason)
         except Exception:
             # Preserve the charge. An interrupted pair of writes cannot become
             # an archive or a second active copy, even on an index error.
@@ -810,7 +842,7 @@ def deliver(queue, who, proof, turns):
         with queue.store.db(True) as db:
             job = row["job"]
             cursor = db.execute("""UPDATE agent_ledger SET status='interrupted'
-                WHERE project=? AND owner=? AND job=? AND provider='astra' AND status='running'""",
+                WHERE project=? AND owner=? AND job=? AND provider IN ('astra','flash') AND status='running'""",
                 (*who, job))
             if cursor.rowcount != 1:
                 raise

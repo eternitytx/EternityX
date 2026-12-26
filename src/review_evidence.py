@@ -73,7 +73,7 @@ def _project_allowed(db, who, note, topic, turns, archived):
     return True
 
 
-def prepare(db, who, queue, row, turns=None):
+def prepare(db, who, queue, row, turns=None, *, routine=False):
     """Return (state, current note, anonymized model data, user-facing reason).
 
     On every retry, both the live source grant and the original ordered source
@@ -82,10 +82,11 @@ def prepare(db, who, queue, row, turns=None):
     import agent_policy
     import daily_full
     import draft_review
+    import lan_review
 
     stale = ("stale", None, None, "授权、设备或来源版本已变化，请重新核对。")
     if (not row["token"] or row["token"] != draft_review.token(db, who)
-            or not daily_full.access(db, who, queue)):
+            or not (lan_review.authority(db, queue, who) if routine else daily_full.access(db, who, queue))):
         return stale
     try:
         proof = json.loads(row["proof"])

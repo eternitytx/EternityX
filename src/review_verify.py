@@ -21,7 +21,7 @@ def _saved(db, who, uid, revision):
     return note, row["actor"]
 
 
-def _check(db, who, before, status, event_action, batch, *, link="", **changes):
+def _check(db, who, before, status, event_action, batch, *, link="", lan=False, **changes):
     uid, rev = before["id"], before["revision"]
     current = db.execute("SELECT * FROM notes WHERE project=? AND owner=? AND id=? AND scope='private'",
                          (*who, uid)).fetchone()
@@ -36,7 +36,8 @@ def _check(db, who, before, status, event_action, batch, *, link="", **changes):
             related.append(link)
             expected["related"] = json.dumps(related)
     saved, actor = _saved(db, who, uid, rev+1)
-    _require(dict(current) == expected == saved and actor == "EternityX Astra 终审")
+    reviewer = "EternityX 局域网终审" if lan else "EternityX Astra 终审"
+    _require(dict(current) == expected == saved and actor == reviewer)
     _require(dossier.lookup(db, uid, rev) == dossier.lookup(db, uid, rev+1))
     event = memory_events.lookup(db, who, uid, rev+1)
     _require(event and event["source"] == "system" and event["scope"] == "private"
@@ -45,15 +46,18 @@ def _check(db, who, before, status, event_action, batch, *, link="", **changes):
     _require((vector and vector[0] == rev+1) if status == "active" else vector is None)
 
 
-def verify(db, who, note, vote, result, action):
+def verify(db, who, note, vote, result, action, *, lan=False):
     """Reconstruct both sides from immutable revisions, not the write result."""
     try:
-        _verify(db, who, note, vote, result, action)
+        _verify(db, who, note, vote, result, action, lan=lan)
     except (KeyError, IndexError, TypeError, AttributeError) as exc:
         raise ValueError("审核结果或修订不完整") from exc
 
 
-def _verify(db, who, note, vote, result, action):
+def _verify(db, who, note, vote, result, action, *, lan=False):
+    _require(not lan or (note["revision"] == 1 and not vote["gaps"]
+                         and (action, vote["ground"]) in (("accept", "explicit"), ("accept", "preference"),
+                                                         ("archive", "temporary"))))
     _require(db.in_transaction and action in ("accept", "partial", "duplicate", "replace",
                                              "merge", "supplement", "reject", "archive"))
     uid, rev = note["id"], note["revision"]
@@ -93,9 +97,10 @@ def _verify(db, who, note, vote, result, action):
         _require(bool(vote["gaps"]) == partial and (body != original["body"]) == (partial or bool(update)))
         changes = dict(body=body, title=body.splitlines()[0][:80]) if continuing or partial else {}
         event = {"draft": "confirm", "archived": "restore", "active": "merge"}[before["status"]]
-        _check(db, who, before, "active", event, batch, **changes)
+        _check(db, who, before, "active", event, batch, lan=lan, **changes)
     else:
-        _check(db, who, before, "archived", "reject" if action == "reject" else "archive", batch, link=target)
+        _check(db, who, before, "archived", "reject" if action == "reject" else "archive", batch,
+               link=target, lan=lan)
 
 
 def unchanged(db, who, note, vote):

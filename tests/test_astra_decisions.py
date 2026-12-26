@@ -150,10 +150,21 @@ class Delegation(unittest.TestCase):
         self.assertFalse(draft_review.tick(self.queue,delivery=delivery,previous="wrong"))
         self.assertFalse(draft_review.tick(self.queue,delivery=(*delivery[:2],[]),previous=job))
         self.call.assert_not_called()
-        self.call.side_effect=lambda _,m,msg:agent_models.Reply({"action":"accept","ground":"explicit","target":"none"},USAGE,m.model)
+        def reassess(_, model, message):
+            fields = message["brain_schema"]["properties"]
+            if "tool" in fields:
+                item = dict(tool="inspect_turn", focus="C1", goal="support")
+            else:
+                item = dict(action="accept", ground="explicit", target="none")
+                for key in fields:
+                    if key.startswith("U_C"):
+                        item.update({key: "U1", key[2:]: "ok"})
+            return agent_models.Reply(item, USAGE, model.model)
+
+        self.call.side_effect = reassess
         self.assertTrue(draft_review.tick(self.queue,delivery=delivery,previous=job))
         self.assertFalse(draft_review.tick(self.queue,delivery=delivery,previous=job))
-        self.assertEqual(self.call.call_count,1)
+        self.assertEqual(self.call.call_count, 2)
         state=self.store.state(self.admin)
         self.assertEqual([(n["id"],n["revision"],n["status"]) for n in state["notes"]],[(proof["id"],3,"active")])
         self.assertEqual(state["draft_reviews"][0]["state"],"approved")
