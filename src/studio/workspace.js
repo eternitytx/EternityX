@@ -248,7 +248,7 @@ const workspace = (() => {
     if (key === "home") return dashboard();
     if (key === "reviews") return reviewInbox();
     if (key === "batches") return window.eternityxDesk(key, {group: $(".au-effect")?.dataset.returnGroup});
-    if (key === "library") return libraryDialog();
+    if (key === "library") return libraryDialog($("#images")?.libraryState?.());
     if (key === "images") return window.eternityxImages();
     if (key === "projects") return dossierDialog();
     if (key === "clients") return clients();
@@ -266,6 +266,7 @@ const workspace = (() => {
     else if (opened) dismiss();
     else if (current === "private" || (privacyDetail && current === privacyDetail)) navigate("privacy");
     else if (current === "assistant") navigate("chat");
+    else if (current === "images") navigate(parentOf(current));
     else if (current && current !== "home" && !memory.includes(current))
       navigate(previousMemory || "home");
   }

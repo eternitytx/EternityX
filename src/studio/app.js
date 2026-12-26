@@ -4373,7 +4373,7 @@ async function showSources(noteId) {
     notice(e.message);
   }
 }
-function libraryDialog(initial = {}) {
+function libraryDialog({ filtersOpen = false, ...initial } = {}) {
   const empty = {
     query: "",
     category: "",
@@ -4402,13 +4402,13 @@ function libraryDialog(initial = {}) {
             <button class="icon" type="submit" aria-label="检索" title="检索">${I("Search")}</button>
             <input type="search" name="query" aria-label="资料关键词" maxlength="2000" autocomplete="off" placeholder="搜索资料标题或正文" value="${esc(state.query)}">
           </div>
-          <button type="button" class="libfilterbtn" aria-expanded="false" aria-controls="libfilters">${I("SlidersHorizontal")}筛选<span></span></button>
+          <button type="button" class="libfilterbtn" aria-expanded="${filtersOpen}" aria-controls="libfilters">${I("SlidersHorizontal")}筛选<span></span></button>
           ${window.eternityxImages ? action("图片检索", "images", "Photo", "action") : ""}
         </div>
         <div class="libline libmobile">
           <select name="topic" aria-label="主题"></select><select name="subtopic" aria-label="子类"></select>
         </div>
-        <div class="libline" id="libfilters" hidden>
+        <div class="libline" id="libfilters" ${filtersOpen ? "" : "hidden"}>
           <select name="category" aria-label="资料分类"></select>
           <select name="lane" aria-label="资料状态"></select>
           <select name="month" aria-label="来源月份"></select>
@@ -4475,6 +4475,8 @@ function libraryDialog(initial = {}) {
     project = store.project;
   const live = () =>
     root.isConnected && token === auth && store?.user === owner && store?.project === project;
+  // Only carry the applied filters and page into the child view, never document contents.
+  root.libraryState = () => live() ? { ...state, filtersOpen: !filters.hidden } : undefined;
   let tick = 0,
     reading = 0,
     items = [],
@@ -4648,11 +4650,15 @@ function libraryDialog(initial = {}) {
       else reader.textContent = e.message;
     }
   }
-  const go = async (page = 0, selectEdge = "") => {
+  const go = async (page = 0, selectEdge = "", query = fields.query.value.trim()) => {
     const seq = ++tick;
     const current = () => seq === tick && live();
     const changed = state.topic !== children.dataset.topic;
-    state = { ...state, page, query: fields.query.value.trim() };
+    if (query !== state.query) {
+      page = 0;
+      selectEdge = "";
+    }
+    state = { ...state, page, query };
     dismiss();
     path();
     const count = [state.category, state.lane, state.month, state.day, state.sealed].filter(Boolean).length;
@@ -4667,11 +4673,15 @@ function libraryDialog(initial = {}) {
     try {
       const data = await api("studio/library", state, "POST", current);
       if (!current() || !data) return;
+      const pages = Math.max(1, Math.ceil(data.total / data.limit));
+      // The collection can shrink between requests. Retry the last valid page
+      // with the submitted query, even if the user is typing a new one.
+      if (page >= pages && data.total) return go(pages - 1, selectEdge, query);
+      if (!data.total) state.page = page = 0;
       if (changed) children.scrollTop = 0;
       children.dataset.topic = state.topic;
       facets(data.facets);
       items = data.items;
-      const pages = Math.max(1, Math.ceil(data.total / data.limit));
       $(".pagectrl > small").textContent = number(data.total) + " 条结果";
       $(".pagectrl .row").hidden = pages <= 1;
       $(".pagectrl .row small").textContent = `${page + 1} / ${pages}`;

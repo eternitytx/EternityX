@@ -1524,7 +1524,7 @@ body.login-page .signin-panel {
   display: grid;
   grid-template-columns: 1.5fr 1fr 1.3fr 1fr auto auto;
 }
-#libsearch select { padding-inline: 10px 12px; width: 100%; background-color: var(--panel); }
+#libsearch select { padding-inline-start: 10px; width: 100%; background-color: var(--panel); }
 #libsearch select:disabled { opacity: .6; }
 .libclear { color: var(--sub); }
 .libtoolbar .ic, .libclear .ic { width: 16px; height: 16px; }

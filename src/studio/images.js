@@ -114,13 +114,14 @@
   window.eternityxImages = function () {
     if (!store || !token) return;
     const identity = token,
-      { project, user } = store;
+      { project, user } = store,
+      libraryState = $(".libroot")?.libraryState?.();
     const button = (cmd, text, icon = "", style = "") =>
       `<button type="button" data-photo="${cmd}" class="${style}" aria-label="${text}" title="${text}">${icon ? I(icon) : ""}<span>${text}</span></button>`;
     workspace.mount("images",
       "图片检索",
       `<div id="images" role="region" aria-label="图片检索">
- <div class="ph-top"><h2>${I("Photo")}图片库</h2><strong id="phReview" hidden>归属待核</strong><small>${esc(project)} · ${esc(user)}</small>${button("upload", "上传图片", "Plus", "primary")}<button data-cmd="route home" aria-label="返回总览">${I("X")}</button></div>
+ <div class="ph-top"><h2>${I("Photo")}图片库</h2><strong id="phReview" hidden>归属待核</strong><small>${esc(project)} · ${esc(user)}</small>${button("upload", "上传图片", "Plus", "primary")}<button type="button" class="icon" data-cmd="route library" aria-label="返回资料库" title="返回资料库 (Esc)">${I("X")}</button></div>
  <form id="phSearch"><label>${I("Search")}<input type="search" aria-label="图片关键词" maxlength="200" autocomplete="off" placeholder="画面或图中文字"></label>${button("pick", "以图搜图", "Photo")}<button class="primary">搜索</button></form>
  <input hidden id="phFile" type="file" accept="image/jpeg,image/png">
  <div id="phStage"></div>
@@ -139,7 +140,8 @@
       cancel = find('[data-photo="cancel"]');
     const upload = find('[data-photo="upload"]');
     const unavailable = "图片处理工具不可用，暂不能上传或用参考图搜索。文字搜索仍可用，工具恢复后请刷新。";
-    upload.hidden = true;
+    const canPick = () => engine.ready === true;
+    const toolNotice = () => engine.ready === false ? unavailable : "尚未确认图片处理工具是否可用。可以先用文字搜索，稍后刷新。";
     let review = null,
       engine = {},
       epoch = 0,
@@ -162,6 +164,24 @@
       identity === token &&
       project === store?.project &&
       user === store?.user;
+    root.libraryState = () => live() ? libraryState : undefined;
+    function updateTools(result = {}) {
+      engine = result.engine || {};
+      review = typeof result.review === "boolean" ? result.review : null;
+      upload.hidden = review !== false;
+      find("#phReview").hidden = review !== true;
+      file.disabled = !canPick();
+      for (const control of [upload, find('[data-photo="pick"]')]) {
+        control.disabled = !canPick();
+        control.title = control.disabled ? toolNotice() : control.getAttribute("aria-label");
+      }
+      if (!canPick()) {
+        root.classList.remove("drag");
+        selection = null;
+        stage.replaceChildren();
+        form.hidden = false;
+      }
+    }
     function stop() {
       ++epoch;
       clearTimeout(timer);
@@ -220,6 +240,7 @@
     const writes = new Set(["analyze", "edit", "upload", "access", "retry", "delete", "question"]);
     async function run(body, quiet = false) {
       if (!live() || writes.has(busy)) return;
+      if (body.image && !canPick()) return tell(toolNotice(), true);
       stop();
       if (!quiet) polls = 0;
       const n = epoch;
@@ -246,14 +267,10 @@
         if (["list", "similar", "search"].includes(body.op)) {
           if (!Array.isArray(result?.items) || !result.items.every((x) => validId(x.id)))
             throw new Error();
-          if (typeof result.review === "boolean") {
-            review = result.review === true;
-            upload.hidden = review;
-            find("#phReview").hidden = !review;
-          }
-          if (result.engine) engine = result.engine;
+          updateTools(result);
           collection = result;
           request = body;
+          if (body.image && !canPick()) request = { op: "search", query: body.query, limit: body.limit };
           detail = null;
           if (!quiet) scroll = 0;
           grid(quiet);
@@ -327,9 +344,7 @@
         if (!live(n)) return;
         if (e.status === 403 || e.status === 409 || e.status === 404) {
           reset();
-          upload.hidden = true;
-          review = null;
-          engine = {};
+          updateTools();
         }
         tell(
           body.op === "question" && e.status === 400
@@ -364,10 +379,6 @@
       const top = quiet ? out.scrollTop : scroll;
       form.hidden = !!selection && mode === "upload";
       stage.hidden = false;
-      for (const button of [upload, find('[data-photo="pick"]')]) {
-        button.disabled = engine.ready === false;
-        button.title = button.disabled ? unavailable : button.getAttribute("aria-label");
-      }
       const availability =
         engine.vlm && engine.model
           ? "云端识别需逐次确认 · " + esc(engine.provider) + " · " + esc(engine.model)
@@ -375,7 +386,7 @@
       const title =
         request.op === "similar" ? "相似图片" : request.op === "search" ? "搜索结果" : "全部图片";
       out.innerHTML = `<div class="ph-row"><h3>${title} <small>${items.length} / ${esc(total)}</small></h3>${request.op !== "list" ? button("reset", "全部图片", "ArrowLeft") : button("refresh", "刷新", "RotateCcw")}</div>
-  <p class="ph-meta">${availability}<br>${engine.ready === false ? unavailable : "文字和参考图仅在 EternityX 服务器检索，可拖放或粘贴图片"}</p>
+  <p class="ph-meta">${availability}<br>${canPick() ? "文字和参考图仅在 EternityX 服务器检索，可拖放或粘贴图片" : toolNotice()}</p>
   ${
     items.length
       ? `<div class="ph-grid">${items
@@ -387,9 +398,9 @@
    <div class="ph-tags">${x.legacy ? "历史附件 · " : ""}${origin(x)} · ${x.enabled ? "客户端可检索" : "仅自己"}${request.op !== "list" && Number.isFinite(x.score) ? " · 相关度 " + x.score.toFixed(2) : ""}${request.op !== "list" && array(x.matched).length ? " · " + x.matched.map(label).join("、") : ""}</div></button>`;
           })
           .join("")}</div>`
-      : engine.ready === false && request.op === "list"
+      : !canPick() && request.op === "list"
         ? `<div class="ph-empty">${I("Photo")}<h3>暂无可见图片</h3></div>`
-        : `<div class="ph-empty">${I("Photo")}<h3>${request.op === "list" ? "这里还没有图片" : "没有找到匹配的图片"}</h3><p>${request.op === "list" ? (review ? "当前没有归属待核的图片。" : "拖入或粘贴 PNG、JPEG 图片，预览后选择上传或搜索。") : "试试更短的关键词，或换一张参考图。"}</p>${button(request.op === "list" && review === false ? "upload" : "reset", request.op === "list" && review === false ? "选择图片" : "返回图片库")}</div>`
+        : `<div class="ph-empty">${I("Photo")}<h3>${request.op === "list" ? "这里还没有图片" : "没有找到匹配的图片"}</h3><p>${request.op === "list" ? (review ? "当前没有归属待核的图片。" : "拖入或粘贴 PNG、JPEG 图片，预览后选择上传或搜索。") : canPick() ? "试试更短的关键词，或换一张参考图。" : "试试更短的关键词。"}</p>${button(request.op === "list" && review === false ? "upload" : "reset", request.op === "list" && review === false ? "选择图片" : "返回图片库")}</div>`
   }
   ${request.op === "list" ? `<div class="ph-row">${request.offset ? button("prev", "上一页", "ChevronLeft") : "<span></span>"}${request.offset + items.length < total && items.length ? button("next", "下一页", "ChevronRight") : ""}</div>` : ""}`;
       out.scrollTop = top;
@@ -424,7 +435,7 @@
    <div class="ph-row"><strong>${x.status === "ready" ? origin(x) : esc(statuses[x.status] || "状态未知")}</strong></div>
    ${x.status === "local" ? "<small>可按标题、颜色和构图检索。填写描述或确认云端识别后，也可按内容查找。</small>" : ""}
    ${!locked && ready ? button(retry ? "retry" : "analyze", retry ? "重新识别" : "云端识别", "Sparkles") : ""}
-   <small>${x.protected !== false ? "图片受保护，不能发送至云端识别或开启客户端检索。" : ready ? "仅确认后向 " + esc(engine.provider) + " · " + esc(engine.model) + " 发送去元数据的缩小图，可能产生费用。" : "云端识别不可用，仍可在本机以图搜图。"}</small>
+   <small>${x.protected !== false ? "图片受保护，不能发送至云端识别或开启客户端检索。" : ready ? "仅确认后向 " + esc(engine.provider) + " · " + esc(engine.model) + " 发送去元数据的缩小图，可能产生费用。" : canPick() ? "云端识别不可用，仍可在本机以图搜图。" : "云端识别不可用。"}</small>
    ${x.diagnostic ? `<p class="ph-warn">${Object.hasOwn(diagnostic, x.diagnostic) ? diagnostic[x.diagnostic] : esc(String(x.diagnostic).slice(0, 120))}</p>` : ""}
    ${x.status === "pending" ? "<p>正在后台识别，可离开后再查看。</p>" : ""}
    ${button("similar", "查找相似图片", "ScanLine", "primary")}
@@ -470,7 +481,8 @@
     }
     async function choose(files, type) {
       if (!live() || writes.has(busy) || detail) return;
-      if (engine.ready === false) return tell(unavailable, true);
+      if (!canPick()) return tell(toolNotice(), true);
+      if (type === "upload" && review !== false) return;
       stop();
       selection = null;
       stage.replaceChildren();
@@ -581,7 +593,7 @@
         case "upload":
         case "pick":
           if (cmd === "upload" && review !== false) return;
-          if (engine.ready === false) return tell(unavailable, true);
+          if (!canPick()) return tell(toolNotice(), true);
           if (detail) {
             stop();
             reset();
@@ -591,7 +603,7 @@
           file.click();
           return;
         case "switch":
-          if (review !== false) return;
+          if (review !== false || !canPick() || !selection) return;
           stop();
           mode = mode === "upload" ? "pick" : "upload";
           preview();
@@ -701,9 +713,10 @@
       root.addEventListener(event, (e) => {
         e.preventDefault();
         if (event === "dragleave" && root.contains(e.relatedTarget)) return;
-        root.classList.toggle("drag", engine.ready !== false && !detail && event === "dragover");
+        root.classList.toggle("drag", canPick() && !detail && event === "dragover");
         if (event === "drop" && !detail) choose(e.dataTransfer.files, "pick");
       });
+    updateTools();
     query.focus();
     run(request);
   };

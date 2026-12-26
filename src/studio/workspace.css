@@ -245,9 +245,6 @@ body #app:has(#shell) {
 #page #images {
   --pad: var(--pad-page, clamp(22px, 3vw, 48px));
 }
-#page #images .ph-top [data-cmd] {
-  display: none;
-}
 #page[data-route="home"] {
   background: var(--bg);
 }
