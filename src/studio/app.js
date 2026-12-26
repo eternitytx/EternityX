@@ -681,8 +681,9 @@ function userTyping() {
     "input,textarea,select,[contenteditable=true]",
   );
 }
-// Only plain, unsubmitted personal notes qualify for a short in-page hold.
+// Only unsubmitted personal notes qualify for a short in-page hold.
 // Never retain a form, login credential, pending request or server response.
+const editLifetime = 5000;
 let heldInput, holdTimer, reconnectTimer, reconnectingEditor = false;
 const inputLost = "无法安全恢复，未提交的编辑已清除。";
 function dropEditorInput() {
@@ -692,55 +693,90 @@ function dropEditorInput() {
   const message = $("#editorConnection");
   if (message) message.textContent = inputLost + " 恢复连接后请重新核对。";
 }
-// Check fields separately. Only mask complete dates and clock times for the
-// numeric identifier check. Restore the original punctuation and spacing.
-function plainEditorText(value) {
-  const normalized = value.normalize("NFKC");
-  if (/密码|口令|密钥|凭据|令牌|验证码|恢复码|私钥|身份证|银行卡|助记词|凭证|动态码/.test(normalized) ||
-      /pass(?:word|wd|code|phrase)|secret|token|bearer|cookie|authorization|(?:api|access|private).?key|\b(?:pwd|pin|otp|key)\b/i.test(normalized))
-    return false;
-  const prose = normalized
-    .replace(/(?<![a-z0-9])((?:19|20)\d{2})([-./])(\d{1,2})\2(\d{1,2})(?!\d)/gi,
-      (raw, year, sep, month, day) => +month >= 1 && +month <= 12 && +day >= 1 &&
-        +day <= new Date(Date.UTC(+year, +month, 0)).getUTCDate() ? "日期" : raw)
-    .replace(/(?<!\d)(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?(?![\d:])/g, "时间");
-  // Keep paths, URLs, machine key:value pairs and opaque identifiers out.
-  return /^[\p{Script=Han}a-zA-Z0-9 \t\n,.!?:;'"、。·•\p{Ps}\p{Pe}\p{Pi}\p{Pf}\p{Pd}]*$/u.test(prose) &&
-    !/[a-z][a-z0-9.-]*:[a-z0-9]|[a-z0-9-]{12}|\d(?:[ .:()\p{Pd}]*\d){4}/iu.test(prose);
+// Inspect a folded copy only. No language, script or punctuation restrictions
+// apply to the values restored to the editor.
+function riskyDraftText(value) {
+  const text = value.normalize("NFKC").replace(/\p{Default_Ignorable_Code_Point}/gu, "");
+  const labels = text.replace(/[\s._-]+/g, "");
+  if (/密码|口令|密钥|凭据|令牌|验证码|恢复码|私钥|身份证|银行卡|助记词|凭证|动态码|安全码|登录码|访问码|账号|卡号|手机号/.test(labels) ||
+      /pass(?:word|wd|code|phrase)|secret|token|bearer|cookie|authorization|(?:api|access|private)key/i.test(labels) ||
+      /\b(?:pwd|pin|otp|key|totp|cvv|ssn)\b|(?:^|\W)(?:sk|gh[pousr]|rk[rs]?|xox[baprs])[-_]/i.test(text)) return true;
+
+  // A real calendar date, clock time or percentage is not an identifier.
+  let invalidDate = false;
+  const prose = text.replace(/(?<![a-z0-9])(\d{4})([-./])(\d{1,2})\2(\d{1,2})(?!\d)/gi,
+      (_, year, sep, month, day) => {
+        if (+month < 1 || +month > 12 || +day < 1 ||
+            +day > new Date(Date.UTC(+year, +month, 0)).getUTCDate()) invalidDate = true;
+        return " ";
+      })
+    .replace(/(?<!\d)(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?(?![\d:])/g, " ")
+    .replace(/(?<!\d)\d{1,8}(?:[.,]\d+)?\s*[%‰]|\p{Sc}\s*\d{1,8}(?:[.,]\d+)?(?!\d)/gu, " ");
+  // URLs, private paths, contact addresses and machine assignments.
+  if (invalidDate || /:\/\/|www\.|[\\@]|(?:^|[\s:="'(<>])(?:~|\.{1,2})?\/\S|[\w.-]+\/[\w.-]+[/.]/i.test(prose) ||
+      /[a-z][\w.-]*:[a-z0-9_-]|[a-z][\w.-]*\s*=\s*\S/i.test(prose)) return true;
+  // Phones (including grouped digits), bare codes and opaque machine IDs.
+  if (/\p{Nd}(?:[\s.()\p{Pd}]*\p{Nd}){8}|\p{Nd}{3,4}[ \p{Pd}]\p{Nd}{3,4}|(?:\d{1,3}\.){3}\d{1,3}/u.test(prose) ||
+      /(?<!\p{Nd})\p{Nd}{5,8}(?![\p{Nd}\p{L}]|[.,]\p{Nd})/u.test(prose)) return true;
+  return /[a-f0-9]{12,}|[a-z0-9_-]{12,}\.[a-z0-9_-]+\.[a-z0-9_-]+/i.test(prose) ||
+    (prose.match(/[a-z0-9_-]{12,}/gi) || []).some(part =>
+      /[a-z]/i.test(part) && /\d/.test(part) && (/[A-Z]/.test(part) || /[-_]/.test(part) || /\d.*\d/.test(part)));
 }
-function plainEditorInput(form) {
+// Registration belongs to the original form only. A new editor gets a new
+// registration. No form, credential, request or state snapshot enters a hold.
+const unsentEditors = new WeakMap();
+function registerEditor(form, id, note) {
   if (!memoryScope || !store.user || !store.project || !store.version || store.sharedOnly ||
-      store.graph_version === null || document.hidden || editRoute || form.inert || form.checkSources ||
-      form.querySelector("button:disabled, #recheckDraft, #withRecord:checked, #withRecord:disabled") ||
-      form.elements.scope.value !== "private") return;
-  const fields = new FormData(form);
-  for (const [name, value] of fields)
-    if (value && !["title","body","kind","scope","decisionTime","decisionEvidence"].includes(name)) return;
-  const source = form.dataset.source, row = noteFor(source);
-  if (source && (row?.owner !== store.user || row.scope !== "private" || row.record || row.related?.length ||
-      String(row.revision) !== form.dataset.revision)) return;
-  const {title, body, kind} = form.elements;
-  if (title.value.length > 100 || body.value.length > 4000 || !Object.hasOwn(kinds, kind.value)) return;
-  const decisionTime = fields.get("decisionTime") || "", decisionEvidence = fields.get("decisionEvidence") || "";
-  if (decisionEvidence.length > 300 || (decisionTime && !form.elements.decisionTime.validity.valid)) return;
-  if (![title.value, body.value, decisionEvidence].every(plainEditorText)) return;
-  const safeQuery = workspace.current === "list" && query.length <= 2000 && plainEditorText(query);
-  return {title:title.value, body:body.value, kind:kind.value, decisionTime, decisionEvidence, source, revision:row?.revision,
-    scope:memoryScope, version:store.version, graph:store.graph_version, personal:store.personal_login,
-    protection:store.protection_epoch, inspections:JSON.stringify(store.inspections),
-    route:workspace.current, filter, query:safeQuery ? query : "", expires:Date.now() + 5000};
+      store.graph_version === null || (id && (!note || !Number.isSafeInteger(note.revision)))) return;
+  const origin = {source:id || "", revision:note?.revision, scope:memoryScope, version:store.version,
+    graph:store.graph_version, protection:store.protection_epoch, personal:store.personal_login,
+    inspections:JSON.stringify(store.inspections), route:workspace.current};
+  if (editorMatches(origin)) unsentEditors.set(form, {origin, controls:new WeakSet(form.querySelectorAll(
+    "[name=title], [name=body], [name=kind], [name=scope], [name=decisionTime], [name=decisionEvidence]"))});
+}
+function editorMatches(origin) {
+  if (!store || !token || document.hidden || store.sharedOnly || editRoute ||
+      origin.scope !== memoryScope || origin.version !== store.version || origin.route !== workspace.current ||
+      origin.graph !== store.graph_version || origin.protection !== store.protection_epoch ||
+      origin.personal !== store.personal_login || origin.inspections !== JSON.stringify(store.inspections)) return false;
+  const row = noteFor(origin.source);
+  return !origin.source || (row?.owner === store.user && row.scope === "private" &&
+    row.revision === origin.revision && !row.record && !row.related?.length);
+}
+function captureEditorInput(form) {
+  const entry = unsentEditors.get(form);
+  if (!entry || !editorMatches(entry.origin) || !modal.open || !form.isConnected || !modal.contains(form) ||
+      form.inert || form.checkSources || (form.dataset.source || "") !== entry.origin.source ||
+      (entry.origin.source && form.dataset.revision !== String(entry.origin.revision)) ||
+      !form.querySelector("#withRecord:enabled:not(:checked)") ||
+      form.querySelector("button:disabled, #recheckDraft, [name=related]:checked, input[type=password]")) return;
+  for (const field of form.querySelectorAll("[name]:enabled:not([name=related])"))
+    if (!entry.controls.has(field)) return;
+  // Read only the original, enabled controls for this kind of private note.
+  const {title, body, decisionTime, decisionEvidence} = form.elements;
+  const kind = form.querySelector("[name=kind]:enabled:checked");
+  const scope = form.querySelector("[name=scope]:enabled:checked");
+  if (![title, body, kind, scope].every(field => entry.controls.has(field) && field.matches(":enabled")) ||
+      scope.value !== "private" || !Object.hasOwn(kinds, kind.value) || title.type !== "text" ||
+      body.type !== "textarea" || title.value.length > 100 || body.value.length > 4000) return;
+  const input = {title:title.value, body:body.value, kind:kind.value, decisionTime:"", decisionEvidence:""};
+  if (input.kind === "decision") {
+    if (![decisionTime, decisionEvidence].every(field => entry.controls.has(field) && field.matches(":enabled")) ||
+        decisionTime.type !== "datetime-local" || !decisionTime.validity.valid ||
+        decisionEvidence.type !== "text" || decisionEvidence.value.length > 300) return;
+    input.decisionTime = decisionTime.value;
+    input.decisionEvidence = decisionEvidence.value;
+  }
+  if ([input.title, input.body, input.decisionEvidence].some(riskyDraftText)) return;
+  const safeQuery = entry.origin.route === "list" && query.length <= 2000 && !riskyDraftText(query);
+  return {...entry.origin, ...input, filter, query:safeQuery ? query : "",
+    expires:Date.now() + editLifetime, deadline:performance.now() + editLifetime};
 }
 function restoreEditorInput() {
   const input = heldInput;
   dropEditorInput();
-  if (!input || !store || document.hidden || modal.open || Date.now() >= input.expires ||
-      memoryScope !== input.scope || workspace.current !== input.route || store.sharedOnly ||
-      store.protection_epoch !== input.protection || input.inspections !== JSON.stringify(store.inspections) ||
-      store.version !== input.version || store.graph_version !== input.graph || store.personal_login !== input.personal)
-    return notice(inputLost);
-  const current = noteFor(input.source);
-  if (input.source && (current?.owner !== store.user || current.scope !== "private" ||
-      current.revision !== input.revision || current.record || current.related?.length)) return notice(inputLost);
+  if (!input || modal.open || Date.now() >= input.expires || performance.now() >= input.deadline ||
+      !editorMatches(input)) return notice(inputLost);
   if (input.route === "list") {
     filter = input.filter;
     query = input.query;
@@ -800,14 +836,14 @@ async function reconnectEditor() {
 function pauseEditor(temporary, retry) {
   const form = $("#edit");
   if (!token || !store || !modal.open || !form?.hasChanges?.()) return false;
-  heldInput = temporary && plainEditorInput(form);
+  heldInput = temporary && captureEditorInput(form);
   clearWorkspace();
   $("#app").innerHTML = '<div class="welcome"><h1>连接中断</h1><p id="editorConnection" role="status"></p>' +
     '<button id="retryEditor" class="primary">重新核对</button></div>';
   $("#editorConnection").textContent = heldInput
     ? "编辑仅在本页内存暂存 5 秒，恢复连接后将重新核对。" : inputLost;
   $("#retryEditor").onclick = reconnectEditor;
-  if (heldInput) holdTimer = setTimeout(dropEditorInput, 5000);
+  if (heldInput) holdTimer = setTimeout(dropEditorInput, heldInput.deadline - performance.now());
   if (retry && temporary) reconnectTimer = setTimeout(reconnectEditor, 400);
   return true;
 }
@@ -837,9 +873,10 @@ async function checkUpdates() {
         leaveViewLayer("lookup");
         notice("记录已变化，请重新检索。");
       }
-      if (current.version !== store.version)
+      if (current.version !== store.version) {
+        unsentEditors.delete($("#edit"));
         editConnection("项目有更新。已保留输入，保存时将核对版本。");
-      else if (failedChecks) editConnection("连接已恢复，编辑尚未提交。");
+      } else if (failedChecks) editConnection("连接已恢复，编辑尚未提交。");
     }
     if (
       previous === store &&
@@ -3559,6 +3596,7 @@ function edit(id, topic, candidate) {
     panel.querySelector('[type="submit"]').textContent = "保存草稿并重新复核";
     $("#withRecord").disabled = true;
   }
+  if (!candidate && topic === undefined) registerEditor(panel, id, n);
   const initialFields = JSON.stringify([...new FormData(panel)]);
   panel.hasChanges = () => JSON.stringify([...new FormData(panel)]) !== initialFields;
   panel.addEventListener("input", () => {
@@ -3649,6 +3687,9 @@ function edit(id, topic, candidate) {
       )
     )
       return;
+    // Native validation and cancelled confirmations do not start a write.
+    // Once dispatched, a failed or uncertain write must never be resumed.
+    unsentEditors.delete(form);
     if (form.checkSources) {
       if (form.inert) return;
       form.inert=true;
