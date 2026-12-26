@@ -81,6 +81,9 @@ async function exercise(browser, web) {
   const text = "本周安排：周五开会。\n【提醒】2026-04-03 10:30–11:00，地点：二楼（请准时）。";
   const create = async (value = text) => {
     await page.click("header .new");
+    // An invalid form does not start a write or disqualify the next recovery.
+    await page.click('#edit [data-cmd="status draft"]');
+    assert(await page.locator("#edit :invalid").count());
     await page.fill("#edit [name=title]","临时安排");
     await page.fill("#edit textarea",value);
   };

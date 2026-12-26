@@ -711,7 +711,7 @@ function plainEditorText(value) {
 function plainEditorInput(form) {
   if (!memoryScope || !store.user || !store.project || !store.version || store.sharedOnly ||
       store.graph_version === null || document.hidden || editRoute || form.inert || form.checkSources ||
-      form.dataset.status || form.querySelector("button:disabled, #recheckDraft, #withRecord:checked, #withRecord:disabled") ||
+      form.querySelector("button:disabled, #recheckDraft, #withRecord:checked, #withRecord:disabled") ||
       form.elements.scope.value !== "private") return;
   const fields = new FormData(form);
   for (const [name, value] of fields)
@@ -1708,15 +1708,18 @@ function task(formID, run) {
   const form = $(formID);
   form.onsubmit = async (e) => {
     e.preventDefault();
-    const b = form.querySelector("[type=submit]");
-    b.disabled = true;
+    // A click that fails native validation is not a write. Only protect an
+    // actual submit, including both draft and active actions, until it settles.
+    const buttons = form.querySelectorAll("[type=submit]:enabled");
+    if (!buttons.length) return;
+    for (const button of buttons) button.disabled = true;
     try {
-      await run(Object.fromEntries(new FormData(form)), form);
+      await run(Object.fromEntries(new FormData(form)), form, e.submitter);
     } catch (e) {
       if (modal.open) $("#modal .err").textContent = e.message;
       else notice(e.message);
     } finally {
-      b.disabled = false;
+      for (const button of buttons) button.disabled = false;
     }
   };
 }
@@ -3589,8 +3592,8 @@ function edit(id, topic, candidate) {
       button.disabled = $("#withRecord")?.checked ?? false;
     }
   };
-  task("#edit", async (values, form) => {
-    const draft = !!candidate || form.dataset.status === "draft";
+  task("#edit", async (values, form, submitter) => {
+    const draft = !!candidate || submitter?.value === "draft";
     const { topic, stage, evidence, branch, confirmed, decisionTime, decisionEvidence: basis, ...note } = values;
     if (decisionTime === undefined && (form.elements.decisionTime.value || form.elements.decisionEvidence.value) &&
         !confirm("当前类型或共享范围不保留私人决定日期与依据，继续保存吗？")) return;
@@ -4382,10 +4385,6 @@ document.addEventListener(
     const button = e.target.closest("[data-cmd]");
     if (!store || !button || button.disabled) return;
     const [name, ...args] = button.dataset.cmd.split(" ");
-    if (name === "status") {
-      button.form.dataset.status = args[0];
-      return;
-    }
     if (Object.hasOwn(commands, name)) commands[name](...args);
   },
   true,
