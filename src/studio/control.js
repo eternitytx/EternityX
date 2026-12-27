@@ -147,7 +147,7 @@ window.agentConsole = function (initial = "", startSection = "ask", scopeKey = "
         ${button("curator", "整理与审核", "Layers")}</div>` :
       section === "private" ? `<div class="ac-meta"><button type="button" data-cmd="route privacy">${I("ArrowLeft")}隐私与例外</button>
         ${button("refresh", "刷新", "RotateCcw")}</div>` :
-      panel ? `<div class="ac-meta"><button type="button" data-cmd="route settings">${I("ArrowLeft")}自动记忆</button></div>` : "";
+      panel && !["limits","sota"].includes(route) ? `<div class="ac-meta"><button type="button" data-cmd="route settings">${I("ArrowLeft")}自动记忆</button></div>` : "";
     root.innerHTML = `${back}
     <div class="ac-error" role="alert"></div><div class="ac-main"></div>`;
   }

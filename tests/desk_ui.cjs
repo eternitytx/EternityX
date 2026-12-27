@@ -364,13 +364,18 @@ async function test(browser, theme, mode, width) {
   async function nav(k) {
     if (k === "atlas" || k === "events") {
       await navigate(page, k === "atlas" ? "atlas" : "desk");
-      if (k === "events") await loc('#dkPanel [data-value="events"]').click();
+      if (k === "events") await loc('#desk nav [data-value="events"]').click();
       await wait();
       return;
     }
-    const group = {home:"desk", jobs:"desk", stats:"desk", graph:"atlas", life:"atlas", share:"conflicts", policy:"conflicts", access:"conflicts"}[k] || k;
-    if (!(await loc('#desk nav [data-value="' + k + '"]').count())) await navigate(page,group);
-    await loc('#desk nav [data-value="' + k + '"]').click();
+    if (["home","conflicts","policy","share","access","chat"].includes(k)) {
+      await navigate(page,k === "home" ? "desk" : k);
+    } else {
+      const group = ["graph","life"].includes(k) ? "atlas" : "desk";
+      const link = loc('#desk nav [data-value="' + k + '"]');
+      if (!await link.count()) await navigate(page,group);
+      await link.click();
+    }
     await wait();
   }
   async function shot(name) {
@@ -404,7 +409,7 @@ async function test(browser, theme, mode, width) {
     await wait();
     await shot("home");
     assert.deepEqual(await loc("#desk nav [data-value]").evaluateAll(
-      nodes => nodes.map(n => n.dataset.value)), ["home", "learning", "jobs", "stats"]);
+      nodes => nodes.map(n => n.dataset.value)), ["learning", "jobs", "stats", "events"]);
     for (const key of ["reviews","conflicts","batches","calls","curator"]) {
       assert(await loc(`#dkPanel [data-cmd="route ${key}"]`).isVisible(), key);
     }
@@ -607,7 +612,7 @@ async function test(browser, theme, mode, width) {
     await shot("stats");
     await page.getByText(/不代表零消耗/).waitFor();
     await page.getByText(/暂不估价/).waitFor();
-    await d("console").click();
+    await loc('#desk [data-cmd="route limits"]').click();
     await loc("[name=unlimited]").waitFor();
     assert(await loc("[name=unlimited]").isChecked());
     await loc("[name=unlimited]").uncheck();
@@ -616,7 +621,7 @@ async function test(browser, theme, mode, width) {
     assert.equal(last("settings").limits.unlimited, false);
     assert.equal(last("settings").limits.flash.calls, 12);
     await shot("budget");
-    await loc("[data-ac=desk]").click();
+    await navigate(page, "desk");
     await wait();
     await page.keyboard.press("Escape");
     await loc("#desk").waitFor({ state: "hidden" });

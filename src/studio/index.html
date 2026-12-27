@@ -536,17 +536,19 @@ SOFTWARE.
     <div id="app"></div>
     <dialog id="modal"></dialog>
     <div id="notice" role="status" hidden></div>
-    <script src="/network.js" defer></script>
+    <template id="studioModules">
+      <script data-part="network" src="/network.js"></script>
+      <script data-part="devices" src="/devices.js"></script>
+      <script data-part="automation" src="/automation.js"></script>
+      <script data-part="learning" src="/learning.js"></script>
+      <script data-part="desk" src="/desk.js"></script>
+      <script data-part="images" src="/images.js"></script>
+      <script data-part="agent" src="/agent.js"></script>
+      <script data-part="control" src="/control.js"></script>
+    </template>
     <script src="/branches.js" defer></script>
-    <script src="/devices.js" defer></script>
     <script src="/settings.js" defer></script>
     <script src="/workspace.js" defer></script>
-    <script src="/automation.js" defer></script>
-    <script src="/learning.js" defer></script>
-    <script src="/desk.js" defer></script>
-    <script src="/images.js" defer></script>
-    <script src="/agent.js" defer></script>
-    <script src="/control.js" defer></script>
     <script src="/app.js" defer></script>
   </body>
 </html>

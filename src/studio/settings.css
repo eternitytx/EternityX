@@ -48,7 +48,7 @@
   .ws-settings .ws-title { margin-bottom: 12px; }
   #settingsNav {
     position: static;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     max-height: none;
     margin-bottom: 18px;
     overflow: visible;
@@ -58,6 +58,20 @@
 @media (max-width: 540px) {
   #settingsNav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ws-settings .ws-title span { font-size: 13px; }
+}
+
+#settingsSpaces .settings-line {
+  width:100%; text-align:left; gap:12px; padding:15px 12px; border:0;
+  border-radius:16px; margin-block:4px; background:var(--soft);
+}
+#settingsSpaces .settings-line:is(:hover,:focus-visible) { background:var(--container); color:var(--on-container); }
+#settingsSpaces .settings-line > span { flex:1; min-width:0; }
+#settingsSpaces .settings-line .ic { flex:none; color:var(--accent); }
+#settingsBody .model-pages { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:16px; }
+#settingsBody .model-pages button { border-radius:var(--md-full); min-height:42px; padding-inline:14px; }
+#settingsBody .model-pages [aria-current] { background:var(--container); color:var(--on-container); }
+@media (max-width:540px) {
+  #settingsBody .model-pages button { flex:1; padding-inline:4px; font-size:13px; }
 }
 
 /* Detail headers must not inherit the app toolbar's gutters and border. */
@@ -539,3 +553,35 @@ details > summary:has(> .ic:last-child)::after {content:none}
 #chatgpt-link [data-chat="capture"]:hover { background:color-mix(in srgb,var(--container) 90%,var(--accent)); }
 #chatgpt-link [data-chat="revoke"] { color:var(--sub); border:1px solid var(--line); }
 #chatgpt-link :is([hidden],.chat-methods:empty,.chat-pin:empty,small:empty) { display:none; }
+
+/* Pairing and credential controls stay with their device at narrow widths. */
+#deviceManager #legacyClients {
+  margin: 10px 0 12px;
+  padding: 0 0 6px;
+  border-top: 0;
+  border-bottom: 1px solid var(--line);
+}
+#deviceManager #legacyClients[open] { padding-bottom: 16px; }
+#deviceManager #legacyClients [hidden] { display: none !important; }
+#clientProtocol .options label { flex: 1 1 110px; }
+#deviceManager #addClient { margin-top: 14px; }
+#deviceManager #grantHint { margin: 6px 0 0 26px; }
+#deviceManager #activeConnections { min-width: 0; overflow-wrap: anywhere; }
+#deviceManager .device-controls {
+  display: flex; flex-direction: column; gap: 4px; min-width: 0;
+}
+#deviceManager .device-controls button { padding: 6px 10px; white-space: nowrap; }
+#deviceManager .device-controls .danger { background: transparent; }
+#deviceManager [data-credential] { color: var(--sub); font-size: 13px; }
+#devicePair [data-pair-options] { display: grid; gap: 12px; }
+#devicePair [data-pair-options] summary { color: var(--accent); padding-block: 8px; }
+#devicePair [data-pair-options] p { margin: 0; line-height: 1.65; }
+#devicePair [data-pair-options] button { min-height: 40px; }
+#devicePair [data-pair-options] details p { font-size: 14px; color: var(--sub); }
+@container (max-width: 620px) {
+  #deviceManager .device-client { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  #deviceManager .device-client .device-controls { flex-flow: row wrap; gap: 6px; }
+  #deviceManager .device-client small { padding: 0 8px 0 0; }
+  #deviceManager .harness-more .device-client button { margin: 0; }
+  #deviceManager :is(.device-unlinked,.device-service) .device-client { padding-left: 0; }
+}

@@ -644,3 +644,15 @@
   .dk-starters div { margin-top:12px; }
   #desk .dk-starters button { width:100%; }
 }
+
+#desk #dkClientTarget {
+  padding-inline: 12px;
+  border-inline-start: 3px solid var(--accent);
+  background: var(--tint);
+  scroll-margin-block: 16px;
+}
+#desk .dk-form[data-form=ask] button[name=lanAsk] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#page #desk .dk-head nav[hidden] { display: none; }

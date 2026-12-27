@@ -630,7 +630,9 @@ function sameGraph(next) {
 }
 async function refresh(initial = false, background = false, stillCurrent, readOnly = false) {
   const current = ++refreshId;
-  const saved = await api("studio/state", undefined, "GET", stillCurrent);
+  const saved = await (initial
+      ? Promise.all([api("studio/state", undefined, "GET", stillCurrent), workspace.prepare()]).then(([state]) => state)
+      : api("studio/state", undefined, "GET", stillCurrent));
   if (reconnectingEditor && initial && (!saved?.user || !saved.project || !saved.version ||
       !saved.prefs || !Array.isArray(saved.notes) || !Array.isArray(saved.calls)))
     throw new Error("无法核对工作区。");
@@ -1109,6 +1111,7 @@ function lookupBoundary() {
 }
 function lookupFocus() {
   const source = document.activeElement;
+  if (source.matches("#dkQuestion")) return "#dkQuestion";
   if (source.matches('[data-field-action="filter"]')) return '[data-field-action="filter"]';
   if (source.matches("#memory .feed .entry")) {
     const index = [...source.parentElement.children].indexOf(source);
@@ -3937,30 +3940,30 @@ async function copyApi(value, status, ok) {
     status.textContent = "复制失败，请检查浏览器的剪贴板权限后重试。";
   }
 }
-function networkCredential(p, key) {
+function networkCredential(p, key, protocol, live) {
   const url = store.network_url;
+  const mcp = protocol === "mcp";
+  const endpoint = url + (mcp ? "/mcp" : "/v1");
+  const label = mcp ? "MCP" : "API";
   popup(
-    "HTTP API 密钥",
+    mcp ? "MCP 接入" : "HTTP API 接入",
     `<section class="network-grant">
  <p class="description">${esc(p.client)} · ${p.access === "write" ? "个人读写" : p.private ? "含个人只读" : "只读共享"}</p>
- <label>API 地址</label><div class="api-address"><code>${esc(url)}/v1</code><button type="button" id="copyEndpoint" class="action">复制 API 地址</button></div>
- <label>MCP 地址</label><div class="api-address"><code>${esc(url)}/mcp</code><button type="button" id="copyMcp" class="action">复制 MCP 地址</button></div>
+ <div class="api-address"><code>${esc(endpoint)}</code><button type="button" id="copyEndpoint" class="action">复制 ${label} 地址</button></div>
+ ${mcp ? '<p class="description">在客户端选择 Streamable HTTP，将密钥填入 Bearer 凭证栏。通用 MCP 不自动采集。</p>' : ""}
  <p>请复制到可信客户端。关闭窗口后无法再次复制这把新密钥。</p>
  <div class="api-address"><code>••••••••••••••••</code><button class="primary" id="copyAccess" type="button">复制密钥</button></div>
  <small role="status" id="apiAck"></small>
- <details><summary>调用方式</summary><p class="description">每次请求任选一个鉴权头。把下方的占位符替换为密钥，不要将密钥放进网址。</p>
+ ${mcp ? "" : `<details><summary>调用方式</summary><p class="description">每次请求任选一个鉴权头。把下方的占位符替换为密钥，不要将密钥放进网址。</p>
  <pre>Authorization: Bearer &lt;API_KEY&gt;
 X-API-Key: &lt;API_KEY&gt;</pre>
  <p class="description">查看接口权限</p><pre>GET /v1/capabilities</pre>
-
- </details></section>`,
+ </details>`}</section>`,
   );
   const result = $("#apiAck");
-  $("#copyMcp").onclick = () => copyApi(url + "/mcp", result, "已复制 MCP 地址。");
-  $("#copyEndpoint").onclick = () =>
-    copyApi(url + "/v1", result, "已复制 API 地址。");
-  $("#copyAccess").onclick = () =>
-    copyApi(key, result, "已复制密钥，粘贴后请及时覆盖剪贴板。");
+  const current = () => live() && modal.open && result.isConnected;
+  $("#copyEndpoint").onclick = () => current() && copyApi(endpoint, result, "已复制 " + label + " 地址。");
+  $("#copyAccess").onclick = () => current() && copyApi(key, result, "已复制密钥，粘贴后请及时覆盖剪贴板。");
 }
 function deviceGrant({token:key, prompt:guide, config}, live) {
   if (!/^rka_[A-Za-z0-9_-]{44}$/.test(key) || typeof guide !== "string" || !guide ||
@@ -4013,7 +4016,7 @@ function deviceGrant({token:key, prompt:guide, config}, live) {
   };
 }
 window.addEventListener("pagehide", () => {
-  if ($("#deviceGrant")) {
+  if ($("#deviceGrant, #devicePair, .network-grant, #localCredential")) {
     modal.close();
     modal.replaceChildren();
   }
@@ -4025,13 +4028,16 @@ function pairingDialog(result, live, refresh) {
   const once = prompt.match(/\brka_once_[A-Za-z0-9_-]{39}(?![A-Za-z0-9_-])/);
   const server = prompt.match(/https?:\/\/[A-Za-z0-9.-]+(?::[0-9]+)?(?=\/connect\.md)/);
   if (!once || !server) throw Error();
-  popup("一次性接入", `<section id="devicePair">
+  popup("配对 Agent", `<section id="devicePair">
     <p>账号 <strong>${esc(user)}</strong> · 空间 <strong>${esc(project)}</strong></p>
     <div data-pair-options>
-      <p>Codex / Hermes SDK · 服务器地址 <code>${esc(server[0])}</code></p>
-      <p>在本机配对页或 Hermes 配对终端粘贴配对码，请勿发送到对话中。10 分钟内有效，仅可使用一次。请保留本窗口。</p>
+      <p>服务器地址 <code>${esc(server[0])}</code></p>
+      <p>将配对码粘贴到 Codex 本机配对页或 Hermes 配对终端，请勿发到对话中。配对码 10 分钟内有效，仅可使用一次。请保留本窗口。</p>
       <button type="button" class="primary" data-pair-code>复制一次性配对码</button>
-      <button type="button" data-pair-copy>复制传统接入提示词（Hermes / Codex）</button>
+      <details><summary>高级接入</summary>
+        <p>仅供旧版 Codex 或 Hermes 使用。提示词含一次性配对码，只能交给目标设备上的可信助手。</p>
+        <button type="button" class="action" data-pair-copy>复制传统接入提示词</button>
+      </details>
     </div>
     <small role="status"></small>
     <p data-peer>等待新设备发起配对…</p>
@@ -4051,8 +4057,9 @@ function pairingDialog(result, live, refresh) {
   const deadline = Date.now() + ttl * 1000;
   const send = (op, extra = {}) => api("studio/devices", {op, pair, ...extra}, "POST", current);
   const options = box.querySelector("[data-pair-options]");
-  box.querySelector("[data-pair-code]").onclick = () => copyApi(once[0], status, "已复制。请在本机配对页或 Hermes 配对终端粘贴。");
-  copy.onclick = () => copyApi(prompt, status, "已复制。仅发送给这台设备上可信的助手。");
+  const canCopy = () => current() && !options.hidden && Date.now() < deadline;
+  box.querySelector("[data-pair-code]").onclick = () => canCopy() && copyApi(once[0], status, "已复制。请在本机配对页或 Hermes 配对终端粘贴。");
+  copy.onclick = () => canCopy() && copy.closest("details").open && copyApi(prompt, status, "已复制。仅发送给这台设备上可信的助手。");
   box.querySelector("[data-pair-cancel]").onclick = () => modal.close();
   modal.addEventListener("close", () => {
     clearTimeout(timer);
@@ -4114,35 +4121,23 @@ function pairingDialog(result, live, refresh) {
   poll();
 }
 
-function deviceManager() {
+function deviceManager(focus) {
   const root = $("#deviceManager"), live = clientView(root), {user,project} = store;
-  const form = root.querySelector("form"), status = root.querySelector("[role=status]");
+  const form = $("#addDevice"), status = root.querySelector("[role=status]");
   const list = root.querySelector(".device-list"), legacy = $("#legacyClients");
-  const add = root.querySelector("[data-add-device]");
+  const manual = $("#clientProtocol [value=device]");
   const connect = root.querySelector("[data-pair-device]");
   connect.onclick = async () => {
     if (busy || !live() || connect.hidden) return;
     connect.disabled = true;
     try {
-      const result = await api("studio/devices", {op:"pair_start", label:form.elements.label.value.trim()}, "POST", live);
+      const result = await api("studio/devices", {op:"pair_start", label:""}, "POST", live);
       if (live()) pairingDialog(result, live, refreshDevices);
     } catch {
-      if (live()) status.textContent = "未能生成一次性提示词，请核对登录状态。";
+      if (live()) status.textContent = "未能生成一次性配对码，请核对登录状态。";
     } finally {
       connect.disabled = false;
     }
-  };
-  let adding;
-  function toggle(visible) {
-    form.hidden = !visible;
-    add.setAttribute("aria-expanded", String(visible));
-    add.innerHTML = visible ? "收起" : I("Plus") + "添加设备";
-  }
-  add.onclick = () => {
-    if (busy || !live() || add.hidden) return;
-    adding = form.hidden;
-    toggle(adding);
-    if (adding) form.elements.label.focus();
   };
   const unique = rows => Array.isArray(rows) && rows.every(r => typeof r?.id === "string" && /^[a-f0-9]{32}$/.test(r.id)) &&
     new Set(rows.map(r => r.id)).size === rows.length;
@@ -4153,7 +4148,8 @@ function deviceManager() {
     if (busy || !live()) return;
     busy = true;
     const reading = body.op === "list";
-    root.querySelectorAll("button,input").forEach(b => b.disabled = true);
+    const controls = root.querySelectorAll(".device-head button, .device-list button, #addDevice button, #addDevice input");
+    controls.forEach(b => b.disabled = true);
     status.textContent = reading ? "正在读取设备与连接…" : "正在更新设备…";
     const read = async () => {
       const data = await window.eternityxAutomation?.read(live, true);
@@ -4172,7 +4168,7 @@ function deviceManager() {
           } else {
             if (!result.devices.some(d => d.id === result.id) || (body.id && body.id !== result.id)) throw Error();
             deviceGrant(result,live);
-            if (body.op === "create") { form.reset(); adding = false; }
+            if (body.op === "create") form.reset();
           }
           devices = result.devices;
         } catch {
@@ -4187,24 +4183,39 @@ function deviceManager() {
       if (!live()) return;
       devices = valid(inventory.value?.devices) ? inventory.value.devices : null;
       const overview = sources.value || null;
-      connect.hidden = add.hidden = !devices;
+      connect.hidden = manual.closest("label").hidden = manual.disabled = !devices;
+      if (!devices && manual.checked) {
+        manual.checked = false;
+        const fallback = $("#clientProtocol input:enabled");
+        if (fallback) fallback.checked = true;
+        legacy.onchange();
+      }
       const unsupported = [404,405].includes(inventory.reason?.status);
       if (unsupported) legacy.open = true;
-      const groups = window.eternityxDevices.render(list,devices,overview);
+      const groups = window.eternityxDevices.render(list,devices,overview,store.clients);
+      const inventoryRows = list.querySelector(".device-inventory");
+      if (inventoryRows?.querySelector("[data-credential]")) workspace.clientDetails(inventoryRows);
+      if (focus === "credentials") {
+        for (const row of list.querySelectorAll('[data-cmd^="revokeClient "]')) {
+          for (let panel = row.closest("details"); panel; panel = panel.parentElement.closest("details")) panel.open = true;
+        }
+        focus = "";
+      }
       const connected = groups.filter(g => !g.unknown && !g.operator);
       const count = connected.reduce((n,g) => n + g.apps.length,0);
       root.querySelector("h3").textContent = connected.length
-        ? `${connected.length} 台设备 · ${count} 个 Harness` : "设备连接";
-      toggle(!!devices && (adding ?? !connected.length));
+        ? `${connected.length} 台设备 · ${count} 个客户端` : "设备连接";
       status.textContent = [feedback, !devices && (unsupported ? "当前服务不支持设备密钥，请使用高级接入。" :
         [401,403].includes(inventory.reason?.status) ? "无权查看设备密钥，请核对账号与空间。" : "无法读取设备密钥，请刷新重试。"),
         !overview && "无法核对历史配对和采集权限，请刷新重试。"].filter(Boolean).join(" ");
     } finally {
       busy = false;
-      root.querySelectorAll("button,input").forEach(b => b.disabled = false);
+      controls.forEach(b => b.disabled = false);
     }
   }
   list.onclick = e => {
+    const consult = e.target.closest("[data-consult]");
+    if (consult && !busy && live()) return window.eternityxDesk("access",{client:consult.dataset.consult});
     const button = e.target.closest("[data-device]");
     if (!button || busy || !live()) return;
     const box = button.closest("details"), id = box.dataset.keyId, op = button.dataset.device;
@@ -4217,83 +4228,96 @@ function deviceManager() {
   root.querySelector("[data-refresh-devices]").onclick = refreshDevices;
   form.onsubmit = e => {
     e.preventDefault();
-    if (!form.hidden) run({op:"create",label:form.elements.label.value.trim()});
+    if (!form.hidden && manual.checked && !manual.disabled) run({op:"create",label:form.elements.label.value.trim()});
   };
   refreshDevices();
   return refreshDevices;
 }
-function clients() {
+function clients(focus = "") {
+  const networkAvailable = !!store.network_url;
+  const channels = {
+    ...(!webStudio ? {local:"本机配置"} : {}),
+    ...(networkAvailable ? {network:"HTTP API", mcp:"MCP"} : {}),
+    device:"设备密钥",
+  };
   workspace.mount("clients", "设备与密钥",
     `<section id="deviceManager">
       <div class="device-head"><h3>设备连接</h3><div class="device-tools">
-        <button class="primary" data-pair-device hidden>一次性接入</button>
+        <button class="primary" data-pair-device hidden>配对 Agent</button>
         <button class="action" data-refresh-devices>刷新设备</button>
-        <button class="action" data-add-device hidden aria-controls="addDevice" aria-expanded="false">添加设备</button>
       </div></div>
-      <form id="addDevice" hidden><input name="label" aria-label="设备备注（可选）" placeholder="设备备注（可选）" maxlength="60" autocomplete="off">
-        <button type="submit" class="primary">生成设备密钥</button></form>
-      <p class="description">每台设备使用独立密钥。新连接只继承你已开启且允许沿用的权限。通用 MCP 不自动采集。</p>
-      <small role="status"></small><div class="device-list"></div>
-    </section>
-    <details id="legacyClients"><summary>高级接入与凭证明细</summary>
-    <div class="description">每个凭证只对应「${esc(store.project)}」中的当前成员。</div>
- <div class="client-actions">${action("咨询授权","route access","ShieldCheck","action")}${action("后台计划","route plans","Clock3","action")}</div>
- <div class="client-list" aria-label="已授权凭证"></div>
- <form id="addClient"><label>新客户端名称<input name="client" required maxlength="64" placeholder="例如 Codex、Hermes 或自建助手" autocomplete="off"></label>
- ${webStudio ? `<input name="channel" type="hidden" value="network">` : store.network_url ? `<fieldset><legend>接入方式</legend>${choices("channel", { local: "本机连接", network: "HTTP API" }, "local")}</fieldset>` : ""}
- <fieldset><legend>访问权限</legend>${choices("scope", { read: "只读共享", private: "含个人只读", write: "个人读写" }, "read")}</fieldset>
- <label class="check"><input type="checkbox" name="auto" disabled>允许符合规则的团队经验自动共享</label>
- <p class="description" id="grantHint">仅读写凭证可开启自动共享。疑似私人内容留在个人空间，同名冲突转为草稿。</p>
- <div id="netHint" hidden><div class="api-address"><code>${esc(store.network_url)}/v1</code></div><p class="description">${store.network_url?.startsWith("https://") ? "使用 HTTPS 地址接入，凭证可单独撤销。" : "仅在可信内网使用 HTTP。反代后请改用 HTTPS。"}</p></div>
- <div class="actions"><button type="submit" class="primary">生成专用凭证</button></div></form></details>`,
+      <p class="description">Codex 和 Hermes 使用一次性配对码。新连接只继承已开启且允许沿用的权限。</p>
+      <small role="status"></small>
+      <details id="legacyClients"><summary>高级接入与密钥</summary>
+        <fieldset id="clientProtocol"><legend>接入方式</legend>
+          ${choices("channel",channels,webStudio ? "network" : "local")}
+        </fieldset>
+        <form id="addDevice" hidden>
+          <input name="label" aria-label="设备备注（可选）" placeholder="设备备注（可选）" maxlength="60" autocomplete="off">
+          <button type="submit" class="primary">生成设备密钥</button>
+        </form>
+        <p class="description">手动安装时，每台设备使用独立密钥。同一设备上的多个客户端可以复用这把密钥。</p>
+        <form id="addClient">
+          <p class="description" id="netHint"></p>
+          <label>客户端名称<input name="client" required maxlength="64" placeholder="例如自建助手" autocomplete="off"></label>
+          <fieldset><legend>访问权限</legend>${choices("scope", { read: "只读共享", private: "含个人只读", write: "个人读写" }, "read")}</fieldset>
+          <div><label class="check"><input type="checkbox" name="auto" disabled aria-describedby="grantHint">允许符合规则的团队经验自动共享</label>
+            <p class="description" id="grantHint"></p></div>
+          <div class="actions"><button type="submit" class="primary">生成专用凭证</button></div>
+        </form>
+      </details>
+      <div class="device-head">
+        ${action("后台计划","route plans","Clock3","action")}</div>
+      <div class="device-list"></div>
+    </section>`,
   );
-  const refreshDevices = deviceManager();
-  function renderClients() {
-    const list = document.createElement("div");
-    list.className = "client-list";
-    list.setAttribute("aria-label","已授权凭证");
-    list.innerHTML = window.eternityxDevices.sectioned(store.clients, c => `<div class="split">
-      ${ico(clientIcon(c.client))}
-      <div><b>${window.eternityxDevices.title(c)}</b><small>${c.network ? "HTTP API" : "本机"} · ${c.access === "write" ? "读写" : "只读"} · ${c.private ? "含个人记忆" : "仅项目共享"}${c.auto ? " · 允许自动共享" : ""} · 尾号 ${esc(c.id.slice(-6))}</small>
-      ${c.private ? `<div data-credential="${esc(c.id)}">正在核对授权和计划…</div>` : ""}</div>
-      ${action("撤销", `revokeClient ${c.id}`, "", "danger")}</div>`) || '<p class="muted">还没有获准的客户端。</p>';
-    $(".client-list").replaceWith(list);
-    if (list.querySelector("[data-credential]")) workspace.clientDetails(list);
-  }
-  renderClients();
-  $("#addClient").onchange = () => {
-    const f = $("#addClient");
+  const advanced = $("#legacyClients"), f = $("#addClient");
+  const protocol = () => $("#clientProtocol input:checked")?.value;
+  const manual = $("#clientProtocol [value=device]");
+  manual.closest("label").hidden = manual.disabled = true;
+  advanced.onchange = () => {
+    const channel = protocol(), network = channel === "network" || channel === "mcp";
+    $("#addDevice").hidden = channel !== "device";
+    f.hidden = !channel || channel === "device";
     f.auto.disabled = f.scope.value !== "write";
     if (f.auto.disabled) f.auto.checked = false;
-    const network = f.elements.channel?.value === "network";
-    $("#grantHint").hidden = network;
-    $("#netHint").hidden = !network;
-    f.querySelector("button[type=submit]").textContent = network
-      ? "生成 API 密钥"
-      : "生成专用凭证";
+    $("#grantHint").textContent = f.auto.disabled
+      ? "只读凭证不能自动共享。选择「个人读写」后可开启。"
+      : "疑似私人内容留在个人空间，同名冲突转为草稿。";
+    $("#netHint").textContent = network
+      ? (channel === "mcp" ? "通用 MCP 使用 Streamable HTTP，不自动采集。" : "用于通过 HTTP API 调用服务。") +
+        "同一网络密钥可用于两种协议。" + (store.network_url?.startsWith("https://") ? "" : "仅在可信内网使用 HTTP。")
+      : "下载本机配置文件，仅用于本机或安全隧道。";
+    f.querySelector("button[type=submit]").textContent = channel === "mcp" ? "生成 MCP 密钥" :
+      network ? "生成 API 密钥" : "生成专用凭证";
   };
-  $("#addClient").onchange();
+  advanced.onchange();
+  const refreshDevices = deviceManager(focus);
   task("#addClient", async (p,form) => {
+    const channel = protocol();
+    if (form.hidden || !["local","network","mcp"].includes(channel)) return;
     const payload = {
       client: p.client.trim(),
-      network: p.channel === "network",
+      network: channel !== "local",
       access: p.scope === "write" ? "write" : "read",
       private: p.scope !== "read",
-      auto: !!p.auto,
+      auto: p.scope === "write" && !!p.auto,
     };
     const live = clientView(form);
     const secret = await api("studio/clients",payload,"POST",live).catch(() => null);
     if (!live()) return;
     const issued = typeof secret?.token === "string" && !!secret.token;
     if (issued) {
-      if (payload.network) networkCredential(payload,secret.token);
-      else showConfig(payload,secret.token);
+      if (payload.network) networkCredential(payload,secret.token,channel,live);
+      else showConfig(payload,secret.token,live);
     }
     try {
       await refresh(false,false,live);
       if (!live()) return;
-      renderClients();
-      refreshDevices();
+      await refreshDevices();
+      if (!live()) return;
+      const unlinked = $("#deviceManager .device-unlinked");
+      if (unlinked) unlinked.open = true;
       if (!issued) notice("签发结果未确认，请核对凭证列表，撤销无法保存的凭证。");
     } catch {
       if (live()) notice((issued ? "凭证已签发" : "签发结果未确认") + "，请刷新页面核对凭证列表。");
@@ -4304,15 +4328,17 @@ function clientView(element) {
   const session = token, {user,project} = store;
   return () => element.isConnected && session === token && store?.user === user && store?.project === project;
 }
-function showConfig(p, key) {
+function showConfig(p, key, live) {
   const config = { url: location.origin, token: key, capture: "off" };
   popup(
     "保存凭证文件",
-    `<p class="description">${esc(p.client)} 的凭证只显示一次。文件包含访问密钥，保存在私人目录，勿放入项目仓库。连接器默认关闭自动采集。</p><div class="actions"><button class="primary" id="download">下载 eternityx.json</button></div><details><summary>通过 HTTP 直接接入</summary><p class="description">在客户端选择 Streamable HTTP。将下载文件中的 token 填入 Bearer 凭证栏。</p><pre>${esc(location.origin)}/mcp</pre><p class="description">REST API 的根地址为 ${esc(location.origin)}/v1。此凭证限本机或安全隧道，网络调用请另选 HTTP API。</p></details><details><summary>通过本地脚本接入</summary><p class="description">将文件权限设为仅本人可读写后，在 EternityX 源码目录执行。可双击配套接入工具，或在下方命令中选用 mcp、codex、hermes 或 bridge 生成独立配置。</p><pre>chmod 600 ~/Downloads/eternityx.json
+    `<p id="localCredential" class="description">${esc(p.client)} 的凭证只显示一次。文件包含访问密钥，保存在私人目录，勿放入项目仓库。连接器默认关闭自动采集。</p><div class="actions"><button class="primary" id="download">下载 eternityx.json</button></div><details><summary>通过 HTTP 直接接入</summary><p class="description">在客户端选择 Streamable HTTP。将下载文件中的 token 填入 Bearer 凭证栏。</p><pre>${esc(location.origin)}/mcp</pre><p class="description">REST API 的根地址为 ${esc(location.origin)}/v1。此凭证限本机或安全隧道，网络调用请另选 HTTP API。</p></details><details><summary>通过本地脚本接入</summary><p class="description">将文件权限设为仅本人可读写后，在 EternityX Memory 源码目录执行。可双击配套接入工具，或在下方命令中选用 mcp、codex、hermes 或 bridge 生成独立配置。</p><pre>chmod 600 ~/Downloads/eternityx.json
 .runtime/bin/python connect.py doctor --config ~/Downloads/eternityx.json
 .runtime/bin/python connect.py mcp --config ~/Downloads/eternityx.json --out ~/Downloads/Cache/eternityx-mcp</pre></details>`,
   );
-  $("#download").onclick = () => {
+  const download = $("#download");
+  download.onclick = () => {
+    if (!live() || !modal.open || !download.isConnected) return;
     const url = URL.createObjectURL(
       new Blob([JSON.stringify(config, null, 2)], { type: "application/json" }),
     );
@@ -4332,8 +4358,7 @@ async function revokeClient(id) {
     if (!live()) return;
     await refresh(false,false,live);
     if (!live()) return;
-    clients();
-    $("#legacyClients").open = true;
+    clients("credentials");
     if (store.clients.some(c => c.id === id)) notice("凭证仍在列表中，请核对后再操作。");
   } catch {
     if (live()) notice("撤销结果未确认，请刷新页面核对凭证列表。");
@@ -4454,6 +4479,11 @@ document.addEventListener("change", (e) => {
 });
 
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !e.isComposing && modal.open && modal.querySelector("#lookup")) {
+    e.preventDefault();
+    modal.close();
+    return;
+  }
   if (
     (e.metaKey || e.ctrlKey) &&
     e.key.toLowerCase() === "k" &&
@@ -4978,8 +5008,10 @@ function libraryDialog({ filtersOpen = false, ...initial } = {}) {
       preview.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
     try {
-      const doc = await api("studio/library/" + item.id, null, "GET", current);
+      const doc = await api("studio/library/" + encodeURIComponent(item.id), null, "GET", current);
       if (!current() || !doc) return;
+      if (doc.id !== item.id || doc.lane !== item.lane || doc.modified !== item.modified || doc.authorized === false)
+        throw new Error("无法核对资料版本，请刷新后重试。");
       documentData = doc;
       if (compact) return openFull();
       expand.disabled = false;
@@ -5221,6 +5253,19 @@ function refSection(ref, i) {
  ${ref.locked ? "<small>归属待核，不能绑定调用程序。</small>" : `<div class="refactions"><button class="action" data-keyindex="${i}" data-field="file">${I("Files")}复制文件路径</button><button data-keyindex="${i}" data-field="ref">复制引用</button></div>`}
  </div>`;
 }
+function displayCapacity(bytes) {
+  if (!Number.isSafeInteger(bytes) || bytes < 0) return "未知";
+  const exact = bytes.toLocaleString("zh-CN") + " 字节";
+  if (bytes < 1024) return exact;
+  const units = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
+  let scaled = bytes, index = 0;
+  while (scaled >= 1024) {
+    scaled /= 1024;
+    index++;
+  }
+  return scaled.toLocaleString("zh-CN", {maximumFractionDigits:2}) + " " + units[index] + "（" + exact + "）";
+}
+
 function renderLibraryDoc(article, doc, live) {
   const auth = token,
     refs = doc.references || [];
@@ -5239,7 +5284,10 @@ function renderLibraryDoc(article, doc, live) {
       : ""
   }
   <p class="bodycopy">${safeRefText(doc.body) || (doc.lane === "asset" ? "附件存放在本机，仅供核对。" : "此项仅保存来源和处理原因。")}</p>
-  ${doc.lane === "asset" ? '<button class="action" class="libdownload">下载原始附件</button>' : ""}
+  ${doc.lane === "asset" ? `<div class="libasset-actions">
+    <button type="button" class="action libasset-toggle" aria-expanded="false">预览附件</button>
+    <button type="button" class="action libdownload">下载原始附件</button>
+  </div><div class="libasset-view" role="status"></div>` : ""}
   ${sourceCard(doc)}`;
   const ack = article.querySelector(".copyack");
   for (const button of article.querySelectorAll("[data-keyindex]")) {
@@ -5256,31 +5304,142 @@ function renderLibraryDoc(article, doc, live) {
       }
     };
   }
-  const download = article.querySelector(".libdownload");
-  if (!download) return;
-  download.onclick = async () => {
-    if (!live()) return;
+  if (doc.lane === "asset") bindLibraryAttachment(article, doc, live);
+}
+
+// Enforce both the transfer limit and a decoded pixel limit before invoking the image decoder.
+function checkAttachmentDimensions(width, height) {
+  if (!width || !height || Math.max(width, height) > 8192 || width * height > 16000000)
+    throw new Error();
+}
+async function attachmentPreviewBlob(response, type) {
+  const limit = 8 * 1024 * 1024;
+  if (Number(response.headers.get("Content-Length")) > limit) throw new RangeError();
+  const reader = response.body.getReader(), parts = [];
+  let bytes = 0;
+  for (;;) {
+    const {done, value} = await reader.read();
+    if (done) break;
+    bytes += value.byteLength;
+    if (bytes > limit) throw new RangeError();
+    parts.push(value);
+  }
+  const blob = new Blob(parts, {type});
+  const data = new DataView(await blob.slice(0, 1024 * 1024).arrayBuffer());
+  let width, height;
+  if (type === "image/png" && data.getUint32(0) === 0x89504e47 &&
+      data.getUint32(4) === 0x0d0a1a0a && data.getUint32(8) === 13 && data.getUint32(12) === 0x49484452) {
+    width = data.getUint32(16);
+    height = data.getUint32(20);
+  } else if (type === "image/jpeg" && data.getUint16(0) === 0xffd8) {
+    let pos = 2;
+    while (pos + 8 < data.byteLength && data.getUint8(pos++) === 255) {
+      while (data.getUint8(pos) === 255) pos++;
+      const marker = data.getUint8(pos++), size = data.getUint16(pos);
+      if (size < 2 || marker === 0xda || marker === 0xd9) break;
+      if ([0xc0, 0xc1, 0xc2].includes(marker) && size >= 8) {
+        height = data.getUint16(pos + 3);
+        width = data.getUint16(pos + 5);
+        break;
+      }
+      pos += size;
+    }
+  }
+  checkAttachmentDimensions(width, height);
+  return blob;
+}
+
+function bindLibraryAttachment(article, doc, live) {
+  const preview = article.querySelector(".libasset-toggle"), download = article.querySelector(".libdownload");
+  const output = article.querySelector(".libasset-view"), dialog = article.closest("dialog");
+  const path = "studio/library/" + encodeURIComponent(doc.id);
+  const version = store.version, auth = token;
+  let stop;
+  preview.onclick = () => stop ? stop() : load(true);
+  download.onclick = () => load(false);
+  async function load(show) {
+    if (!live() || document.hidden || !article.isConnected || typeof doc.id !== "string" ||
+        !/^[a-zA-Z0-9_-]{1,64}$/.test(doc.id)) return;
+    stop?.();
+    const controller = new AbortController(), {signal} = controller;
+    const current = () => !signal.aborted && live() && auth === token && version === store?.version &&
+      !document.hidden && article.isConnected && (!dialog || dialog.open);
+    const observer = new MutationObserver(() => { if (!current()) clear(); });
+    let timer, canvas;
+    function clear(message = "") {
+      if (signal.aborted) return;
+      controller.abort();
+      observer.disconnect();
+      clearTimeout(timer);
+      if (canvas) canvas.width = canvas.height = 0;
+      output.textContent = message;
+      preview.textContent = "预览附件";
+      preview.setAttribute("aria-expanded", "false");
+      preview.disabled = download.disabled = false;
+      stop = null;
+    }
+    stop = clear;
+    if (!current()) return clear("资料版本已变化，请重新打开。");
+    for (let node = article.parentNode; node; node = node.parentNode) observer.observe(node, {childList:true});
+    for (const [node, event] of [[document, "visibilitychange"], [window, "pagehide"], [dialog, "close"]])
+      node?.addEventListener(event, () => clear(), {signal});
+    preview.disabled = !show;
     download.disabled = true;
+    if (show) {
+      preview.textContent = "收起预览";
+      preview.setAttribute("aria-expanded", "true");
+      output.textContent = "正在核对附件…";
+    }
+    // Recheck the exact source after the binary request and while pixels are visible.
+    async function verify() {
+      if (!current()) return false;
+      const record = await api(path, undefined, "GET", current);
+      if (!current() || record?.id !== doc.id || record.lane !== "asset" || record.modified !== doc.modified ||
+          record.authorized === false || record.scope !== doc.scope) return false;
+      const state = await api("studio/version", undefined, "GET", current);
+      return current() && state?.version === version;
+    }
+    async function recheck() {
+      if (!await verify().catch(() => false)) return clear("无法核对当前权限，已隐藏附件。");
+      timer = setTimeout(recheck, 5000);
+    }
     try {
-      const response = await fetch(studioPath("studio/library/" + doc.id + "/attachment"), {
-        headers: sessionHeaders(auth),
-        credentials: webStudio ? "same-origin" : "omit",
-        redirect: "error",
-        signal: AbortSignal.timeout(12000),
+      const response = await fetch(studioPath(path + "/attachment"), {
+        headers: sessionHeaders(auth), credentials: webStudio ? "same-origin" : "omit",
+        redirect: "error", cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
       });
       const type = response.headers.get("Content-Type");
-      if (!response.ok || !["image/jpeg", "image/png"].includes(type)) throw Error("无权读取附件");
-      const blob = await response.blob();
-      if (!download.isConnected || !live()) return;
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "eternityx-" + doc.id + (type === "image/jpeg" ? ".jpg" : ".png");
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    } catch {
-      if (download.isConnected && live()) notice("附件下载失败");
-    } finally {
+      if (!current() || !response.ok || !["image/jpeg", "image/png"].includes(type)) throw new Error();
+      const blob = show ? await attachmentPreviewBlob(response, type) : await response.blob();
+      if (!current()) return clear();
+      if (!show) {
+        if (!await verify().catch(() => false) || !current()) return clear("无法核对当前权限，已取消下载。");
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = "eternityx-" + doc.id + (type === "image/jpeg" ? ".jpg" : ".png");
+        setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+        link.click();
+        return clear();
+      }
+      // Only draw decoded pixels. No original attachment URL, markup or external resources enter the page.
+      const image = await createImageBitmap(blob);
+      try {
+        checkAttachmentDimensions(image.width, image.height);
+        if (!await verify().catch(() => false) || !current()) return clear("无法核对当前权限，已隐藏附件。");
+        canvas = document.createElement("canvas");
+        canvas.width = image.width;
+        canvas.height = image.height;
+        canvas.setAttribute("role", "img");
+        canvas.setAttribute("aria-label", "附件预览");
+        canvas.getContext("2d").drawImage(image, 0, 0);
+        output.replaceChildren(canvas, image.width + " × " + image.height + " 像素 · " + displayCapacity(blob.size));
+      } finally {
+        image.close();
+      }
       download.disabled = false;
+      timer = setTimeout(recheck, 5000);
+    } catch {
+      clear(show ? "无法安全预览。仅支持 8 MiB 以内的 PNG 或 JPEG 图片，可尝试下载原件。" : "附件下载失败。");
     }
-  };
+  }
 }

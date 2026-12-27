@@ -2,12 +2,12 @@
 // accept direct links, including old bookmarks from the expanded sidebar.
 module.exports = async function navigate(page, key) {
   await page.locator("#shell").waitFor();
-  if (["clients", "privacy", "account"].includes(key)) {
+  if (["clients", "spaces", "limits", "privacy", "account"].includes(key)) {
     if (!await page.locator("#settingsNav").isVisible()) await navigate(page, "settings");
     return page.locator(`#settingsNav [data-cmd="route ${key}"]`).click();
   }
-  if (["limits", "advanced", "daily", "retrieval", "sota", "writing"].includes(key)) {
-    await navigate(page, "settings");
+  if (["advanced", "daily", "retrieval", "sota", "writing"].includes(key)) {
+    await navigate(page, key === "sota" ? "limits" : "settings");
     return page.locator(`#settingsBody [data-cmd="route ${key}"]`).first().click();
   }
   if (["list", "map", "atlas"].includes(key)) {

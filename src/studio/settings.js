@@ -5,14 +5,14 @@
 window.eternityxSettings = (() => {
   const titles = {
     settings:"自动记忆",
-    clients:"设备与密钥", privacy:"隐私与例外", account:"账户与外观",
+    clients:"设备与密钥", spaces:"空间与权限", limits:"模型与用量", privacy:"隐私与例外", account:"账户与外观",
   };
   const icons = {settings:"Inbox",
-    clients:"KeyRound",privacy:"ShieldCheck",account:"Users"};
+    clients:"KeyRound",spaces:"Users",limits:"Activity",privacy:"ShieldCheck",account:"Settings2"};
   const panels = { plans: "settingsPlans", limits: "settingsLimits", retrieval: "settingsRetrieval",
     daily: "settingsDaily", sota:"settingsSota", advanced: "settingsAdvanced", writing: "settingsWriting", maintenance: "settingsMaintenance" };
   const panel = key => Object.hasOwn(panels, key) ? panels[key] : "";
-  const destination = key => panel(key) ? "settings" : key === "private" ? "privacy" : key;
+  const destination = key => ["sota","limits"].includes(key) ? "limits" : panel(key) ? "settings" : key === "private" ? "privacy" : key;
   const category = key => Object.hasOwn(titles, destination(key)) ? titles[destination(key)] : "";
 
   function row(id, title, value, body) {
@@ -51,7 +51,11 @@ window.eternityxSettings = (() => {
       buttons[(pos+buttons.length)%buttons.length].focus();
     };
     shell.querySelector(".err").textContent = "";
-    shell.querySelector("#settingsBody").innerHTML = body;
+    const modelNav = selected === "limits" ? `<nav class="model-pages" aria-label="模型与用量">
+      ${[["limits","分工与预算"],["sota","模型与审核"],["stats","用量明细"]].map(([route,title]) =>
+        `<button type="button" data-cmd="route ${route}"${key === route ? ' aria-current="page"' : ""}>${title}</button>`).join("")}
+    </nav>` : "";
+    shell.querySelector("#settingsBody").innerHTML = modelNav + body;
   }
 
   function current(root) {
@@ -304,6 +308,17 @@ window.eternityxSettings = (() => {
     section.ontoggle = () => { if (section.open && box.dataset.dirty !== "true") send(); };
   }
 
+  function spaces() {
+    const link = (cmd, title, hint, icon) => `<button type="button" class="settings-line" data-cmd="${cmd}">
+      ${I(icon)}<span><strong>${title}</strong><small>${hint}</small></span>${I("ChevronRight")}</button>`;
+    workspace.mount("spaces", titles.spaces, `<section id="settingsSpaces">
+      <h2 class="account-heading">空间与权限</h2>
+      ${link("spacesDialog","项目与成员","切换空间、查看成员或管理成员资格。","Users")}
+      ${link("route share","共享副本","查看已分享的经验和共享授权。","Share2")}
+      ${link("route access","客户端授权","管理主动咨询、启动记忆和本地巡检。","ShieldCheck")}
+    </section>`);
+  }
+
   function account() {
     const activate = !webStudio && store.can_open_login;
     const password = activate || store.personal_login
@@ -314,7 +329,7 @@ window.eternityxSettings = (() => {
         <h2 class="account-heading">账号与空间</h2>
         <div class="settings-line"><div><small>本人账号</small><strong>${esc(store.user)}</strong></div>${password}</div>
         <div class="settings-line"><div><small>当前空间</small><strong>${esc(store.project)}</strong></div>
-          ${action("项目与成员", "spacesDialog", "", "action")}</div>
+          ${action("空间与权限", "route spaces", "", "action")}</div>
         <h2 class="account-heading">界面偏好</h2>
         <form id="settings">
           <fieldset><legend>布局</legend>${choices("theme", styles, theme)}</fieldset>
@@ -378,10 +393,9 @@ window.eternityxSettings = (() => {
       <span><strong>${label}</strong><small>${hint}</small></span>${I("ChevronRight")}</button>`;
     return `<div id="settingsPrivacy">
       ${link("route private", "仅本地保护", protectedCount + "受保护的内容不发往云端。")}
-      ${link("route access", "主动咨询与启动记忆", "设置空间咨询权限和单个凭证的访问范围。")}
+      ${link("route spaces", "空间与权限", "管理成员、共享副本与客户端授权。")}
       ${link("route projects", "项目例外", "为指定项目单独设置摘要模型。")}
-      ${link("route share", "共享管理", "查看共享副本及授权。")}
     </div>`;
   }
-  return { category, mount, account, privacyLinks, row, panel, panelRoutes: Object.keys(panels) };
+  return { category, mount, account, spaces, privacyLinks, row, panel, panelRoutes: Object.keys(panels) };
 })();

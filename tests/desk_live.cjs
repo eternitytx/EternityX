@@ -39,13 +39,18 @@ const width = Number(tag.split("-").at(-1)),
   async function nav(k) {
     if (k === "atlas" || k === "events") {
       await navigate(page, k === "atlas" ? "atlas" : "desk");
-      if (k === "events") await loc('#dkPanel [data-value="events"]').click();
+      if (k === "events") await loc('#desk nav [data-value="events"]').click();
       await ready();
       return;
     }
-    const group = {home:"desk", jobs:"desk", stats:"desk", graph:"atlas", life:"atlas", share:"conflicts", policy:"conflicts", access:"conflicts"}[k] || k;
-    if (!(await loc('#desk nav [data-value="' + k + '"]').count())) await navigate(page,group);
-    await loc('#desk nav [data-value="' + k + '"]').click();
+    if (["home","conflicts","policy","share","access","chat"].includes(k)) {
+      await navigate(page,k === "home" ? "desk" : k);
+    } else {
+      const group = ["graph","life"].includes(k) ? "atlas" : "desk";
+      const link = loc('#desk nav [data-value="' + k + '"]');
+      if (!await link.count()) await navigate(page,group);
+      await link.click();
+    }
     await ready();
   }
   async function click(k) {

@@ -2130,3 +2130,21 @@ body.login-page .signin-panel {
     --brand-blue: CanvasText;
   }
 }
+
+.libasset-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.libasset-actions .action { margin: 0; }
+.libasset-view:not(:empty) {
+  margin-block: 14px;
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+.libasset-view canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 58vh;
+  margin: 0 auto 8px;
+  object-fit: contain;
+  border-radius: 8px;
+}

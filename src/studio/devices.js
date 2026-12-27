@@ -106,8 +106,7 @@ window.eternityxDevices = (() => {
     return `<div class="device-card"><details data-key-id="${d.id}" data-key-name="${esc(group.name)}">
       <summary>${I("KeyRound")}${esc(label || (!d.computer && d.label ? d.label + " · " : ""))}管理密钥 · ${tail} ${I("ChevronRight")}</summary>
       <div class="device-head"><div>
-        <small>创建于 ${date(d.created) || "未知时间"} · 最近接入 ${date(d.last_seen) || "暂无记录"}</small>
-        ${d.clients.filter(c=>date(c.first_seen)).map(c=>`<small>${parts([c.program || "程序未知", "首次接入 " + date(c.first_seen)])}</small>`).join("")}</div>
+        <small>密钥创建于 ${date(d.created) || "未知时间"} · 最近接入 ${date(d.last_seen) || "暂无记录"}</small></div>
         <div class="device-tools"><button class="action" data-device="rotate">轮换密钥</button>
         <button class="danger" data-device="revoke">撤销密钥</button></div></div>
     </details></div>`;
@@ -129,53 +128,59 @@ window.eternityxDevices = (() => {
     const help = v?.reported ? "最近上报 " + date(v.reported) : "请在该设备更新或启用同步插件";
     return `<small title="${esc(help)}">Memory Sync${versions}${latest} · <b>${state}</b></small>`;
   }
-  function credential(c, app, first, overview) {
-    const h = c.host;
-    const used = h.last_ok ? `最近 ${esc(h.transport)} · ${esc(date(h.last_ok))}` : "归组后暂无调用";
-    const type = h.origin==="operator" ? c.client : app.name;
-    return `<div class="device-client device-standalone legacy-credential" data-connection="${c.id}">
-      <div class="harness-name">${first?`<b>${esc(type)}</b>`:""}</div>
-      <div class="harness-agent"><span>凭证尾号 ${esc(c.id.slice(-6))}</span>
-        <small>${c.consult ? "已授权咨询" : "未授权咨询"}</small></div>
-      <div class="harness-state"><span>${capture(overview,c)}</span>
-        <small>${used}</small>${syncStatus(c)}</div>
-      ${action("管理连接","learning clients "+c.id,"","action")}
-    </div>`;
-  }
-
-  function render(list, devices, overview) {
+  function render(list, devices, overview, clients = []) {
+    // Only a full credential ID can join access, activity and device records.
+    const credentials = new Map(clients.filter(c=>validId(c.id)).map(c=>[c.id,c]));
     const free = new Map((overview?.connections || []).map(c=>[c.id,{...c,grant:true}]));
     const children = (devices||[]).flatMap(d=>d.clients.map(child=>{
       const c = free.get(child.id);
       free.delete(child.id);
       return {...c,...child,program:child.program||c?.program,agent:child.agent||c?.agent,key:d.id};
     }));
-    const all = groups([...children,...free.values()],devices||[]);
+    const rows = [...children,...free.values()];
+    for (const c of rows) {
+      c.credential = credentials.get(c.id);
+      credentials.delete(c.id);
+    }
+    // Private read-only credentials and older servers can have no capture row.
+    for (const credential of credentials.values()) rows.push({...credential,credential});
+    const all = groups(rows,devices||[]);
     const old = new Map([...list.querySelectorAll("details[data-fold],details[data-key-id]")]
       .map(d=>[d.dataset.fold || d.dataset.keyId,d.open]));
     function row(c, app, first, group) {
-      const title = program(c);
-      const state = capture(overview,c);
+      const title = program(c), grant = c.credential;
+      const state = grant?.access==="read" ? "只读 · 不自动采集" : capture(overview,c);
       const info = date(c.activity?.received);
-      const last = date(c.last_seen);
-      const report = info ? "采集上报 " + info : last ? "最近接入 " + last :
-        overview ? "暂无上报记录" : "上报时间未知";
-      const id = "凭证尾号 " + c.id.slice(-6);
-      const label = !c.key && !group.verified && !group.unknown ? c.client : "";
-      const display = group.unknown && c.client || app.name;
-      const more = parts([title && title !== display && title, !title && !group.verified &&
-        (c.channel==="api" ? "API 凭证" : "程序未知"), c.version]);
+      const firstSeen = date(c.first_seen), last = date(c.last_seen), created = date(grant?.created);
+      const display = (group.unknown || group.operator) && c.client || app.name;
+      const more = parts([title && title !== display && title, !title && !group.verified && !grant &&
+        (c.channel==="api" ? "API 凭证" : "客户端未知"), c.version]);
       const name = first ? `<b>${esc(display)}</b>${more?`<small>${more}</small>`:""}` : "";
       const profile = parts([!first && title && title !== program(app.connections[0].c) && title,
-        agent(c) || "Agent 未知", !first && c.version]);
-      const secondary = parts([label && label!==display && label, (!group.verified || !first) && id,
+        agent(c) || (c.channel && !["api","mcp"].includes(c.channel) && "Agent 未知"), !first && c.version]);
+      const id = parts([!c.key && c.client!==display && c.client, "凭证尾号 " + c.id.slice(-6),
         c.key && group.keys.length>1 && "密钥 " + c.key.slice(-6)]);
-      const manage = c.grant && c.channel!=="mcp" ? action("管理连接","learning clients "+c.id,"","action") : "";
+      const scope = grant && parts([grant.network ? "网络" : "本机",grant.access==="write" ? "读写" : "只读",
+        grant.private ? "含个人记忆" : "仅项目共享",grant.auto && "允许自动共享"]);
+      const report = info ? "最近上报 " + info : group.declared || group.operator ?
+        c.host.last_ok ? parts(["最近 " + (c.host.transport || "调用"), date(c.host.last_ok)]) : "归组后暂无调用" :
+        c.grant && !last ? "暂无上报记录" : "";
+      const canConsult = grant ? !!grant.private : c.key || c.grant;
       return `<div class="device-client${c.key?"":" device-standalone"}" data-connection="${c.id}">
         <div class="harness-name">${name}</div>
-        <div class="harness-agent" title="${id}"><span>${profile}</span>${secondary?`<small>${secondary}</small>`:""}</div>
-        <div class="harness-state"><span class="${state==="可采集"?"device-active":""}">${state}</span><small>${esc(report)}</small>${syncStatus(c)}</div>
-        ${manage}
+        <div class="harness-agent">${profile?`<span>${profile}</span>`:""}<small>${id}</small>
+          ${scope?`<small>${scope}</small>`:""}
+          ${created?`<small>签发于 ${esc(created)}</small>`:""}
+          ${canConsult?`<div data-credential="${c.id}">正在核对咨询授权…</div>`:"<small>仅共享凭证不支持私人咨询</small>"}</div>
+        <div class="harness-state"><span class="${state==="可采集"?"device-active":""}">${state}</span>
+          ${firstSeen?`<small>首次接入 ${esc(firstSeen)}</small>`:""}
+          ${last?`<small>最近接入 ${esc(last)}</small>`:""}
+          ${report?`<small>${report}</small>`:""}${c.grant || c.key || c.sync ? syncStatus(c) : ""}</div>
+        <div class="device-controls">
+          ${c.grant && c.channel!=="mcp" ? action("管理连接","learning clients "+c.id,"","action") : ""}
+          ${canConsult?`<button type="button" class="action" data-consult="${c.id}">咨询授权</button>`:""}
+          ${grant?action("撤销凭证","revokeClient "+c.id,"","danger"):""}
+        </div>
       </div>`;
     }
     function device(g) {
@@ -186,7 +191,7 @@ window.eternityxDevices = (() => {
       const body = g.apps.map(app=>{
         if (g.unknown) return app.connections.map(({c})=>row(c,app,true,g)).join("");
         if (g.operator || g.declared) return `<div class="harness-group" data-harness="${esc(app.name)}">
-          ${app.connections.map(({c},i)=>credential(c,app,i===0,overview)).join("")}</div>`;
+          ${app.connections.map(({c},i)=>row(c,app,i===0 || g.operator,g)).join("")}</div>`;
         const [primary,...rest] = app.connections;
         return `<div class="harness-group" data-harness="${esc(app.name)}">
           ${row(primary.c,app,true,g)}
@@ -196,8 +201,8 @@ window.eternityxDevices = (() => {
           </details>`:""}</div>`;
       }).join("");
       if (g.unknown) return `<details class="device-unlinked device-previous" data-fold="unknown">
-        <summary>${I("ChevronRight")}未关联设备 · ${g.count}</summary>
-        <small>这些连接没有可核对的设备绑定。仅凭凭证名无法确认设备。</small>${body}</details>`;
+        <summary>${I("ChevronRight")}未关联设备 · ${g.count} 个凭证</summary>
+        <small>这些凭证尚无可核对的设备绑定。</small>${body}</details>`;
       if (g.operator) return `<details class="device-service" data-fold="${g.key}">
         <summary>${I("ChevronRight")}通用 API · 个人 HTTP 凭证</summary>
         ${body}${previous(g)}</details>`;
@@ -214,8 +219,9 @@ window.eternityxDevices = (() => {
     const summary = hosts.length > 1 ? `<div class="device-summary">
       <small>设备连接 ${hosts.reduce((n,g) => n + g.count, 0)} 个 · 设备密钥 ${devices ? devices.length + " 个" : "未知"}</small>
       <button type="button" class="action"></button></div>` : "";
-    list.innerHTML = summary + all.map(device).join("") ||
-      (devices && overview ? '<p class="description">还没有设备或连接。生成密钥后，在设备上完成接入。</p>' : "");
+    const content = all.map(device).join("");
+    list.innerHTML = content ? summary + `<div class="device-inventory">${content}</div>` :
+      (devices && overview ? '<p class="description">还没有设备或连接。请在新设备上使用一次性配对码。</p>' : "");
     for (const d of list.querySelectorAll("details")) {
       const k = d.dataset.fold || d.dataset.keyId;
       if (old.has(k)) d.open = old.get(k);

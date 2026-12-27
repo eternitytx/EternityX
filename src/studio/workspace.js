@@ -17,10 +17,15 @@ const workspace = (() => {
     ["desk", "全部活动", "History", "learning", "jobs", "stats", "events"],
     ["calls", "召回记录"],
     ["curator", "手动整理"],
-    ["conflicts", "记忆治理", null, "share", "policy", "access"],
+    ["conflicts", "冲突核对"],
+    ["share", "共享副本"],
+    ["access", "客户端授权"],
+    ["policy", "策略实验"],
   ];
   const mainRoutes = ["home", "list", "projects", "library"];
-  const parentOf = id => ["map", "atlas", "chat"].includes(id) ? "list" :
+  const spacePages = ["access", "share"];
+  const activityTitles = {learning:"最近学习", jobs:"任务队列", stats:"用量统计", events:"活动审计"};
+  const parentOf = id => spacePages.includes(id) || id === "policy" ? "settings" : ["map", "atlas", "chat"].includes(id) ? "list" :
     ["desk", "reviews", "calls", "curator", "conflicts", "batches"].includes(id) ? "desk" :
 
     id === "images" ? "library" : mainRoutes.includes(id) || id === "settings" ? id : "home";
@@ -48,7 +53,60 @@ const workspace = (() => {
     homeRequest = 0;
   const mobile = matchMedia("(max-width: 1020px)");
   const page = () => document.getElementById("page");
+  // Only URLs in the release template are allowed. The HTTPS portal fingerprints
+  // them together with this file, so a late navigation cannot mix two releases.
+  const modules = document.getElementById("studioModules").content;
+  const loads = new Map();
+  let navigation = 0;
+  function loadPart(name) {
+    if (loads.has(name)) return loads.get(name);
+    const loading = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = modules.querySelector('[data-part="' + name + '"]').getAttribute("src");
+      script.onload = () => resolve();
+      script.onerror = () => {
+        script.remove();
+        reject(new Error("页面组件加载失败，请重试。"));
+      };
+      document.head.append(script);
+    }).catch(error => {
+      loads.delete(name);
+      throw error;
+    });
+    loads.set(name, loading);
+    return loading;
+  }
+  function prepare() {
+    return Promise.all(["network", "devices", "automation", "learning"].map(loadPart));
+  }
+  // Keep the synchronous page APIs after the first visit. A stale download
+  // must never reopen an editor over a new route, session or project.
+  for (const [name, entryPoint] of Object.entries({
+    desk:"eternityxDesk", images:"eternityxImages", control:"agentConsole", agent:"openCurator",
+  })) {
+    const open = async (...args) => {
+      if (!store || !token) return;
+      const request = ++navigation, session = token, {project, user} = store;
+      const dialog = modal.open && modal.firstElementChild;
+      const live = () => request === navigation && session === token &&
+        store?.project === project && store?.user === user;
+      try {
+        await loadPart(name);
+        if (window[entryPoint] === open) throw new Error("无法打开组件");
+      } catch {
+        if (!live()) return;
+        if (current) return notice("页面加载失败，请重新打开。");
+        page().innerHTML = '<p role="alert">暂时无法加载此页面。</p><button class="action">重试</button>';
+        page().querySelector("button").onclick = () => { if (live()) open(...args); };
+        return;
+      }
+      if (live() && (dialog ? modal.open && modal.firstElementChild === dialog : !modal.open))
+        return window[entryPoint](...args);
+    };
+    window[entryPoint] = open;
+  }
   function reset() {
+    ++navigation;
     branches.leave(true);
     clearTimeout(timer);
     ++homeRequest;
@@ -143,18 +201,22 @@ const workspace = (() => {
   function chrome() {
     if (!$("#shell")) return;
     paint();
-    const [id, label] = entry(current);
+    const [id, sectionTitle] = entry(current);
+    const label = Object.hasOwn(activityTitles, current) ? activityTitles[current] : sectionTitle;
     const parent = parentOf(id);
-    const activity = parent === "desk" && id !== "desk";
+    const activity = parent === "desk" && current !== "desk";
+    const back = activity ? "desk" : spacePages.includes(current) ? "spaces" :
+      current === "policy" ? "advanced" : current === "exports" ? "account" : "";
+    const backTitle = {desk:"全部活动", spaces:"空间与权限", advanced:"高级设置", account:"账户与外观"};
     const header = $("#shell > header"), rail = $("#rail"), quick = $("#mdNav");
     // Keep the brand SVG, navigation and focus alive across renders.
-    const headerKey = JSON.stringify([activity, id === "images", current === "home", store.project, !!store.sharedOnly]);
+    const headerKey = JSON.stringify([back, id === "images", current === "home", store.project, !!store.sharedOnly]);
     if (header.viewKey !== headerKey) {
       header.viewKey = headerKey;
       header.innerHTML =
         `<button id="openMenu" class="icon" aria-label="打开导航" aria-controls="rail" data-cmd="menu">${I("Menu")}</button>
         <button class="crumb-project" data-cmd="spacesDialog" title="切换项目与管理成员">${I("Folder")}<span class="truncate">${esc(store.project)}</span></button>
-        ${activity ? '<button type="button" class="ws-return" data-cmd="route desk">全部活动</button>' : ""}
+        ${back ? `<button type="button" class="ws-return" data-cmd="route ${back}">${backTitle[back]}</button>` : ""}
         ${id === "images" ? '<button type="button" class="ws-return" data-cmd="route library">资料库</button>' : ""}
         <span class="ws-label"><span aria-hidden="true">/</span>${label}</span><div class="fill"></div>
         ${current === "home" ? "" : `<button class="ws-search" data-cmd="searchDialog" aria-label="检索记忆 ⌘K">${I("Search")}<span>搜索记忆</span><kbd>⌘ K</kbd></button>`}
@@ -199,6 +261,7 @@ const workspace = (() => {
     menu(false);
   }
   function select(key) {
+    ++navigation;
     if (!entry(key)) return;
     if (key !== "home") clearTimeout(timer);
     if (["list", "map", "atlas"].includes(key)) lastView = key;
@@ -242,6 +305,7 @@ const workspace = (() => {
     $("#memory").hidden = false;
   }
   function navigate(key) {
+    ++navigation;
     if (!store || !entry(key)) return;
     if (modal.open) modal.close();
     if (memory.includes(key)) return viewAs(memory.indexOf(key));
@@ -252,6 +316,7 @@ const workspace = (() => {
     if (key === "images") return window.eternityxImages();
     if (key === "projects") return dossierDialog();
     if (key === "clients") return clients();
+    if (key === "spaces") return window.eternityxSettings.spaces();
     if (key === "account") return window.eternityxSettings.account();
     if (key === "curator") return openCurator();
     const section = Object.keys(consoleRoutes).find(
@@ -265,8 +330,11 @@ const workspace = (() => {
     if ($("#shell")?.classList.contains("expanded")) menu(false);
     else if (opened || lookupDetail()) dismiss();
     else if (current === "private" || (privacyDetail && current === privacyDetail)) navigate("privacy");
+    else if (spacePages.includes(current)) navigate("spaces");
+    else if (current === "policy") navigate("advanced");
     else if (current === "assistant") navigate("chat");
     else if (current === "images") { if (!$("#images")?.backOne?.()) navigate(parentOf(current)); }
+    else if (current && current !== "desk" && parentOf(entry(current)[0]) === "desk") navigate("desk");
     else if (current && current !== "home" && !memory.includes(current))
       navigate(previousMemory || "home");
   }
@@ -659,6 +727,7 @@ const workspace = (() => {
   }
   return {
     clientDetails,
+    prepare,
     init,
     initial,
     navigate,

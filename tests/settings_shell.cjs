@@ -31,13 +31,18 @@ async function check(browser, theme) {
     budgets:pair({tokens:0,token_limit:5000,calls:0,call_limit:20,reserved:0}),
     limits:{...pair({calls:20,tokens:5000,input_rate:null,output_rate:null}),task_tokens:3000,rounds:1,unlimited:true},
     previous:"d".repeat(64), worker:{running:true,pending:0} };
-  let loseReceipt = false, hold;
+  let loseReceipt = false, hold, signedIn = false;
   await page.route("**/*", async route => {
-    const req = route.request(), uri = new URL(req.url()).pathname, json = data => route.fulfill({json:data});
+    const req = route.request(), uri = new URL(req.url()).pathname.replace(/^\/v1\//,"/"), json = data => route.fulfill({json:data});
     if (!req.url().startsWith(origin)) { errors.push("unexpected request"); return route.abort(); }
     if (/^\/(?:\w+\.(?:css|js))?$/.test(uri))
       return route.fulfill({path:path.join(__dirname,"../src/studio",uri === "/" ? "index.html" : uri)});
-    if (uri === "/studio/session") return json({session:"synthetic-session"});
+    if (/^\/(?:day|night)\.png$/.test(uri)) return route.fulfill({path:path.join(__dirname,"../src/studio",uri)});
+    if (uri === "/studio/session") {
+      if (!signedIn) return route.fulfill({status:401,json:{}});
+      return json({session:"synthetic-session"});
+    }
+    if (uri === "/studio/status") return json({mode:"login"});
     if (uri === "/studio/state") return json(state);
     if (uri === "/studio/version") return json({version:state.version});
     if (uri === "/studio/preferences") {
@@ -89,7 +94,7 @@ async function check(browser, theme) {
   const tab = key => loc(`#settingsNav [data-cmd="route ${key}"]`);
   const current = async key => {
     await loc(`#settingsNav [data-cmd="route ${key}"][aria-current=page]`).waitFor();
-    assert.equal(await loc("#settingsNav button").count(), 4);
+    assert.equal(await loc("#settingsNav button").count(), 6);
     assert.equal(await loc("#rail [aria-current=page].ws-user").count(), 1);
     const {x,width} = await loc("#settingsNav").boundingBox();
     assert.equal(await loc("#page").evaluate(n => n.scrollWidth - n.clientWidth), 0);
@@ -101,19 +106,26 @@ async function check(browser, theme) {
     await page.screenshot({path:path.join(process.env.AGENT_OUT,`shell-${theme}-${name}.png`)});
   };
   try {
+    const modules = () => page.evaluate(() => performance.getEntriesByType("resource")
+      .map(item => new URL(item.name).pathname).filter(path => path.endsWith(".js")));
+    await page.goto(origin + "?login");
+    await loc("#member-name").waitFor();
+    assert.deepEqual((await modules()).sort(), ["/app.js","/branches.js","/settings.js","/workspace.js"]);
+    signedIn = true;
     await page.goto(origin + "#assistant");
     await loc("#ac-query").waitFor();
-    assert.equal(await loc("#rail [data-cmd='route home'][aria-current]").count(), 1);
+    assert(!(await modules()).some(path => ["/desk.js","/agent.js","/images.js"].includes(path)));
+    assert.equal(await loc("#rail .dest-list[aria-current]").count(), 1);
     assert.equal(await loc("#rail [data-cmd='route clients'], #rail [data-cmd='route plans']").count(), 0);
     await loc("#rail .ws-user").click();
     const initial = await current("settings");
     const links = loc(".settings-index button");
     await links.first().waitFor();
     assert.deepEqual(await links.evaluateAll(rows=>rows.map(n=>n.dataset.cmd)),
-      ["writing","daily","sota","retrieval","limits","advanced"].map(k=>"route "+k));
+      ["writing","daily","retrieval","advanced"].map(k=>"route "+k));
     assert.match(await links.nth(0).innerText(),/按置信度入库/);
     assert.match(await links.nth(1).innerText(),/03:00/);
-    assert.match(await links.nth(2).innerText(),/SOTA 规划.*Flash 执行/);
+    assert.match(await links.nth(2).innerText(),/智能检索/);
     await shot("index");
     await tab("settings").focus();
     await page.keyboard.press("ArrowDown");
@@ -122,8 +134,10 @@ async function check(browser, theme) {
     await loc("#settingsWriting").waitFor();
     assert(!await loc("[name=threshold]").isVisible());
     await loc("#agentConsole .ac-meta button").click();
-    await links.nth(2).click();
-    await current("settings");
+    await tab("limits").click();
+    await current("limits");
+    await loc('.model-pages [data-cmd="route sota"]').click();
+    await current("limits");
     await loc("#settingsSota").waitFor();
     assert.equal(await loc("#settingsBody .settings-row").count(),0);
     assert.equal(await loc("#settingsBody .settings-fold[open]").count(), 0);
@@ -161,16 +175,19 @@ async function check(browser, theme) {
     await page.keyboard.press("Escape");
     await loc("#settingsAccount .local-models summary").click();
     await loc("#settingsAccount .local-models dl").waitFor();
-    await loc("#settingsAccount [data-cmd=spacesDialog]").click();
+    await loc('#settingsAccount [data-cmd="route spaces"]').click();
+    await current("spaces");
+    await loc("#settingsSpaces [data-cmd=spacesDialog]").click();
     await loc("#modal .spaces").waitFor();
     await page.keyboard.press("Escape");
+    await tab("account").click();
     assert.deepEqual(writes, []);
     const other = theme === "a" ? "b" : "a";
     await loc(`#settings [name=theme][value=${other}] + span`).click();
     await loc("#settings [name=mode][value=system] + span").click();
     await loc("#settings [type=submit]").click();
     await page.evaluate(() => lastPrefs);
-    assert.deepEqual(state.prefs, {theme:other, mode:"system", view:0});
+    assert.deepEqual(state.prefs, {theme:other, mode:"system"});
     await page.reload();
     await current("account");
     assert.equal(await loc("#settings [name=theme]:checked").inputValue(), other);
@@ -192,10 +209,14 @@ async function check(browser, theme) {
     await page.keyboard.press("Escape");
     await loc("#settingsPrivacy").waitFor();
     for (const key of ["access","share","projects"]) {
-      await loc(`#settingsPrivacy [data-cmd="route ${key}"]`).click();
+      if (key !== "projects") await loc('#settingsPrivacy [data-cmd="route spaces"]').click();
+      await loc(`${key === "projects" ? "#settingsPrivacy" : "#settingsSpaces"} [data-cmd="route ${key}"]`).click();
       await page.waitForURL(origin+"#"+key);
       await loc(key === "projects" ? "#addRecord" : "#dkPanel h3").first().waitFor();
-      await page.goBack();
+      if (key !== "projects") {
+        await loc('#shell .ws-return[data-cmd="route spaces"]').click();
+        await tab("privacy").click();
+      } else await page.goBack();
       await loc("#settingsPrivacy").waitFor();
     }
     await page.goto(origin+"#plans");

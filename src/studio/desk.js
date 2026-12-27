@@ -117,7 +117,7 @@ window.eternityxDesk = function (initial = "home", target = {}) {
     learning = null,
     automationState, automationIssue,
     startPack = null,
-    accessOpen = false,
+    accessOpen = tab === "access" && !!target.client,
     directory,
     preview,
     focusId,
@@ -153,7 +153,7 @@ window.eternityxDesk = function (initial = "home", target = {}) {
   workspace.mount(workspace.deskRoute(tab),
     pages[tab][0],
     `<div id="desk"><div class="dk-body">
-      <div class="dk-head"><nav aria-label="本页导航"></nav>${btn("refresh", "刷新", "RotateCcw")}</div>
+      <div class="dk-head"><h2 class="dk-title" hidden></h2><nav aria-label="本页导航"></nav>${btn("refresh", "刷新", "RotateCcw")}</div>
       <div class="dk-content"><div role="status" id="dkStatus"></div><div id="dkPanel" tabindex="-1"></div></div></div></div>`, true,
   );
   const root = $("#desk"),
@@ -287,7 +287,7 @@ window.eternityxDesk = function (initial = "home", target = {}) {
   function jobs() {
     return `${window.eternityxAutomation?.modeBar(automationState, true, undefined, automationIssue) || ""}${automationState ? window.eternityxAutomation.queue(automationState) : ""}
     <div class="dk-row"><h3>本地巡检</h3>${btn("run", "执行一次", "ScanLine")}</div>
-    <div class="dk-actions">${go("access", "巡检与主动咨询授权")}${btn("console", "自动记忆", "Clock3", "jobs")}${btn("curator", "整理与复核", "Layers")}</div>
+    <div class="dk-actions">${action("巡检与主动咨询授权", "route access", "ShieldCheck")}${btn("console", "自动记忆", "Clock3", "jobs")}${btn("curator", "整理与复核", "Layers")}</div>
     <div class="dk-columns"><section><h3>目标清单</h3>${goals(arr(model.goals))}</section>
     <section><h3>近期任务</h3>${
       model.jobs
@@ -370,11 +370,12 @@ window.eternityxDesk = function (initial = "home", target = {}) {
     return `<div class="dk-row"><h3>空间授权</h3>${btn("console", "仅本地记忆", "LockKeyhole", "private")}</div>
     ${automation()}<details class="settings-fold" id="dkClientAccess" ${accessOpen ? "open" : ""}>
     <summary>按凭证管理 · ${count(allowed)} / ${count(clients.length)} 已授权咨询</summary>
+    ${target.client && !clients.some(c => c.id === target.client) ? '<p class="dk-caution" role="status" tabindex="-1" id="dkClientTarget">当前空间找不到这把凭证，请返回设备与密钥核对。</p>' : ""}
     <p>空间允许云端咨询后，只有获准的凭证可以使用。启动记忆单独授权。</p>
     <div class="dk-row"><h3>私人客户端</h3>${btn("clients", "设备与密钥", "Cable")}</div>
     ${
       window.eternityxDevices.sectioned(clients,
-          (c) => `<div class="dk-entry"><strong>${window.eternityxDevices.title(c)}</strong>
+          (c) => `<div class="dk-entry"${target.client && c.id === target.client ? ' id="dkClientTarget" tabindex="-1"' : ""}><strong>${window.eternityxDevices.title(c)}</strong>
        <small>${word(c.access)} · 编号尾号 ${esc(String(c.id).slice(-6))} · ${c.enabled ? "已授权咨询" : "未授权咨询"}</small>
        ${!model.automation?.cloud && !c.enabled ? "" : btn("grantClient", c.enabled ? "撤回咨询授权" : "授权主动咨询", "ShieldCheck", c.id)}${startup(c)}</div>`,
         ) || none("暂无已授权客户端")
@@ -624,7 +625,8 @@ window.eternityxDesk = function (initial = "home", target = {}) {
     const trials = arr(model.trials),
       q = model.quality || {};
     return `<div class="dk-row"><h3>手动检索策略</h3>${btn("evaluate", "运行评估", "Activity")}</div>
-      <div class="dk-box"><small>语义权重</small><h3>${safe(model.policy?.semantic_weight) || "未提供"}</h3><p>1 为中性权重。手动启用的策略优先。自动召回的实际策略请在「设置 → 自动记忆 → 智能检索」查看。</p></div>
+      <div class="dk-box"><small>语义权重</small><h3>${safe(model.policy?.semantic_weight) || "未提供"}</h3><p>1 为中性权重。手动启用的策略优先。</p>
+        ${action("智能检索 · 查看自动召回策略", "route retrieval", "ArrowRight")}</div>
       <p>已观察 ${count(q.samples)} 次检索　平均命中 ${count(q.hits)} 条　平均耗时 ${count(q.ms)} ms</p>
       <h3>实验记录</h3>${
         trials
@@ -638,7 +640,7 @@ window.eternityxDesk = function (initial = "home", target = {}) {
           )
           .join("") || none("还没有实验，运行评估后查看结果。")
       }
-      <h3>策略与共享历史</h3>${events(arr(model.history))}`;
+      <h3>策略操作记录</h3>${events(arr(model.history).filter(e => ["evaluate", "activate", "rollback"].includes(e.action)))}`;
   }
   function share() {
     const grants = arr(model.grants);
@@ -683,28 +685,38 @@ window.eternityxDesk = function (initial = "home", target = {}) {
   function stats() {
     const all = arr(model.rows);
     const rows = all.filter((r) => !provider || provider === r.provider);
-    const sum = (key) => {
-      const values = rows.map((r) => r[key]).filter(Number.isFinite);
-      return values.length || !rows.length ? values.reduce((a, b) => a + b, 0) : null;
-    };
+    const sum = key => rows.every(r => Number.isFinite(r[key]))
+      ? rows.reduce((n, r) => n + r[key], 0) : null;
+    const missing = sum("missing");
+    const known = rows.map(r => r.known_total ?? (
+      Number.isFinite(r.inputs) && Number.isFinite(r.outputs) ? r.inputs + r.outputs : null))
+      .filter(Number.isFinite);
+    const knownTokens = known.length ? count(known.reduce((n, v) => n + v, 0)) : "—";
+    const inputOutput = missing === 0 ? count(sum("inputs")) + " / " + count(sum("outputs")) : "—";
+    const dollars = x => !Number.isFinite(x) ? "未提供" : x > 0 && x < 0.000001
+      ? "低于 $0.000001" : "$" + x.toFixed(6);
+    const origin = r => r.returned_model ? "返回模型 " + safe(r.returned_model)
+      : r.requested_model ? "请求模型 " + safe(r.requested_model) : safe(r.model) || word(r.provider);
     return `<div class="dk-row">${select("provider", "模型服务", [["", "全部"], ...Array.from(new Set(all.map((r) => r.provider)), (k) => [k, words[k] || k])], provider)}
-      ${btn("console", "用量与预算", "SlidersHorizontal", "limits")}</div>
+      ${action("预算与费用", "route limits", "SlidersHorizontal")}</div>
       <div class="dk-facts">${[
         ["调用次数", count(sum("calls"))],
-        ["输入 / 输出 Token", count(sum("inputs")) + " / " + count(sum("outputs"))],
-        ["用量待确认", count(sum("missing"))],
+        missing ? ["已知 Token", knownTokens] : ["输入 / 输出 Token", inputOutput],
+        missing === 0 ? ["累计 Token", rows.length ? knownTokens : "0"] : ["用量待确认", count(missing)],
       ]
         .map(([k, v]) => `<div><small>${k}</small><strong>${v}</strong></div>`)
         .join("")}</div>
-      ${automationState && !provider ? `<p>累计用量　${window.eternityxAutomation.spend(automationState.usage)}</p>` : ""}
-      ${sum("missing") ? `<p class="dk-caution">有 ${count(sum("missing"))} 次调用未返回完整用量。Token 合计只包含已知数据，缺失部分不代表零消耗。费用请核对供应商账单。</p>` : ""}
+      ${missing ? `<p class="dk-caution">缺少用量不代表零消耗。用量不完整的记录暂不估价，实际费用请核对供应商账单。</p>` : ""}
       ${pager(
         rows,
         (
           r,
-        ) => `<div class="dk-entry"><div class="dk-row"><strong>${safe(r.model) || word(r.provider)}</strong><small>${safe(r.day)}</small></div>
-        <small>${safe(r.project)} · ${word(r.goal)} · 成功 ${count(r.ok)} / ${count(r.calls)} 次 · ${count(r.ms)} ms</small>
-        <p>输入 ${count(r.inputs)} · 输出 ${count(r.outputs)} · 待确认 ${count(r.missing)} · ${r.missing ? "用量不全，暂不估价" : Number.isFinite(r.cost) ? "预估 $" + r.cost.toFixed(6) : "费用未提供"}</p></div>`,
+        ) => `<div class="dk-entry"><div class="dk-row"><strong>${origin(r)}</strong><small>${safe(r.day)}</small></div>
+        <small>${safe(r.project)} · ${word(r.goal)} · 成功 ${count(r.ok)} / ${count(r.calls)} 次 · ${Number.isFinite(r.ms) ? count(r.ms) + " ms" : "耗时未提供"}</small>
+        <p>${r.missing ? count(r.missing) + " 次未返回用量" +
+          (Number.isFinite(r.known_total) ? " · 其余调用共 " + count(r.known_total) + " Token" : "")
+          : "输入 " + count(r.inputs) + " · 输出 " + count(r.outputs) + " · 预估费用 " + dollars(r.estimated_usd ?? r.cost)}
+          · 供应商实收 ${dollars(r.actual_usd)}</p></div>`,
         "尚无用量记录",
       )}`;
   }
@@ -797,7 +809,7 @@ window.eternityxDesk = function (initial = "home", target = {}) {
       }</div>
       <form class="dk-form" data-form="ask">
       ${options.length > 1 ? select("askScope", "检索范围", options, askScope) : ""}
-      <textarea aria-label="问题" name="query" minlength="2" maxlength="400" required rows="3" placeholder="例如，离线地图的交付范围是什么？">${esc(draft)}</textarea>
+      <textarea id="dkQuestion" aria-label="问题" name="query" minlength="2" maxlength="400" required rows="3" placeholder="例如，离线地图的交付范围是什么？">${esc(draft)}</textarea>
       <div class="dk-actions">${select("depth", "检索深度", Object.entries(depths), depth)}
       <label><input name="cloud" type="checkbox" ${cloud ? "checked" : ""} ${allowed ? "" : "disabled"}> ${!direct && escalation ? "仅本次复杂问题交由 Astra 复核" : "云端咨询"}</label>
       ${cloud && !direct ? "" : `<button class="${middle ? "" : "primary"}">${cloud ? "直接咨询云端" : "本地查询"}</button>`}
@@ -833,10 +845,8 @@ window.eternityxDesk = function (initial = "home", target = {}) {
     const review = panel.querySelector(".au-effect");
     if (review) review.recheck = () => { if (!busy && !modal.open) load(tab); };
 
-    if (tab === "chat" && target.query) {
-      target = {};
-      find('textarea[name="query"]').focus();
-    }
+    if (tab === "chat" && document.activeElement === panel && !modal.open)
+      find("#dkQuestion").focus({ preventScroll: true });
   }
   function failure(e) {
     if (e.status === 409) return "记录已变化，操作未完成。请刷新后重新核对。";
@@ -873,10 +883,13 @@ window.eternityxDesk = function (initial = "home", target = {}) {
     root.setAttribute("aria-label", pages[tab][0]);
     const tabs = workspace.deskTabs(tab);
     const directoryView = tabs.includes("atlas");
-    // Decisions and the full audit are opened from the activity overview.
-    // Keep their deep links and show the selected destination on detail pages.
-    const links = tabs.filter(k => k !== "atlas" && (k === tab || !["events", "batches"].includes(k)));
-    find("nav").innerHTML = (directoryView ? memoryViews(tab) : "") + links.map(k => go(k)).join("");
+    // The workspace header owns the return to the activity overview.
+    const links = tabs.filter(k => k !== "atlas" && k !== "home" && (k !== "batches" || k === tab));
+    const nav = find("nav");
+    nav.hidden = tabs.length === 1;
+    nav.innerHTML = nav.hidden ? "" : (directoryView ? memoryViews(tab) : "") + links.map(k => go(k)).join("");
+    find(".dk-title").hidden = !nav.hidden;
+    find(".dk-title").textContent = pages[tab][0];
     for (const b of root.querySelectorAll('nav [data-d="page"]'))
       b.setAttribute("aria-pressed", String(b.dataset.value === tab));
     panel.replaceChildren();
@@ -908,7 +921,7 @@ window.eternityxDesk = function (initial = "home", target = {}) {
       const [data, recent, policy] = await Promise.all([
         call(op, {}, n),
         tab === "jobs" ? agent("list", n).catch(() => null) : null,
-        ["home", "jobs", "stats", "access"].includes(tab)
+        ["home", "jobs", "access"].includes(tab)
           ? window.eternityxAutomation?.optional(() => live(n), message => { automationIssue = message; }) : null,
         sync ? refresh(false, false, () => live(n)) : null,
       ]);
@@ -926,6 +939,13 @@ window.eternityxDesk = function (initial = "home", target = {}) {
       if (tab === "jobs") model.jobs = recent;
       render();
       message(notice);
+      const client = find("#dkClientTarget");
+      if (client && accessOpen && !notice) {
+        for (let fold = client.closest("details"); fold; fold = fold.parentElement.closest("details"))
+          fold.open = true;
+        if (document.activeElement === panel) client.focus({ preventScroll: true });
+        client.scrollIntoView({ block: "center" });
+      }
     } catch (e) {
       if (!live(n)) return;
       if (tab !== "chat") return fail(e);
@@ -1002,7 +1022,11 @@ window.eternityxDesk = function (initial = "home", target = {}) {
       input.setSelectionRange(0, query.startsWith(subjectSlot) ? subjectSlot.length : 0);
       return;
     }
-    if (query.length < 2) return message("请输入至少两个字。", true);
+    if (query.length < 2) {
+      message("请输入至少两个字。", true);
+      find("#dkQuestion").focus({ preventScroll: true });
+      return;
+    }
     const direct = model.automation?.cloud === true;
     const escalation = direct ? model.ask_models?.advanced : model.ask_models?.escalation;
     const online = depth !== "fast" && !!data.cloud;
@@ -1041,7 +1065,6 @@ window.eternityxDesk = function (initial = "home", target = {}) {
       message("");
       render();
       panel.querySelector(".dk-talk article:last-of-type")?.scrollIntoView({block:"start"});
-      find("textarea").focus({ preventScroll: true });
     } catch (e) {
       if (live(n))
         message(
@@ -1052,6 +1075,8 @@ window.eternityxDesk = function (initial = "home", target = {}) {
         );
     } finally {
       form.inert = false;
+      if (live(n) && !modal.open && document.activeElement === document.body)
+        find("#dkQuestion").focus({ preventScroll: true });
     }
   }
   root.addEventListener("click", (e) => {
@@ -1244,7 +1269,7 @@ window.eternityxDesk = function (initial = "home", target = {}) {
     }
     render();
     scroll.scrollTop = 0;
-    panel.focus({ preventScroll: true });
+    (tab === "chat" ? find("#dkQuestion") : panel).focus({ preventScroll: true });
   });
   root.addEventListener("change", (e) => {
     if (!live() || busy) return;

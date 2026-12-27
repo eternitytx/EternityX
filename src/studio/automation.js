@@ -1537,22 +1537,18 @@ window.eternityxAutomation = (() => {
   }
   // Only the overview is mounted by default. Each link keeps its existing
   // hash and loads its own editable snapshot after navigation.
-  function settingsIndex(d, unlimited, advanced) {
+  function settingsIndex(d, advanced) {
     const link = (key, title, hint) => `<button type="button" data-cmd="route ${key}">
       <strong>${title}</strong><small>${esc(hint)}</small>${I("ChevronRight")}</button>`;
     const daily = d.daily;
     const schedule = integer(daily?.hour) && daily.hour <= 23 ? dailyClock(daily,d.mode,false) : "计划待核对";
-    const roles = d.lan?.review ? `${d.lan.model || "局域网模型"} · 日常审核，复杂项${d.lan.escalation ? "由 Astra 复核" : "等待授权"}` : `SOTA 规划与审核（${roleSummary(d,"astra")}） · Flash 执行（${roleSummary(d,"flash")}）`;
     return `<div class="settings-index">
       <h3 class="settings-group-title">采集与整理</h3>
       ${link("writing","采集与入库策略",window.eternityxLearning?.policySummary?.(d) || "入库策略待核对")}
       ${link("daily","每日整理",schedule)}
-      <h3 class="settings-group-title">模型与检索</h3>
-      ${link("sota","模型与审核",roles)}
       ${link("retrieval","智能检索",lookupSummary(d))}
-      <h3 class="settings-group-title">用量与维护</h3>
-      ${link("limits","用量与预算",typeof unlimited !== "boolean" ? "预算待核对" : unlimited ? "每日不限额" : "已设预算")}
-      ${link("advanced","归档与维护",advanced || "复核周期、私人归库与档案")}
+      <h3 class="settings-group-title">高级</h3>
+      ${link("advanced","高级设置",advanced || "归档与维护、策略实验")}
     </div>`;
   }
   function settingsView(d, extra = {}) {
@@ -1583,7 +1579,7 @@ window.eternityxAutomation = (() => {
         ${!d.suspended ? action("模式与授权","automation","SlidersHorizontal","action") : ""}
       </div></section>`;
     const show = id => !extra.pageId || id === extra.pageId;
-    const body = extra.overview ? settingsIndex(d,extra.unlimited,advanced) : `
+    const body = extra.overview ? settingsIndex(d,advanced) : `
       ${!show("settingsWriting") ? "" : window.eternityxLearning?.settingsView?.(d,write) || "<section><h3>自动入库策略</h3><small>暂时无法读取，请刷新设置。</small></section>"}
       ${show("settingsSota") ? strongReview(d,write) : ""}
       ${show("settingsDaily") ? dailySettings(d,write) : ""}
@@ -1591,7 +1587,8 @@ window.eternityxAutomation = (() => {
       ${!show("settingsLimits") ? "" : row("settingsLimits","用量与预算",modelSummary(d,extra.unlimited),`
         <div class="au-setting-row"><h3>模型分工</h3>${action("隐私与例外","route privacy","ShieldCheck","action")}</div>
         ${modelRows(d)}${extra.limits || ""}`)}
-      ${!show("settingsAdvanced") ? "" : row("settingsAdvanced","归档与维护",advanced || "复核、归库与维护",`
+      ${!show("settingsAdvanced") ? "" : row("settingsAdvanced","高级设置",advanced || "复核、归库与维护",`
+      <div class="au-setting-row"><div><h3>手动检索策略</h3><small>评估检索排序，查看实验记录。</small></div>${action("策略实验","route policy","SlidersHorizontal","action")}</div>
       ${c ? `<section class="mg-part" id="au-cadence"><h3>本地复核周期</h3>
         <small>${editing ? "每 1 至 90 天复核一次，冲突间隔不能长于常规间隔。" : "仅本地或智能托管模式可修改复核周期。"}</small>
         <form data-setting="cadence">${days("review_days","常规复核",c.review_days)}${days("conflict_days","冲突复核",c.conflict_days)}
