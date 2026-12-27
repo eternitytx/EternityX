@@ -1,19 +1,26 @@
-<!doctype html><html lang="zh"><meta charset="utf-8">
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <title>EternityX Memory Sync</title>
 <style>
-body{font:14px/1.55 system-ui,sans-serif;padding:18px;margin:0;width:320px;background:#f6f4ff;color:#302d42}
-h1{font-size:18px;margin:0}label{display:block;margin:12px 0}input:not([type=checkbox]){display:block;box-sizing:border-box;width:100%;padding:10px;border:1px solid #aaa3ba;border-radius:12px;background:white}
-button{border:0;border-radius:24px;padding:10px 15px;background:#5e4a93;color:white;font-weight:600}button+button{background:#e8e2f8;color:#38295e}button:disabled{opacity:.45}output{display:block;margin-top:14px}
+:root{color-scheme:light dark;--bg:#f7f5ff;--text:#262333;--sub:#565168;--panel:#fff;--accent:#60499c;--on:#fff;--line:#b6aec7}
+@media(prefers-color-scheme:dark){:root{--bg:#191820;--text:#f2effc;--sub:#c5bfd4;--panel:#272631;--accent:#cebbff;--on:#35215f;--line:#797288}}
+*{box-sizing:border-box}body{font:14px/1.5 system-ui,sans-serif;padding:18px;margin:0;width:358px;background:var(--bg);color:var(--text)}
+h1{font-size:18px;margin:0}p{color:var(--sub);margin:6px 0 14px}fieldset{margin:0;padding:0;border:0;min-width:0}
+label{display:block;margin:0 0 12px}input:not([type=checkbox]){display:block;width:100%;margin-top:5px;padding:11px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.agree{display:flex;gap:8px;font-size:13px}input[type=checkbox]{width:17px;height:17px;flex:none;margin:2px 0;accent-color:var(--accent)}
+button{border:0;border-radius:24px;min-height:40px;padding:0 18px;background:var(--accent);color:var(--on);font-weight:600}
+#stop{background:transparent;color:var(--accent)}button:disabled{opacity:.48}
+output{display:block;margin-top:12px;color:var(--accent)}small{display:block;font-size:12px;color:var(--sub);margin-top:8px}
 </style>
 <h1>EternityX Memory Sync</h1>
-<p>只在当前 ChatGPT 对话开启。不会回读历史、读取回复或获取登录信息。请勿在共享账号、群聊或临时聊天中开启。</p>
-<form>
-<label>Studio 地址<input id="origin" type="url" placeholder="https://…" required></label>
-<label>一次性同步码<input id="pin" type="password" maxlength="24" autocomplete="off" required></label>
-<label><input type="checkbox" required> 我是当前账号和目标空间的本人，同意把新发送的偏好、决定等短句提交私人审核。</label>
-<button type="submit">开启此对话</button>
+<p>在 Studio 点「复制配对信息」，回到这里直接粘贴，自动填好地址和同步码。</p>
+<form autocomplete="off"><fieldset>
+<label>Studio 地址<input id="origin" type="url" spellcheck="false" placeholder="https://…" required></label>
+<label>一次性同步码<input id="pin" type="password" maxlength="24" autocomplete="off" placeholder="粘贴配对信息或单独的同步码" required autofocus></label>
+<label class="agree"><input id="consent" type="checkbox" required>我是当前账号与目标空间的本人，同意将本对话新发的偏好、决定等短句提交私人审核。</label>
+<button id="start" type="submit" disabled>开启此对话</button>
 <button id="stop" type="button">停止</button>
-</form>
+</fieldset></form>
 <output role="status"></output>
-<p>刷新或切换对话后停止。召回需要在 ChatGPT 内单独连接 MCP。</p>
+<small>不回读历史或 AI 回复。刷新或切换对话后停止。请勿用于共享账号、群聊或临时聊天。召回需另行连接 MCP。</small>
 <script src="popup.js"></script></html>

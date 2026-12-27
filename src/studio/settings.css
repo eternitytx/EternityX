@@ -530,7 +530,8 @@ details > summary:has(> .ic:last-child)::after {content:none}
 #chatgpt-link .chat-method :is(.chat-address,.chat-count) { background:var(--bg); }
 #chatgpt-link .chat-actions { gap:6px; }
 #chatgpt-link .chat-actions button { padding-inline:12px; }
-#chatgpt-link .chat-pin { display:grid; gap:6px; }
+#chatgpt-link .chat-pin { display:grid; gap:8px; min-width:0; }
+#chatgpt-link [data-chat="bundle"] { background:var(--accent); color:var(--bg); font-weight:600; }
 #chatgpt-link .chat-pin code { background:var(--panel); border-radius:var(--md-small); padding:12px; font-size:15px; }
 #chatgpt-link button { min-height:40px; max-width:100%; border-radius:var(--md-full); padding-inline:12px; }
 #chatgpt-link :is([data-chat="capture"],[data-chat="recall"]) { background:var(--container); color:var(--on-container); padding-inline:16px; }

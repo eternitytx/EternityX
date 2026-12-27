@@ -1,29 +1,106 @@
+"use strict";
 const $ = q => document.querySelector(q);
 const status = text => $("output").textContent = text;
-let tab;
+const address = $("#origin"), code = $("#pin"), consent = $("#consent");
+let tab, ready = false, busy = false, edited = false;
+const validCode = text => /^[a-zA-Z0-9_-]{24}$/.test(text);
+
+function studioOrigin(text) {
+  // Accept only a bare HTTPS origin. Never send a code to a URL embedded in another URL.
+  if (!/^https:\/\/(?:[a-z0-9.-]+|\[[a-f0-9:]+\])(?::[0-9]{1,5})?\/?$/i.test(text)) return "";
+  try {
+    const url = new URL(text);
+    if (!url.hostname || url.hostname.endsWith(".") || url.port === "0") return "";
+    return url.origin;
+  } catch { return ""; }
+}
+
+function parsePair(text) {
+  if (text.length > 2048 || /召回码|\bmcp\b|[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/i.test(text)) return null;
+  const urls = text.match(/[a-z][a-z0-9+.-]*:\/\//gi) || [];
+  if (urls.length !== 1) return null;
+  const hit = /(?:^|[\s：:（(，,；;「【])((?:https):\/\/[^\s，,；;。)）」】]+)/i.exec(text);
+  const origin = hit && studioOrigin(hit[1]);
+  if (!origin) return null;
+  const rest = text.replace(hit[1]," ");
+  const matches = rest.match(/(?<![a-zA-Z0-9_+\/=.-])[a-zA-Z0-9_-]{24}(?![a-zA-Z0-9_+\/=.-])/g);
+  if (matches?.length !== 1) return null;
+  const pin = matches[0];
+  // Free-form text needs a pairing label. Two plain values also work in either order.
+  if (!/(?:同步码|配对码|口令|\bpin\b|\bpairing code\b)\s*[:：]?\s*$/i.test(rest.slice(0,rest.indexOf(pin))) &&
+      !/^[\s,，;；。]*$/.test(rest.replace(pin,""))) return null;
+  return {origin,pin};
+}
+
+function changed() {
+  edited = true;
+  consent.checked = false;
+  status("请核对 Studio 地址，再确认开启。");
+}
+address.oninput = () => { code.value = ""; changed(); };
+code.oninput = changed;
+
+// Only a user's paste inside the popup can supply text. No clipboard-read permission.
+document.addEventListener("paste", event => {
+  event.preventDefault();
+  if (busy) return;
+  const text = event.clipboardData?.getData("text/plain").trim() || "";
+  if (!text) return;
+  const pair = parsePair(text);
+  changed();
+  if (pair) {
+    address.value = pair.origin;
+    code.value = pair.pin;
+    status("已填入两项，请核对服务器后勾选同意。");
+  } else if (validCode(text)) {
+    code.value = text;
+  } else if (studioOrigin(text)) {
+    const origin = studioOrigin(text);
+    if (origin !== studioOrigin(address.value.trim())) code.value = "";
+    address.value = origin;
+    code.focus();
+  } else {
+    code.value = "";
+    status("请从 Studio 复制一组配对信息，或分别粘贴 HTTPS 地址和同步码。");
+  }
+});
+
 async function init() {
   [tab] = await chrome.tabs.query({active:true,currentWindow:true});
+  if (!/^https:\/\/chatgpt\.com\/c\/[\w-]+$/.test(tab?.url || "") || tab.incognito)
+    return status("请先打开有独立地址的 ChatGPT 个人对话。");
   const saved = await chrome.storage.local.get("origin");
-  $("#origin").value = saved.origin || "";
-  if (!/^https:\/\/chatgpt\.com\/c\/[\w-]+$/.test(tab.url||"") || tab.incognito) {
-    $("button").disabled=true;
-    return status("请先打开 ChatGPT 中已有独立地址的个人对话。");
-  }
+  if (!edited) address.value = saved.origin || "";
   const state = await chrome.runtime.sendMessage({op:"status",tab:tab.id});
-  if(state) status(state);
+  ready = true;
+  $("#start").disabled = false;
+  if (state && !edited) status(state);
 }
-$("form").onsubmit=async e=>{
-  e.preventDefault();
+
+$("form").onsubmit = async event => {
+  event.preventDefault();
+  if (!ready || busy || !consent.checked) return;
+  const origin = studioOrigin(address.value.trim()), pin = code.value.trim();
+  if (!origin || !validCode(pin)) return status("请核对 HTTPS 地址和 24 位同步码。");
+  if (origin !== address.value.trim().replace(/\/$/,"")) {
+    address.value = origin;
+    changed();
+    return;
+  }
+  busy = true;
+  $("fieldset").disabled = true;
   try {
-    const url = new URL($("#origin").value.trim());
-    const pin = $("#pin").value.trim();
-    if(url.protocol!=="https:" || url.href!==url.origin+"/" || !/^[a-zA-Z0-9_-]{24}$/.test(pin))
-      return status("请核对 HTTPS 地址和同步码。");
-    if(!await chrome.permissions.request({origins:["https://"+url.hostname+"/*"]})) return status("未授予服务器访问权限。");
-    const result=await chrome.runtime.sendMessage({op:"start",tab:tab.id,url:tab.url,origin:url.origin,pin});
-    $("#pin").value="";
+    const host = new URL(origin).hostname;
+    if (!await chrome.permissions.request({origins:["https://"+host+"/*"]}))
+      return status("未授予服务器访问权限。");
+    const result = await chrome.runtime.sendMessage({op:"start",tab:tab.id,url:tab.url,origin,pin});
+    code.value = "";
+    consent.checked = false;
     status(result);
   } catch { status("接入失败，请检查权限及服务器地址。"); }
+  finally { busy = false; $("fieldset").disabled = false; }
 };
-$("#stop").onclick=async()=>status(await chrome.runtime.sendMessage({op:"stop",tab:tab.id}));
+$("#stop").onclick = async () => {
+  if (ready && !busy) status(await chrome.runtime.sendMessage({op:"stop",tab:tab.id}));
+};
 init().catch(()=>status("无法访问当前标签页。"));

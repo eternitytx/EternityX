@@ -88,7 +88,7 @@ window.eternityxSettings = (() => {
       find(".chat-methods").innerHTML =
         card("capture","网页增量同步","扩展只提交本对话新发的偏好、决定等短句，进入私人审核。刷新或换对话后停止。", [
           `先开启自动记忆。${download}，解压后在开发者模式下加载。`,
-          "打开个人对话，在扩展中填写 Studio 地址和同步码，确认后开启。看到 ON 表示本页已开启。",
+          "打开个人对话，点击「生成同步码」并复制配对信息。在扩展中粘贴，核对地址后开启。看到 ON 表示本页已开启。",
           "授权最长 7 天。跳过历史和 AI 回复。请勿用于共享账号、群聊或临时聊天。"
         ],origin) +
         card("recall","按需召回 · MCP","ChatGPT 可按主题只读检索你的私人记忆，每次最多向 OpenAI 提供 3 条片段。", [
@@ -111,7 +111,9 @@ window.eternityxSettings = (() => {
       find(`[data-chat="${kind}"]`).hidden = true;
       const until = new Date(deadline).toLocaleTimeString("zh-CN",{hour12:false});
       method(kind).querySelector('[role="status"]').textContent = `一次性${names[kind]} · ${until} 前使用`;
-      container.innerHTML = `<code></code><div class="chat-line">${button("复制" + names[kind],"copy")}${button("收起并清除","hide")}</div>
+      const bundle = kind === "capture" ? `${button("复制配对信息","bundle")}
+        <small>包含 Studio 地址和同步码。在扩展中粘贴一次即可填好两项。</small>` : "";
+      container.innerHTML = `${bundle}<code></code><div class="chat-line">${button("复制" + names[kind],"copy")}${button("收起并清除","hide")}</div>
         <small>5 分钟有效。请勿发到对话中。收起只清除本页显示，未使用的码到期前仍可使用。</small>`;
       container.querySelector("code").textContent = pin;
       const timer = setTimeout(() => {
@@ -198,14 +200,18 @@ window.eternityxSettings = (() => {
         schedule();
         return;
       }
-      if (op === "copy") {
+      if (op === "copy" || op === "bundle") {
         const secret = target.closest(".chat-pin");
         if (secret && !(pins.get(kind)?.deadline > Date.now())) return clearPin(kind,"配对码已过期，请重新生成。");
         const label = target.textContent;
         target.disabled = true;
         try {
-          await navigator.clipboard.writeText((secret || group.querySelector(".chat-address")).querySelector("code").textContent);
-          target.textContent = "已复制";
+          const address = group.querySelector(".chat-address code").textContent;
+          const value = secret ? secret.querySelector("code").textContent : address;
+          if (op === "bundle" && (kind !== "capture" || !secret)) return;
+          const text = op === "bundle" ? `Studio 地址：${address}\n一次性同步码：${value}` : value;
+          await navigator.clipboard.writeText(text);
+          target.textContent = op === "bundle" ? "已复制，请到扩展粘贴" : "已复制";
         } catch { target.textContent = "请手动复制"; }
         setTimeout(() => { target.disabled = false; target.textContent = label; },2000);
         return;
