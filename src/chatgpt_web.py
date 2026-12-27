@@ -91,6 +91,8 @@ class Bridge:
     def __init__(self, store, port):
         self.store = store
         self.pending = {}
+        self.recent = {}
+        self.last_stage = {}
         self.server = FastMCP("EternityX Memory", host="127.0.0.1", port=port, stateless_http=True,
             json_response=True, log_level="ERROR", max_request_body_size=65536,
             instructions="When prior preferences or project decisions matter, call eternityx_recall first. "
@@ -99,6 +101,15 @@ class Bridge:
             annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False),
             meta={"securitySchemes":[{"type":"oauth2","scopes":[SCOPE]}]})(self.recall)
         self.http = self.server.streamable_http_app()
+
+    def stage(self, stage, who=None):
+        # All stage names are constants. No URLs, identities, parameters or bodies.
+        now = int(time.time())
+        if who is not None:
+            self.recent[who] = (stage, now)
+        if self.last_stage.get(stage, 0) + 5 <= now:
+            self.last_stage[stage] = now
+            print("EternityX OAuth", now, stage, flush=True)
 
     def mount(self, app, queue, network, admin):
         self.queue = queue
@@ -156,6 +167,14 @@ class Bridge:
                 result["links"] = [dict(r) for r in db.execute("""SELECT l.purpose,c.expires,l.cursor,l.accepted
                     FROM chatgpt_links l JOIN clients c ON c.id=l.client
                     WHERE c.project=? AND c.user=? AND c.expires>?""",(*who,time.time()))]
+                if op == "revoke" and not p.get("purpose") == "capture":
+                    self.recent.pop(who,None)
+                last, when = self.recent.get(who,("",0))
+                ago = time.time() - when
+                if last and 0 <= ago < 600:
+                    if last == "redirect" and ago >= 60:
+                        last = "expired"
+                    result["oauth_stage"] = last
                 return result
 
     def remember(self, kind, key, data, seconds=120):
@@ -350,25 +369,42 @@ class Bridge:
         require(grant[2]=="recall" and params["redirect_uri"]==self.callback(params["client_id"]))
         value=code()
         self.remember("oauth",value,(*grant,params["code_challenge"],params["redirect_uri"]),60)
+        self.stage("redirect", grant[0])
         return params["redirect_uri"]+"?"+urlencode(dict(iss=self.origin,state=params["state"],code=value))
 
     def token(self,p):
-        redirect=self.callback(p.get("client_id"))
-        require(p.get("resource",self.origin+MCP)==self.origin+MCP)
-        require(p.get("scope",SCOPE)==SCOPE)
-        with self.store.db(True) as db:
-            if p.get("grant_type")=="authorization_code":
-                grant=self.consume("oauth",p["code"])
-                require(p["redirect_uri"]==redirect==grant[4] and re.fullmatch(r"[a-zA-Z0-9._~-]{43,128}",p["code_verifier"]))
-                challenge=base64.urlsafe_b64encode(hashlib.sha256(p["code_verifier"].encode()).digest()).decode().rstrip("=")
-                require(secrets.compare_digest(challenge,grant[3]))
-                token,refresh=self.enroll(db,grant,"recall")
-            else:
-                require(p.get("grant_type")=="refresh_token")
-                actor=self.actor(db,p["refresh_token"],"recall",renew=True,redirect=redirect)
-                token,refresh=code(),code()
-                db.execute("UPDATE chatgpt_links SET bearer=?,refresh=?,until=? WHERE client=?",
-                           (digest(token),refresh_hash(refresh,redirect),int(time.time())+3600,actor["id"]))
+        grant = None
+        check = "client"
+        try:
+            redirect = self.callback(p.get("client_id"))
+            check = "resource"
+            require(p.get("resource", self.origin+MCP) == self.origin+MCP)
+            check = "scope"
+            require(p.get("scope", SCOPE) == SCOPE)
+            with self.store.db(True) as db:
+                if p.get("grant_type") == "authorization_code":
+                    check = "code"
+                    grant = self.consume("oauth",p["code"])
+                    check = "callback"
+                    require(p["redirect_uri"] == redirect == grant[4])
+                    check = "pkce"
+                    require(re.fullmatch(r"[a-zA-Z0-9._~-]{43,128}",p["code_verifier"]))
+                    challenge=base64.urlsafe_b64encode(hashlib.sha256(p["code_verifier"].encode()).digest()).decode().rstrip("=")
+                    require(secrets.compare_digest(challenge,grant[3]))
+                    check = "owner"
+                    token,refresh=self.enroll(db,grant,"recall")
+                else:
+                    check = "refresh"
+                    require(p.get("grant_type")=="refresh_token")
+                    actor=self.actor(db,p["refresh_token"],"recall",renew=True,redirect=redirect)
+                    token,refresh=code(),code()
+                    db.execute("UPDATE chatgpt_links SET bearer=?,refresh=?,until=? WHERE client=?",
+                               (digest(token),refresh_hash(refresh,redirect),int(time.time())+3600,actor["id"]))
+        except Exception:
+            self.stage("rejected_"+check, grant[0] if grant else None)
+            raise
+        if grant:
+            self.stage("linked",grant[0])
         return dict(access_token=token,refresh_token=refresh,token_type="Bearer",expires_in=3600,scope=SCOPE)
 
     def dispatch(self,path,method,p,token):
@@ -421,6 +457,8 @@ class Bridge:
             require(self.origin and gateway.network.web.accepts(peer,h))
             require(path in PATHS and scope["raw_path"]==path.encode() and not scope.get("root_path"))
             require(gateway.budget.take(("chatgpt",path,peer),240))
+            if path == "/chatgpt/token" and method == "POST":
+                self.stage("token_received")
             require(len(h.getlist("authorization"))<=1 and "x-api-key" not in h)
             auth=h.get("authorization","")
             token=auth[7:] if auth.startswith("Bearer ") else ""

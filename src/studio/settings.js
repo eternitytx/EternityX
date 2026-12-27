@@ -178,7 +178,8 @@ window.eternityxSettings = (() => {
         opt.hidden = !selection || pins.has("capture") || !!(purpose === "capture" && data.pin);
         opt.querySelector("span").textContent = selection ?
           `允许 ${data.review.model} 审核本次连接的新短句并自动保存通过的私人记忆${data.review.plain ? "（局域网明文传输）" : ""}。不向云端转交。` : "";
-        linked = data.links.length > 0;
+        const waiting = data.oauth_stage === "redirect";
+        linked = data.links.length > 0 || waiting;
         find('[data-chat="revoke"]').hidden = !["capture","recall"].every(k => data.links.some(l => l.purpose === k));
         lastCheck = Date.now();
         for (const kind of Object.keys(names)) {
@@ -191,6 +192,11 @@ window.eternityxSettings = (() => {
           group.querySelector(".chat-progress").textContent = !count ? "" : until + (kind === "capture"
             ? `已核对 ${links.reduce((n,x) => n+x.cursor,0)} 条候选。是否开启以扩展 ON 为准。`
             : `只读调用 ${links.reduce((n,x) => n+x.cursor,0)} 次。不会开启网页同步。`);
+          if (kind === "recall" && !count && data.oauth_stage) {
+            group.querySelector(".chat-progress").textContent = waiting ? "已同意，等待 ChatGPT 换取只读授权。" :
+              data.oauth_stage === "expired" ? "授权码已到期，未完成交换。请检查 ChatGPT 能否访问此服务器。" :
+              "尚未完成授权，请从 ChatGPT 的插件详情重新关联。";
+          }
           const pending = pins.get(kind);
           if (op === "revoke" && (!purpose || purpose === kind)) clearPin(kind);
           else if (pending && count > pending.count) clearPin(kind,"已检测到新增授权，配对码已收起。");
