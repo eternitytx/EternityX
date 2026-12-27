@@ -1,51 +1,103 @@
+/* The shell has its own rail. Keep the category list separate from the editor. */
+.ws-content.ws-settings {
+  max-width: 1160px;
+  display: grid;
+  grid-template-columns: 172px minmax(0, 1fr);
+  column-gap: clamp(20px, 3vw, 40px);
+  align-items: start;
+}
 .ws-settings .ws-title {
+  grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 6px 18px;
-  margin-bottom: 16px;
+  gap: 4px 16px;
+  margin-bottom: 24px;
 }
-.ws-settings .ws-title span {
-  color: var(--sub);
-  font-size: 14px;
-}
-.ws-content.ws-settings {
-  max-width:1160px; display:grid; grid-template-columns:162px minmax(0,1fr);
-  column-gap:clamp(18px,3vw,40px); align-items:start;
-}
-.ws-settings .ws-title {grid-column:1/-1; border-bottom:1px solid var(--line); padding-bottom:20px; margin-bottom:22px}
-#settingsBody, .ws-settings > .err {grid-column:2; min-width:0}
+.ws-settings .ws-title span { min-width: 0; color: var(--sub); font-size: 14px; }
+.ws-settings .ws-title span:empty { display: none; }
+#settingsBody, .ws-settings > .err { grid-column: 2; min-width: 0; }
+#settingsBody { container: settings / inline-size; }
 #settingsNav {
-  display:grid; align-content:start; gap:3px; position:sticky; top:16px;
-  padding-right:14px; border-right:1px solid var(--line); max-height:calc(100dvh - 100px); overflow:auto;
+  position: sticky;
+  top: 16px;
+  display: grid;
+  gap: 4px;
+  max-height: calc(100dvh - 112px);
+  overflow: auto;
 }
 #settingsNav button {
-  display:flex; justify-content:flex-start; align-items:center; gap:10px;
-  padding:0 12px; font-size:14px; font-weight:500; color:var(--sub);
-  min-height:39px; border:none; background:transparent; border-radius:8px; white-space:nowrap;
+  justify-content: flex-start;
+  gap: 10px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--sub);
+  text-align: start;
 }
-#settingsNav button .ic { width:16px; height:16px; flex:none; }
-#settingsNav button[aria-current] {color:var(--accent);background:var(--tint);font-weight:620}
-#settingsNav button:hover {color:var(--text);background:var(--soft)}
-#settingsNav button:focus-visible { outline:2px solid var(--accent); outline-offset:-2px }
-#settingsBody .model-settings {padding-top:0;border-top:0}
-#agentConsole .settings-row > header {
-  display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;
-  gap:6px 12px;margin:8px 0 18px;
+#settingsNav button .ic { width: 18px; height: 18px; }
+#settingsNav button:hover { color: var(--text); background: var(--soft); }
+#settingsNav button[aria-current] {
+  color: var(--on-container);
+  background: var(--container);
+  font-weight: 620;
 }
-#agentConsole .settings-row > header h2,#settingsSota h2 {font-size:17px;margin:0}
+#shell #settingsNav button:focus-visible { outline-offset: -3px; }
+@media (max-width: 880px) {
+  .ws-content.ws-settings { display: block; }
+  .ws-settings .ws-title { margin-bottom: 12px; }
+  #settingsNav {
+    position: static;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    max-height: none;
+    margin-bottom: 18px;
+    overflow: visible;
+  }
+  #shell #settingsNav button { justify-content: center; gap: 6px; padding-inline: 4px; }
+}
+@media (max-width: 540px) {
+  #settingsNav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ws-settings .ws-title span { font-size: 13px; }
+}
+
+/* Detail headers must not inherit the app toolbar's gutters and border. */
+#settingsBody #agentConsole .settings-row > header {
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 0 0 16px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+#agentConsole .settings-row > header h2 { font-size: 18px; margin: 0; }
+#settingsBody #agentConsole .au-settings { grid-template-columns: minmax(0, 1fr); }
+#settingsBody #agentConsole .ac-meta { margin: 0 0 12px; }
+#settingsBody #agentConsole .ac-meta button {
+  padding-inline: 12px;
+  border-radius: var(--md-full);
+  min-height: 40px;
+  color: var(--accent);
+}
+#settingsBody #agentConsole .au-settings button {
+  max-width: 100%;
+  min-height: 40px;
+  white-space: normal;
+  border-radius: var(--md-full);
+}
+#settingsBody #agentConsole .au-settings :is(select, input:not([type=checkbox],[type=radio])) {
+  max-width: 100%;
+  border-radius: var(--md-small);
+}
+#settingsBody #agentConsole .au-settings :is(.ac-line, .ac-between) { flex-wrap: wrap; }
+#settingsBody #agentConsole .au-settings summary { min-height: 40px; padding-block: 8px; }
+#settingsBody #agentConsole .au-settings .role-picker select { margin: 0; }
+#settingsBody #agentConsole .model-settings { padding-top: 0; border-top: 0; }
 #agentConsole .settings-editor {min-width:0}
 #agentConsole :is(#settingsRates,#au-daily-access,#au-deep-lookup) h3 {font-size:14px;margin:14px 0 8px}
 .mg-auth button,.mg-auth small {margin-block:8px}
 .mg-auth small {display:block;color:var(--sub)}
-@media(max-width:800px) {
-  .ws-content.ws-settings {display:block}
-  #settingsNav {position:static;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 20px;
-    padding:0 0 14px;border-right:none;border-bottom:1px solid var(--line);max-height:none;overflow:visible}
-  #settingsNav button {justify-content:center;font-size:13px;min-height:40px;padding:0 3px}
-  .ws-settings .ws-title {padding-bottom:0;border:0;margin-bottom:16px}
-}
-@media(max-width:540px) { #settingsNav {grid-template-columns:repeat(2,minmax(0,1fr))} }
 .settings-line, .settings-apply {
   display: flex;
   align-items: center;
@@ -69,21 +121,9 @@
   display: block;
   font-size: 13px;
 }
-#settingsPrivacy .settings-line { padding: 14px 0; }
 #settingsPrivacy .settings-line .ic { color: var(--sub); }
 #settingsPrivacy .settings-line:hover .ic { color: var(--accent); }
-#settingsAccount > button, .settings-line button {
-  min-height: 40px;
-  flex: none;
-}
-#settingsAccount > button { margin-top: 16px; }
-#settingsAccount #settings {
-  max-width: 560px;
-  padding: 24px 0;
-}
-#settings legend { font-size: 15px; }
-#settings .options span { min-height: 38px; }
-.settings-apply button { min-height: 38px; flex: none; }
+
 .settings-fold {
   border-bottom: 1px solid var(--line);
   padding-bottom: 14px;
@@ -100,29 +140,167 @@
 .settings-fold > summary:hover { color: var(--accent); }
 .settings-fold > summary:focus-visible { outline: 2px solid var(--accent); }
 
-#agentConsole .settings-index > button {
-  width:100%;
-  background:transparent;
-  color:var(--text);
-  display:grid;
-  grid-template-columns: minmax(120px,auto) minmax(0,1fr) 16px;
-  align-items:center;
-  gap:12px;
-  min-height:60px;
-  padding:12px;
-  border-radius:0;
-  border-bottom:1px solid var(--line);
-  text-align:left;
+/* Keep identity, preferences and integrations on the same content edges. */
+#settingsAccount .settings-line {
+  gap: 8px 16px;
+  padding: 12px 16px;
+  border: 0;
+  background: var(--bg);
 }
-#agentConsole .settings-index > button:hover { background:var(--soft); color:var(--accent); }
-#agentConsole .settings-index strong { font-size:15px; font-weight:580; }
-#agentConsole .settings-index small { text-align:right; }
-#agentConsole .settings-index .ic { color:var(--sub); width:16px; }
-#agentConsole .settings-index > button:hover :is(.ic,strong) { color:var(--accent); }
-@media(max-width:1050px) {
-  #agentConsole .settings-index > button { grid-template-columns:minmax(0,1fr) 16px; gap:2px 10px; }
-  #agentConsole .settings-index .ic { grid-column:2; grid-row:1/3; }
-  #agentConsole .settings-index small { text-align:left; }
+#settingsAccount .settings-line:has(+ .settings-line) { border-radius: 18px 18px 4px 4px; }
+#settingsAccount .settings-line + .settings-line { margin-top: 2px; border-radius: 4px 4px 18px 18px; }
+#settingsAccount > button, #settingsAccount .settings-line button, #server-updates button {
+  min-height: 40px;
+  max-width: 100%;
+  flex: none;
+  padding: 8px 16px;
+  border-radius: var(--md-full);
+  background: var(--soft);
+}
+#settingsAccount .settings-line button { background: var(--panel); }
+#settingsAccount > button { margin-top: 20px; }
+#settingsAccount > button:hover, #settingsAccount .settings-line button:hover, #server-updates button:hover {
+  color: var(--on-container);
+  background: var(--container);
+}
+#settingsAccount #settings {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: end;
+  gap: 14px 24px;
+  padding: 16px;
+  background: var(--bg);
+  border-radius: 18px;
+}
+#settings legend { font-size: 15px; font-weight: 580; margin-bottom: 8px; }
+#settings .options { gap: 6px; }
+#settings .options label { min-width: 0; }
+#settings .options span {
+  display: grid;
+  align-items: center;
+  height: 100%;
+  min-height: 40px;
+  padding: 8px 4px;
+  border-radius: var(--md-full);
+  font-size: 14px;
+  background: var(--panel);
+  white-space: normal;
+}
+#settings .options span:hover { background: var(--hover); }
+#settings .options input:checked + span {
+  color: var(--on-container);
+  background: var(--container);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+#settings .settings-apply { grid-column: 1 / -1; }
+#settings .settings-apply button { min-height: 40px; flex: none; padding-inline: 24px; }
+#settingsAccount .settings-fold { margin-top: 6px; padding: 0; border: 0; background: var(--bg); }
+#settingsAccount .settings-fold > summary {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 580;
+  min-height: 52px;
+  padding: 12px 16px;
+  border-radius: inherit;
+}
+#settingsAccount .settings-fold > summary .ic { color: var(--accent); }
+#settingsAccount .settings-fold > summary::after { content: "＋"; font-size: 16px; padding: 0; }
+#settingsAccount .settings-fold[open] > summary::after { content: "−"; }
+#settingsAccount .settings-fold > summary:hover { background: var(--hover); }
+#settingsAccount .settings-fold[open] { padding-bottom: 16px; }
+#settingsAccount .settings-fold[open] > summary { margin-bottom: 4px; color: var(--accent); }
+#server-updates > div, #server-updates p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+#server-updates > div { padding-inline: 16px; }
+#server-updates p { flex-basis: 100%; }
+#server-updates label { display: grid; flex: 1 1 180px; min-width: 0; gap: 4px; }
+#server-updates select {
+  min-height: 40px;
+  min-width: 0;
+  padding-inline-start: 12px;
+  border-radius: var(--md-small);
+  border: 1px solid var(--line);
+  color: var(--text);
+  background-color: var(--panel);
+  font: inherit;
+}
+#server-updates button { background: var(--panel); }
+#settingsAccount .local-models dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px 24px;
+  margin: 0;
+  padding-inline: 16px;
+}
+#settingsAccount .local-models dt { color: var(--sub); }
+#settingsAccount .local-models dd { margin: 0; }
+@container settings (max-width: 540px) {
+  #settingsAccount #settings { grid-template-columns: minmax(0, 1fr); }
+  #settingsAccount .settings-line { flex-wrap: wrap; }
+  #settingsAccount .settings-line > div { flex: 1 1 120px; }
+}
+@container settings (max-width: 300px) {
+  #settingsAccount #settings { padding-inline: 10px; }
+  #settings .options span { font-size: 13px; }
+}
+
+/* Adjacent rows share one flat surface per group. */
+#agentConsole .settings-index .settings-group-title {
+  margin: 18px 0 6px;
+  padding-inline: 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent);
+}
+#agentConsole .settings-index .settings-group-title:first-child { margin-top: 0; }
+#settingsBody #agentConsole :is(.settings-index > button, .settings-line) {
+  width: 100%;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 56px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 4px;
+  margin-top: 2px;
+  text-align: start;
+}
+#settingsBody #agentConsole :is(.settings-group-title + button, .settings-line:first-child) {
+  border-start-start-radius: 18px;
+  border-start-end-radius: 18px;
+}
+#settingsBody #agentConsole :is(.settings-index > button, .settings-line):is(:has(+ .settings-group-title), :last-child) {
+  border-end-start-radius: 18px;
+  border-end-end-radius: 18px;
+}
+#settingsBody #agentConsole :is(.settings-index > button, .settings-line):hover {
+  background: var(--hover);
+  color: var(--accent);
+}
+#agentConsole .settings-index > button {
+  display: grid;
+  grid-template-columns: minmax(120px, auto) minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 12px;
+}
+#agentConsole .settings-index strong { font-size: 15px; font-weight: 580; }
+#agentConsole .settings-index small { text-align: end; }
+#agentConsole .settings-index .ic { color: var(--sub); }
+#agentConsole .settings-index > button:hover :is(.ic,strong) { color: var(--accent); }
+@container settings (max-width: 580px) {
+  #agentConsole .settings-index > button { grid-template-columns: minmax(0, 1fr) 18px; gap: 2px 10px; }
+  #agentConsole .settings-index .ic { grid-column: 2; grid-row: 1 / 3; }
+  #agentConsole .settings-index small, #agentConsole .settings-value { text-align: start; }
+  #agentConsole .settings-value:not(:empty) { flex-basis: 100%; }
+  #settingsRates .ac-col > .ac-grid { grid-template-columns: minmax(0, 1fr); }
+  #settingsSota form[data-setting="sota_review"] { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* One saved value per row. Independent editors stay in their own forms. */
@@ -139,28 +317,27 @@
 }
 .settings-editor { padding-bottom: 20px; }
 #agentConsole .settings-row .settings-editor > section { margin: 0; padding: 0; border: none; }
-#agentConsole .au-controls > .settings-global {
+#settingsBody #agentConsole .au-controls > .settings-global,
+#settingsBody #agentConsole .au-privacy > section:first-of-type {
   min-height: 78px;
   background: var(--soft);
-  border-radius: 12px;
-  margin-bottom: 8px;
+  border-radius: 18px;
   border: none;
-  padding: 16px 20px;
+  padding: 16px clamp(14px, 3cqi, 20px);
 }
-#agentConsole .settings-global .au-actions button {
+#settingsBody #agentConsole .settings-global .au-actions button {
   background: var(--panel);
   color: var(--text);
   border: 1px solid var(--line);
 }
-#agentConsole .settings-global .au-actions button:hover {
+#settingsBody #agentConsole .settings-global .au-actions button:hover {
   color: var(--accent);
   background: var(--tint);
 }
 @media(max-width:760px) {
-  #agentConsole .au-controls > .settings-global { padding: 14px; }
   #agentConsole .settings-global .au-actions button { min-height: 42px; padding-inline: 9px; }
 }
-#agentConsole .settings-global h3 { font-size: 18px; }
+#agentConsole .au-settings .settings-global h3 { font-size: 18px; }
 #agentConsole .settings-global h3 + small { margin-top: 4px; }
 #agentConsole .settings-editor .au-optimization {
   margin-top: 14px;
@@ -179,28 +356,38 @@
 #agentConsole #ac-limits .ac-usage { padding: 16px; border: 1px solid var(--line); }
 #agentConsole .au-settings #ac-limits [type=submit],
 #agentConsole .au-settings #ac-schedule [type=submit] {
-  color: var(--panel);
+  color: var(--on-primary);
   background: var(--accent);
 }
-#agentConsole #settingsGrants .au-actions { margin-top: 8px; }
+#settingsBody #settingsGrants .settings-grant-scope {
+  padding-block: 12px;
+  border-bottom: 1px solid var(--line);
+}
+#settingsBody #settingsGrants .settings-grant-scope:first-child { padding-top: 0; }
+#settingsBody #settingsGrants .settings-grant-scope h3 { font-size: 15px; margin-bottom: 4px; }
+#settingsBody #settingsGrants .au-models { margin-top: 16px; }
+#settingsBody #deviceManager .device-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+}
+#settingsBody #deviceManager :is(.device-summary, .device-tools) button {
+  border-radius: var(--md-full);
+  min-height: 40px;
+  padding-inline: 12px;
+}
+#settingsBody #deviceManager summary:not(.host-title) { min-height: 40px; }
+#settingsBody #deviceManager .device-client button { border-radius: var(--md-full); }
+#settingsBody #deviceManager #addDevice input { border-radius: var(--md-small); }
+#settingsBody #deviceManager #addDevice button { border-radius: var(--md-full); }
 .au-dialog .au-source-all { padding: 10px 0 4px; }
 .au-dialog .au-total { color: var(--sub); font-weight: 400; }
-#settingsAccount .local-models { border-top: 1px solid var(--line); padding-top: 14px; }
-#settingsAccount dl {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 10px 24px;
-  margin-block: 12px;
-}
-#settingsAccount dt { color: var(--sub); }
-#settingsAccount dd { margin: 0; }
-@media (max-width: 440px) {
-  .ws-settings .ws-title span { font-size: 13px; }
-  #settingsAccount .settings-line { flex-wrap: wrap; gap: 8px; }
-}
 @media (forced-colors: active) {
-  #settingsNav button[aria-current] { outline: 2px solid Highlight; }
-  #settings input:checked + span { border: 2px solid Highlight; padding-block: 6px; font-weight: 650; }
+  #shell #settingsNav button[aria-current] { outline: 2px solid Highlight; outline-offset: -3px; }
+  #settings .options input:checked + span { border: 2px solid Highlight; padding-block: 6px; font-weight: 650; }
 }
 
 /* Use named actions across Studio instead of disclosure triangles. */
@@ -236,17 +423,16 @@ details > summary:has(> .ic:last-child)::after {content:none}
 #agentConsole .role-picker button { min-height:40px; white-space:nowrap; }
 #agentConsole #settingsSota .settings-value { overflow-wrap:anywhere; }
 #agentConsole #settingsSota .dk-row { margin-top: 24px; }
-@media(max-width: 920px) {
+@container settings (max-width: 580px) {
   #agentConsole .role-picker { grid-template-columns: minmax(0,1fr) auto; gap:10px; }
   #agentConsole .role-picker > :first-child { grid-column: 1/-1; }
 }
-@media(max-width: 520px) {
+@container settings (max-width: 380px) {
   #agentConsole .role-picker { grid-template-columns: minmax(0,1fr); }
   #agentConsole .role-picker button { justify-self: start; }
 }
 
-#settingsSota h2 { font-size:16px; margin:0 0 14px; }
-#settingsAccount .local-models dd { overflow-wrap:anywhere; min-width:0; }
+#settingsSota h2 { font-size:18px; margin:0 0 14px; }
 #agentConsole .model-settings { padding-block:20px; min-width:0; }
 #settingsSota .mg-panel { display:grid; gap:9px; padding-bottom:14px; border-bottom:1px solid var(--line); }
 #settingsSota .mg-panel h2 { margin:0; }
@@ -279,3 +465,78 @@ details > summary:has(> .ic:last-child)::after {content:none}
 }
 #modal .mg-editor button:not(.primary):hover { background:var(--tint); }
 #settingsSota .mg-line button { min-height:36px; }
+
+#settingsAccount .account-heading {
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--accent);
+  font-weight: 600;
+  margin: 24px 0 10px 4px;
+}
+#settingsAccount .account-heading:first-child { margin-top: 0; }
+#settingsAccount .rp-links {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0,1fr));
+  align-items: stretch;
+  gap: 6px;
+  margin: 8px 0 0;
+}
+#settingsAccount .rp-links button {
+  background: var(--bg);
+  padding: 10px 8px;
+  min-height: 44px;
+  font-size: 14px;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: var(--md-small);
+  white-space: normal;
+}
+#settingsAccount .rp-links button:last-child { margin-inline-start: 0; }
+#settingsAccount .rp-links button:hover { background: var(--tint); }
+#settingsAccount :is(.rp-links,summary) .ic {
+  width: 18px; height: 18px; flex: none; color: var(--accent);
+}
+@container settings (max-width: 640px) {
+  #settingsAccount .rp-links { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+
+/* ChatGPT connections share scope, but use independent permissions and codes. */
+#chatgpt-link .chat-pair { padding-inline:16px; display:grid; gap:10px; overflow-wrap:anywhere; }
+#chatgpt-link .chat-line { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; justify-content:space-between; }
+#chatgpt-link .chat-line strong { font-size:15px; font-weight:580; }
+#chatgpt-link .chat-methods { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr)); gap:12px; }
+#chatgpt-link .chat-method {
+  display:flex; flex-direction:column; align-items:stretch; gap:12px;
+  padding:clamp(14px,2vw,20px); border-radius:18px; background:var(--soft);
+}
+#chatgpt-link .chat-method h3 { font-size:16px; font-weight:600; }
+#chatgpt-link .chat-count { background:var(--panel); color:var(--sub); padding:4px 10px; border-radius:var(--md-full); font-size:12px; }
+#chatgpt-link .chat-instructions { color:var(--sub); font-size:13px; line-height:1.75; margin-bottom:auto; }
+#chatgpt-link .chat-instructions a { color:var(--accent); text-underline-offset:3px; }
+#chatgpt-link .chat-progress { color:var(--accent); }
+#chatgpt-link .chat-address { border-radius:var(--md-small); padding:10px 12px; background:var(--panel); }
+#chatgpt-link code { min-width:0; user-select:all; font-size:13px; color:var(--text); padding:6px; overflow-wrap:anywhere; }
+#chatgpt-link .chat-address code { display:block; padding:0; }
+#chatgpt-link .chat-instructions > summary {
+  color:var(--accent); font-weight:550; cursor:pointer; width:fit-content;
+  padding:8px 0; font-size:14px;
+}
+#chatgpt-link .chat-instructions ol { margin:0 0 6px; padding-left:1.4em; }
+#chatgpt-link .chat-instructions li + li { margin-top:6px; }
+#chatgpt-link .chat-method { background:var(--panel); }
+#chatgpt-link .chat-method :is(.chat-address,.chat-count) { background:var(--bg); }
+#chatgpt-link .chat-actions { gap:6px; }
+#chatgpt-link .chat-actions button { padding-inline:12px; }
+#chatgpt-link .chat-pin { display:grid; gap:6px; }
+#chatgpt-link .chat-pin code { background:var(--panel); border-radius:var(--md-small); padding:12px; font-size:15px; }
+#chatgpt-link button { min-height:40px; max-width:100%; border-radius:var(--md-full); padding-inline:12px; }
+#chatgpt-link :is([data-chat="capture"],[data-chat="recall"]) { background:var(--container); color:var(--on-container); padding-inline:16px; }
+#chatgpt-link :is([data-chat="capture"],[data-chat="recall"]):hover { background:color-mix(in srgb,var(--container) 90%,var(--accent)); }
+#chatgpt-link [data-chat="revoke"] { color:var(--sub); border:1px solid var(--line); }
+#chatgpt-link :is([hidden],.chat-methods:empty,.chat-pin:empty,small:empty) { display:none; }
+@container settings (min-width: 665px) {
+  #chatgpt-link .chat-address { min-height:62px; display:flex; align-items:center; }
+}

@@ -210,11 +210,28 @@ window.eternityxDevices = (() => {
         ${g.declared?previous(g):""}${g.keys.map(d=>keyPanel(d,g)).join("")}</div>
       </details>`;
     }
-    list.innerHTML = all.map(device).join("") ||
+    const hosts = all.filter(g => !g.unknown && !g.operator);
+    const summary = hosts.length > 1 ? `<div class="device-summary">
+      <small>设备连接 ${hosts.reduce((n,g) => n + g.count, 0)} 个 · 设备密钥 ${devices ? devices.length + " 个" : "未知"}</small>
+      <button type="button" class="action"></button></div>` : "";
+    list.innerHTML = summary + all.map(device).join("") ||
       (devices && overview ? '<p class="description">还没有设备或连接。生成密钥后，在设备上完成接入。</p>' : "");
     for (const d of list.querySelectorAll("details")) {
       const k = d.dataset.fold || d.dataset.keyId;
       if (old.has(k)) d.open = old.get(k);
+    }
+    if (summary) {
+      const toggle = list.querySelector(".device-summary button");
+      const panels = [...list.querySelectorAll(".device-host")];
+      const expanded = () => panels.some(panel => panel.open);
+      const update = () => { toggle.textContent = expanded() ? "收起全部设备" : "展开全部设备"; };
+      toggle.onclick = () => {
+        const open = !expanded();
+        for (const panel of panels) panel.open = open;
+        update();
+      };
+      for (const panel of panels) panel.ontoggle = update;
+      update();
     }
     return all;
   }

@@ -36,19 +36,31 @@
       }
     } finally { busy=false; }
   }
+  const composer='[data-composer-body] [data-composer-input] [data-composer-markdown][role="textbox"][contenteditable="true"]';
+  const turn='[data-turn-transcript] [data-transcript-key]';
+  const bubble=turn+' [class~="group/user-message"] .bg-user-message';
+  const message='[data-message-author-role="user"],'+bubble;
+  const legacySend='button[data-testid="send-button"],button#composer-submit-button';
+  const sendButton='button[data-composer-primary-action]:is([aria-label="发送"],[aria-label="Send"],[aria-label="Send message"],[aria-label="发送消息"])';
+  const eventTurn=node=>node.closest("[data-turn-key]")?.getAttribute("data-turn-key");
   function prepare(event){
     if(!event.isTrusted || !active() || document.hidden || !document.hasFocus()) return;
-    const input=document.querySelector("#prompt-textarea");
+    const scope=event.target.closest("[data-composer-body]");
+    const input=scope?.querySelector(composer) || document.getElementById("prompt-textarea");
     if(!input) return;
     if(event.type==="keydown"){
       if(event.key!=="Enter" || event.shiftKey || event.isComposing || !input.contains(event.target)) return;
-    } else if(!event.target.closest('button[data-testid="send-button"],button#composer-submit-button')) return;
+    } else if(!event.target.closest(legacySend) &&
+              !(scope && scope.contains(input) && event.target.closest(sendButton))) return;
     candidate=null;
     const text=(input.value||input.innerText||"").trim();
     const normalized=text.normalize("NFKC");
     if(text.length<2 || text.length>220 || /[\r\n\u200b-\u200f]/.test(text) ||
        sensitive.test(normalized) || sensitive.test(normalized.replace(/\s/g,"")) || !marker.test(normalized)) return;
-    candidate={text,at:Date.now()};
+    // Only record node identities, never inspect the text of existing messages.
+    const previous=new Set(document.querySelectorAll(message));
+    const turns=new Set([...previous].map(eventTurn).filter(Boolean));
+    candidate={text,at:Date.now(),previous,turns};
   }
   document.addEventListener("keydown",prepare,true);
   document.addEventListener("click",prepare,true);
@@ -57,11 +69,19 @@
   new MutationObserver(changes=>{
     if(!active() || !candidate) return;
     if(Date.now()-candidate.at>15000){ candidate=null; return; }
-    const selector='[data-message-author-role="user"]';
-    for(const c of changes) for(const node of c.addedNodes){
-      if(node.nodeType!==1) continue;
-      const match=node.matches(selector)?node:node.querySelector(selector);
-      if(!match || match.innerText.trim()!==candidate.text) continue;
+    // Some renderers insert the bubble and its text in separate mutations.
+    const fresh=new Set();
+    for(const change of changes) for(const node of change.addedNodes){
+      const el=node.nodeType===1?node:node.parentElement;
+      if(!el?.isConnected) continue;
+      const parent=el.closest(message);
+      if(parent) fresh.add(parent);
+      else if(node.nodeType===1) for(const child of el.querySelectorAll(message)) fresh.add(child);
+    }
+    for(const match of fresh){
+      if(candidate.previous.has(match) || candidate.turns.has(eventTurn(match)) ||
+         match.closest('[data-message-author-role="assistant"]') || !match.getClientRects().length) continue;
+      if(match.innerText.trim()!==candidate.text) continue;
       if(pending.length>=8){stop();return;}
       pending.push({text:candidate.text,sent:Math.floor(candidate.at/1000),sequence:++seq,
         id:crypto.randomUUID().replaceAll("-","")});

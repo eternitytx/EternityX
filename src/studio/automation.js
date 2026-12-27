@@ -1420,14 +1420,20 @@ window.eternityxAutomation = (() => {
         <div class="au-actions">
           ${change ? action(d.suspended ? "撤回托管授权" : "管理授权","automation","ShieldCheck","action") : ""}
         </div></div>
-        ${d.daily?.full_read ? "<small>已授权每日全库读取，与普通托管独立。</small>" : ""}
       </section>
       ${window.eternityxSettings.row("settingsGrants","模型与来源",`${count(sources)} 个已授权来源`,`
+        <div class="au-setting-row settings-grant-scope">
+          <div><h3>托管范围</h3>
+            <small>普通托管已授权 ${count(sources)} 个已配对来源${d.existing ? "和 " + count(d.existing.authorized) + " 条存量记忆" : ""}。调用前会再次核对授权和内容限制。</small></div>
+          <div class="au-actions">${action("查看来源与例外","automationScope","SlidersHorizontal","action")}</div>
+        </div>
+        <div class="au-setting-row settings-grant-scope">
+          <div><h3>每日整理权限</h3>
+            <small>每日${integer(d.daily?.hour) && d.daily.hour <= 23 ? dailyClock(d.daily,d.mode) : "整理范围待核对"}。${d.daily?.full_read ? "全库读取已单独授权，所选强模型可分批读取获准的历史正文，不限于普通托管范围。" : ""}</small></div>
+          <div class="au-actions">${action("管理每日整理","route daily","ArrowRight","action")}</div>
+        </div>
         ${lanStatus(d)}${modelRows(d)}
-        <small>普通托管已授权 ${count(sources)} 个已配对来源${d.existing ? "和 " + count(d.existing.authorized) + " 条存量记忆" : ""}。调用前会再次核对授权和内容限制。</small>
-        <small>每日${integer(d.daily?.hour) && d.daily.hour <= 23 ? dailyClock(d.daily,d.mode) : "整理范围待核对"}。${d.daily?.full_read ? "全库读取已单独授权，所选强模型可分批读取获准的历史正文，不限于普通托管范围。" : ""}</small>
-        <div class="au-actions">${action("查看来源与例外","automationScope","SlidersHorizontal","action")}
-        ${d.deep_lookup ? action(`自动深查 · ${count(d.lan?.recall ?? d.deep_lookup.active?.length)} 个连接`,"route retrieval","ArrowRight","action") : ""}</div>`)}
+        ${d.deep_lookup || integer(d.lan?.recall) ? `<div class="au-actions">${action("智能检索 · " + lookupSummary(d),"route retrieval","ArrowRight","action")}</div>` : ""}`)}
       </div>`;
   }
   function gatewayView(g,write) {
@@ -1536,12 +1542,15 @@ window.eternityxAutomation = (() => {
       <strong>${title}</strong><small>${esc(hint)}</small>${I("ChevronRight")}</button>`;
     const daily = d.daily;
     const schedule = integer(daily?.hour) && daily.hour <= 23 ? dailyClock(daily,d.mode,false) : "计划待核对";
-    const roles = d.lan?.review ? `${d.lan.model} · 日常审核，复杂项${d.lan.escalation ? "由 Astra 复核" : "等待授权"}` : `SOTA 审核与规划（${roleSummary(d,"astra")}） · Flash 提炼（${roleSummary(d,"flash")}）`;
+    const roles = d.lan?.review ? `${d.lan.model || "局域网模型"} · 日常审核，复杂项${d.lan.escalation ? "由 Astra 复核" : "等待授权"}` : `SOTA 规划与审核（${roleSummary(d,"astra")}） · Flash 执行（${roleSummary(d,"flash")}）`;
     return `<div class="settings-index">
+      <h3 class="settings-group-title">采集与整理</h3>
       ${link("writing","采集与入库策略",window.eternityxLearning?.policySummary?.(d) || "入库策略待核对")}
       ${link("daily","每日整理",schedule)}
+      <h3 class="settings-group-title">模型与检索</h3>
       ${link("sota","模型与审核",roles)}
       ${link("retrieval","智能检索",lookupSummary(d))}
+      <h3 class="settings-group-title">用量与维护</h3>
       ${link("limits","用量与预算",typeof unlimited !== "boolean" ? "预算待核对" : unlimited ? "每日不限额" : "已设预算")}
       ${link("advanced","归档与维护",advanced || "复核周期、私人归库与档案")}
     </div>`;

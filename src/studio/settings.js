@@ -60,45 +60,194 @@ window.eternityxSettings = (() => {
   }
 
   function chatgptPanel(root, live) {
-    const panel=root.querySelector("#chatgpt-link"), box=panel.querySelector("div");
-    let busy=false,expiry;
-    const button=(name,op)=>`<button type="button" class="action" data-chat="${op}">${name}</button>`;
-    async function send(op="status",purpose) {
-      if(!live() || busy) return;
-      busy=true;
-      try {
-        const data=await api("studio/chatgpt",{op,purpose,consent:op==="grant",confirm:op==="revoke"},"POST",live);
-        if(!live() || !panel.open) return;
-        if(!data.enabled) { box.textContent="请先配置 Studio HTTPS 访问。"; return; }
-        const mcp=data.links.filter(x=>x.purpose==="recall").length;
-        const captures=data.links.filter(x=>x.purpose==="capture");
-        clearTimeout(expiry);
-        box.innerHTML=`<p>当前空间 · 召回授权 ${mcp} 个，网页同步授权 ${captures.length} 个，已核对 ${captures.reduce((n,x)=>n+x.cursor,0)} 条候选。</p>
-          <h3>1 · 按需召回</h3>
-          <p>在 ChatGPT 中添加自定义 MCP 服务器，选择 OAuth。连接后，ChatGPT 可按主题读取本空间的私人记忆片段，每次最多三条，有效期 30 天。</p>
-          <code style="overflow-wrap:anywhere">${esc(data.origin)}/chatgpt/mcp</code>
-          <p>${button("生成召回码","recall")}</p>
-          <h3>2 · 增量记忆</h3>
-          <p>先开启自动记忆。<a href="${esc(data.origin)}/chatgpt/extension.zip" download>下载浏览器扩展</a>，解压后在 Chrome 扩展程序中加载。打开个人对话，点击扩展，填入以下服务地址和同步码。</p>
-          <code>${esc(data.origin)}</code>
-          <p>仅限当前对话之后新发出的短句，进入私人审核。刷新或切换对话后停止，最长 7 天。请勿在共用账号或临时聊天中开启。</p>
-          ${button("生成同步码","capture")}
-          ${data.pin?`<p role="status">${purpose==="capture"?"同步":"召回"}码 · 5 分钟有效，仅用于本人连接，不要发给 AI。<br><code>${esc(data.pin)}</code></p>`:""}
-          <p>${button("刷新","status")} ${button("撤销本空间全部 ChatGPT 连接","revoke")}</p>`;
-        if(data.pin) expiry=setTimeout(()=>{if(live()) box.querySelector("[role=status]")?.remove();},300000);
-      } catch { if(live()) box.textContent="无法操作，请核对私人空间、自动记忆授权和暂停状态后重新展开。"; }
-      finally {busy=false;}
+    const panel = root.querySelector("#chatgpt-link"), box = panel.querySelector(".chat-pair");
+    const find = selector => box.querySelector(selector);
+    const names = {capture:"同步码", recall:"召回码"};
+    const scope = `${store.user} · ${store.project}`;
+    const active = () => live() && panel.open;
+    const pins = new Map();
+    let generation = 0, busy = false, poll, visible = false, linked = false, lastCheck = 0;
+    const button = (label, op) => `<button type="button" class="action" data-chat="${op}">${label}</button>`;
+    function card(kind, title, intro, steps, address) {
+      const target = kind === "capture" ? "Studio 地址" : "MCP 地址";
+      return `<section class="chat-method" data-purpose="${kind}">
+        <div class="chat-line"><h3>${title}</h3><span class="chat-count"></span></div>
+        <p>${intro}</p><small class="chat-progress"></small>
+        <details class="chat-instructions">
+          <summary>${kind === "capture" ? "安装与配对" : "连接 ChatGPT"}</summary>
+          <ol>${steps.map(step => `<li>${step}</li>`).join("")}</ol>
+        </details>
+        <div class="chat-address"><code>${esc(address)}</code></div>
+        <div class="chat-line chat-actions">${button("生成" + names[kind],kind)}${button("复制 " + target,"copy")}</div>
+        <small role="status"></small>
+        <div class="chat-pin"></div>
+      </section>`;
     }
-    box.onclick=e=>{
-      const op=e.target.closest("button")?.dataset.chat;
-      if(op==="status") return send();
-      if(op==="revoke") {
-        if(confirm("撤销当前空间全部 ChatGPT 连接和未使用的配对码？")) send("revoke");
-      } else if(["recall","capture"].includes(op) && confirm(op==="recall"?
-          "允许 ChatGPT 在 30 天内按需获取本空间的私人记忆片段？这些片段将发送至 OpenAI。":
-          "允许本人浏览器扩展将当前个人对话的新短句提交给本空间的私人审核队列？")) send("grant",op);
+    function render(origin) {
+      const download = `<a href="${esc(origin)}/chatgpt/extension.zip" download>下载 Chrome 扩展</a>`;
+      find(".chat-methods").innerHTML =
+        card("capture","网页增量同步","扩展只提交本对话新发的偏好、决定等短句，进入私人审核。刷新或换对话后停止。", [
+          `先开启自动记忆。${download}，解压后在开发者模式下加载。`,
+          "打开个人对话，在扩展中填写 Studio 地址和同步码，确认后开启。看到 ON 表示本页已开启。",
+          "授权最长 7 天。跳过历史和 AI 回复。请勿用于共享账号、群聊或临时聊天。"
+        ],origin) +
+        card("recall","按需召回 · MCP","ChatGPT 可按主题只读检索你的私人记忆，每次最多向 OpenAI 提供 3 条片段。", [
+          "在 ChatGPT 添加自定义 MCP 服务器，填写 MCP 地址，选择 OAuth。",
+          "发起连接后，只在自己的 Studio 授权页输入召回码，再在对话中启用应用。",
+          "授权最长 30 天，由 ChatGPT 决定何时调用。"
+        ],origin + "/chatgpt/mcp");
+      find('[data-chat="revoke"]').hidden = false;
+    }
+    const method = kind => find(`[data-purpose="${kind}"]`);
+    function clearPin(kind, message = "") {
+      clearTimeout(pins.get(kind)?.timer);
+      pins.delete(kind);
+      method(kind).querySelector(".chat-pin").replaceChildren();
+      method(kind).querySelector('[role="status"]').textContent = message;
+      find(`[data-chat="${kind}"]`).hidden = false;
+    }
+    function showPin(kind, pin, count, deadline) {
+      const container = method(kind).querySelector(".chat-pin");
+      find(`[data-chat="${kind}"]`).hidden = true;
+      const until = new Date(deadline).toLocaleTimeString("zh-CN",{hour12:false});
+      method(kind).querySelector('[role="status"]').textContent = `一次性${names[kind]} · ${until} 前使用`;
+      container.innerHTML = `<code></code><div class="chat-line">${button("复制" + names[kind],"copy")}${button("收起并清除","hide")}</div>
+        <small>5 分钟有效。请勿发到对话中。收起只清除本页显示，未使用的码到期前仍可使用。</small>`;
+      container.querySelector("code").textContent = pin;
+      const timer = setTimeout(() => {
+        clearPin(kind,"配对码已过期，请重新生成。");
+        schedule();
+      }, deadline - Date.now());
+      pins.set(kind,{count,deadline,timer});
+    }
+    function schedule() {
+      clearTimeout(poll);
+      if (!active() || !visible || document.hidden || busy || (!linked && !pins.size)) return;
+      poll = setTimeout(() => {
+        if (active() && visible && !document.hidden) send("status",undefined,true);
+      }, pins.size ? 6000 : 60000);
+    }
+    function reset() {
+      ++generation;
+      busy = linked = false;
+      lastCheck = 0;
+      clearTimeout(poll);
+      for (const kind of pins.keys()) clearPin(kind);
+      find(".chat-methods").replaceChildren();
+      find('[data-chat="revoke"]').hidden = true;
+      find('[data-chat="status"]').disabled = false;
+      find(".chat-state").textContent = "";
+    }
+    async function send(op = "status", purpose, quiet = false) {
+      if (!active() || busy) return;
+      const request = generation, start = Date.now();
+      const current = () => active() && generation === request;
+      const state = find(".chat-state");
+      busy = true;
+      clearTimeout(poll);
+      const controls = box.querySelectorAll('button[data-chat]:not([data-chat="copy"],[data-chat="hide"])');
+      controls.forEach(b => b.disabled = true);
+      if (!quiet) state.textContent = op === "grant" ? "正在生成…" : op === "revoke" ? "正在撤销…" : "正在核对授权…";
+      try {
+        const data = await api("studio/chatgpt",{op,purpose,consent:op==="grant",confirm:op==="revoke"},"POST",current);
+        if (!current()) return;
+        if (!data.enabled) {
+          reset();
+          state.textContent = "请先配置 Studio HTTPS 访问，再刷新授权。";
+          return;
+        }
+        if (!method("capture")) render(data.origin);
+        linked = data.links.length > 0;
+        lastCheck = Date.now();
+        for (const kind of Object.keys(names)) {
+          const links = data.links.filter(x => x.purpose === kind), count = links.length;
+          const group = method(kind);
+          group.querySelector(".chat-count").textContent = count ? `${count} 个未到期授权` : "暂无授权";
+          const expires = Math.min(...links.map(x => x.expires)) * 1000;
+          const until = count && Number.isFinite(expires) ? `${count > 1 ? "最早" : ""}${new Date(expires).toLocaleString("zh-CN",{hour12:false})} 到期。` : "";
+          group.querySelector(".chat-progress").textContent = !count ? "" : until + (kind === "capture"
+            ? `已核对 ${links.reduce((n,x) => n+x.cursor,0)} 条候选。是否开启以扩展 ON 为准。`
+            : "只读授权，不会开启网页同步。");
+          const pending = pins.get(kind);
+          if (op === "revoke") clearPin(kind);
+          else if (pending && count > pending.count) clearPin(kind,"已检测到新增授权，配对码已收起。");
+          if (purpose === kind && data.pin) showPin(kind,data.pin,count,start+300000);
+        }
+        state.textContent = op === "revoke" ? "已撤销两项连接和未使用的配对码。" :
+          `上次核对 ${new Date(lastCheck).toLocaleTimeString("zh-CN",{hour12:false})}`;
+      } catch {
+        if (!current()) return;
+        if (op === "status" || op === "revoke") reset();
+        state.textContent = purpose === "capture" ? "未能生成同步码。请检查自动记忆是否已开启且未暂停。" :
+          purpose === "recall" ? "未能生成召回码。请检查私人空间权限和网络后重试。" :
+          op === "revoke" ? "未能确认撤销结果，请刷新授权后核对。" : "无法核对授权，请确认私人空间权限和网络后刷新。";
+      } finally {
+        if (current()) {
+          busy = false;
+          controls.forEach(b => b.disabled = false);
+          schedule();
+        }
+      }
+    }
+    box.onclick = async e => {
+      const target = e.target.closest("button[data-chat]"), op = target?.dataset.chat;
+      if (!active() || !op || target.disabled) return;
+      const group = target.closest("[data-purpose]"), kind = group?.dataset.purpose;
+      if (op === "hide") {
+        clearPin(kind,"已从本页清除，未使用的码到期前仍可使用。");
+        schedule();
+        return;
+      }
+      if (op === "copy") {
+        const secret = target.closest(".chat-pin");
+        if (secret && !(pins.get(kind)?.deadline > Date.now())) return clearPin(kind,"配对码已过期，请重新生成。");
+        const label = target.textContent;
+        target.disabled = true;
+        try {
+          await navigator.clipboard.writeText((secret || group.querySelector(".chat-address")).querySelector("code").textContent);
+          target.textContent = "已复制";
+        } catch { target.textContent = "请手动复制"; }
+        setTimeout(() => { target.disabled = false; target.textContent = label; },2000);
+        return;
+      }
+      if (busy) return;
+      if (op === "status") return send();
+      if (op === "revoke") {
+        if (confirm(`撤销「${scope}」下本人的全部 ChatGPT 网页同步、MCP 召回授权和未使用的配对码？已保存的记忆会保留。`)) return send("revoke");
+      } else if (Object.hasOwn(names,op) && !pins.has(op) && confirm(`为「${scope}」生成一次性${names[op]}？\n` + (op === "recall" ?
+          "连接后，允许 ChatGPT 在 30 天内按需读取你的私人记忆片段并发送至 OpenAI。" :
+          "在扩展中确认后，允许将本人当前网页对话新发的候选短句提交私人审核。"))) return send("grant",op);
     };
-    panel.ontoggle=()=>{ if(panel.open) send(); else {clearTimeout(expiry);box.replaceChildren();} };
+    // Studio hides the document during its session check. Resume once both
+    // the tab and this panel are visible, without polling detached editors.
+    function visibilityChanged() {
+      if (!active()) return disconnect();
+      if (document.hidden) {
+        clearTimeout(poll);
+        lastCheck = 0;
+      } else if (visible) send("status",undefined,true);
+    }
+    function disconnect() {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange",visibilityChanged);
+      visible = false;
+      reset();
+    }
+    const observer = new IntersectionObserver(entries => {
+      if (!active()) return disconnect();
+      visible = entries.at(-1).isIntersecting;
+      if (visible) document.addEventListener("visibilitychange",visibilityChanged);
+      else document.removeEventListener("visibilitychange",visibilityChanged);
+      if (visible && !document.hidden && Date.now() - lastCheck > 3000) send("status",undefined,true);
+      else schedule();
+    });
+    panel.ontoggle = () => {
+      disconnect();
+      if (panel.open && live()) {
+        observer.observe(panel);
+        send();
+      }
+    };
   }
 
   function serverUpdates(root, live) {
@@ -118,6 +267,9 @@ window.eternityxSettings = (() => {
     async function send(op="status", extra={}) {
       if (!live() || pending) return;
       pending = true;
+      box.setAttribute("aria-busy","true");
+      box.querySelectorAll("button,select").forEach(el => el.disabled = true);
+      if (!box.children.length) box.textContent = "正在检查更新状态…";
       try {
         const r = await api("studio/server-update", {op,...extra}, "POST", live);
         if (!live()) return;
@@ -138,7 +290,7 @@ window.eternityxSettings = (() => {
         };
       } catch {
         if (live()) box.textContent = "暂时无法获取更新状态，请稍后重新展开。";
-      } finally { pending=false; }
+      } finally { pending=false; box.removeAttribute("aria-busy"); }
     }
     section.ontoggle = () => { if (section.open) send(); };
   }
@@ -147,21 +299,38 @@ window.eternityxSettings = (() => {
     const activate = !webStudio && store.can_open_login;
     const password = activate || store.personal_login
       ? `<button type="button" class="action" id="change-member-password">${activate ? "开通个人登录" : "修改个人口令"}</button>`
-      : "<small>当前登录方式不支持修改个人口令。</small>";
+      : "<small>请通过原登录方式管理口令</small>";
     workspace.mount("account", titles.account, `
       <section id="settingsAccount">
+        <h2 class="account-heading">账号与空间</h2>
         <div class="settings-line"><div><small>本人账号</small><strong>${esc(store.user)}</strong></div>${password}</div>
         <div class="settings-line"><div><small>当前空间</small><strong>${esc(store.project)}</strong></div>
           ${action("空间与成员", "spacesDialog", "", "action")}</div>
+        <h2 class="account-heading">界面偏好</h2>
         <form id="settings">
           <fieldset><legend>布局</legend>${choices("theme", styles, theme)}</fieldset>
           <fieldset><legend>外观</legend>${choices("mode", modes, mode)}</fieldset>
           <div class="settings-apply"><small role="status"></small><button type="submit" class="primary">应用</button></div>
         </form>
-        <details id="chatgpt-link" class="settings-fold"><summary>ChatGPT 网页版</summary><div></div></details>
-        <details id="server-updates" class="settings-fold"><summary>服务端更新</summary><div></div></details>
+        <h2 class="account-heading">连接与服务</h2>
+        <details id="chatgpt-link" class="settings-fold">
+          <summary>${I("MessageSquareText")}ChatGPT 网页版</summary>
+          <div class="chat-pair">
+            <div class="chat-line">
+              <strong>${esc(store.user)} · ${esc(store.project)}</strong>
+              <button type="button" class="action" data-chat="status">${I("RotateCcw")}刷新授权</button>
+            </div>
+            <small>同步和召回需分别授权。授权数不代表在线设备数。</small>
+            <div class="chat-methods"></div>
+            <div class="chat-line">
+              <small class="chat-state" role="status"></small>
+              <button type="button" class="action" data-chat="revoke" hidden>撤销本空间全部 ChatGPT 连接</button>
+            </div>
+          </div>
+        </details>
+        <details id="server-updates" class="settings-fold"><summary>${I("RotateCcw")}服务端更新</summary><div></div></details>
         <details class="local-models settings-fold">
-          <summary>本地模型与向量</summary>
+          <summary>${I("Cpu")}本地模型与向量</summary>
           <dl>
             <dt>本地模型</dt><dd>${esc(store.model || "未提供")}</dd>
             <dt>辅助模型</dt><dd>${store.assistant ? esc(store.assistant.model || "未提供") : "未启用"}</dd>
@@ -175,8 +344,8 @@ window.eternityxSettings = (() => {
     serverUpdates(root, live);
     const change = root.querySelector("#change-member-password");
     if (change) change.onclick = () => { if (live()) changeMemberPassword(); };
-    const status = root.querySelector("[role=status]");
-    root.querySelector("form").onchange = () => { status.textContent = ""; };
+    const status = root.querySelector("#settings [role=status]");
+    root.querySelector("#settings").onchange = () => { status.textContent = "尚未应用"; };
     task("#settings", async (data, form) => {
       if (!live() || !Object.hasOwn(styles, data.theme) || !Object.hasOwn(modes, data.mode)) return;
       mode = data.mode;
