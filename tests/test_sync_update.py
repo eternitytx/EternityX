@@ -46,6 +46,25 @@ class Sync(unittest.TestCase):
             db.execute("DELETE FROM clients WHERE id=?", (uid,))
             self.assertFalse(db.execute("SELECT 1 FROM sync_versions WHERE client=?", (uid,)).fetchone())
 
+    def test_busy_store_retries_only_metadata_and_never_overwrites_a_new_report(self):
+        from unittest.mock import Mock
+        s = Store(self.folder / "db", Stub())
+        uid = s.auth(s.issue("demo", "space", "Codex", "write", True))["id"]
+        args = uid, "space", "demo"
+        tasks = Mock()
+        with s.db() as db:
+            db.executescript(device_registry.SCHEMA)
+            db.execute("BEGIN IMMEDIATE")
+            sync_policy._record(s, args, "codex", "1.0.0-beta.3", 123.1, tasks)
+        retry, *params = tasks.add_task.call_args.args
+        retry(*params)
+        with s.db() as db:
+            self.assertEqual(db.execute("SELECT version FROM sync_versions").fetchone()[0], "1.0.0-beta.3")
+        sync_policy._record(s, args, "codex", VERSION, 123.2)
+        retry(*params)
+        with s.db() as db:
+            self.assertEqual(db.execute("SELECT version FROM sync_versions").fetchone()[0], VERSION)
+
     def test_notice_once_and_no_server_commands(self):
         info = dict(channel="codex", current=VERSION, latest="1.0.0-beta.9",
                     state="available", command="untrusted text")

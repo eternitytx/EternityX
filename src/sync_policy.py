@@ -27,7 +27,7 @@ def status(channel, current):
     return dict(channel=channel, current=current, latest=VERSION, minimum=MINIMUM, state=state)
 
 
-def report(store, actor, request):
+def report(store, actor, request, tasks):
     headers = request.headers.getlist(HEADER)
     if len(headers) != 1 or not actor.get("private") or actor.get("access") not in ("read", "write"):
         return
@@ -45,19 +45,28 @@ def report(store, actor, request):
         return
     request.state.sync_update = info
     args = actor["id"], actor["project"], actor["user"]
-    now = int(time.time())
+    _record(store, args, channel, version, time.time(), tasks)
+
+
+def _record(store, args, channel, version, now, tasks=None):
+    # A startup writer can hold SQLite longer than the interactive time budget.
+    # Retry once after the HTTP response, never replay the user's request.
     try:
         with store.db() as db:
-            db.execute("PRAGMA busy_timeout=35")
+            db.execute("PRAGMA busy_timeout=35" if tasks is not None else "PRAGMA busy_timeout=1500")
             previous = db.execute("""SELECT channel,version,reported FROM sync_versions
                 WHERE client=? AND project=? AND owner=?""", args).fetchone()
-            if previous and tuple(previous)[:2] == (channel, version) and previous[2] > now - 86400:
+            if previous and (previous[2] >= now or (
+                    tuple(previous)[:2] == (channel, version) and previous[2] > now - 86400)):
                 return
             db.execute("""INSERT OR REPLACE INTO sync_versions
                 SELECT id,project,user,?,?,? FROM clients
-                WHERE id=? AND project=? AND user=? AND private=1""", (channel, version, now, *args))
-    except sqlite3.OperationalError:
-        pass  # Reporting cannot delay or cancel an authorized read.
+                WHERE id=? AND project=? AND user=? AND private=1
+                AND NOT EXISTS(SELECT 1 FROM sync_versions WHERE client=? AND reported>=?)""",
+                       (channel, version, now, *args, args[0], now))
+    except sqlite3.OperationalError as exc:
+        if tasks is not None and getattr(exc, "sqlite_errorcode", 0) & 255 in (5, 6):
+            tasks.add_task(_record, store, args, channel, version, now)
 
 
 def attach(db, who, clients):

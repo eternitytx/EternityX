@@ -15,7 +15,7 @@ import handoff
 import project_discovery
 from adapters import ask_api
 from adapters.eternityx.ask import AskError
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -218,8 +218,8 @@ def app_for(store, port, network=None, *, agent_providers=None):
         with studio_timing.phase("auth"):
             return store.auth(authorization.credentials)
 
-    def actor(request: Request, c=Depends(authenticated)):
-        sync_policy.report(store, c, request)
+    def actor(request: Request, tasks: BackgroundTasks, c=Depends(authenticated)):
+        sync_policy.report(store, c, request, tasks)
         return c
 
     def admin(c=Depends(actor)):
