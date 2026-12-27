@@ -77,6 +77,11 @@ def package():
     return buf.getvalue()
 
 
+def refresh_hash(token, redirect):
+    # Keep the existing CIMD binding and separate manually registered clients.
+    return digest(token if redirect == REDIRECT else redirect + "|" + token)
+
+
 class Bridge:
     def __init__(self, store, port):
         self.store = store
@@ -161,18 +166,18 @@ class Bridge:
             records.pin(db,who,client,digest(token))
         marker=policy.hold.capture_marker(db,who,client) if write else None
         db.execute("""INSERT INTO chatgpt_links(client,purpose,bearer,refresh,until,generation,epoch)
-            VALUES(?,?,?,?,?,?,?)""",(client,purpose,digest(token),digest(refresh) if refresh else None,
+            VALUES(?,?,?,?,?,?,?)""",(client,purpose,digest(token),refresh_hash(refresh,grant[4]) if refresh else None,
             int(time.time())+(ttl if write else 3600),policy.generation(db,who),marker["epoch"] if marker else None))
         return token,refresh
 
-    def actor(self,db,token,purpose,*,renew=False):
+    def actor(self,db,token,purpose,*,renew=False,redirect=REDIRECT):
         require(isinstance(token,str) and re.fullmatch(r"[\w-]{43}",token,re.ASCII))
         field = "refresh" if renew else "bearer"
         r=db.execute(f"""SELECT c.id,c.project,c.user,c.client,c.access,c.private,c.auto,c.expires,0 AS network,l.until,l.cursor,
             l.last_event,l.accepted,l.generation,l.epoch FROM chatgpt_links l JOIN clients c ON c.id=l.client
             JOIN members m ON m.user=c.user AND m.project=c.project
             WHERE l.{field}=? AND l.purpose=? AND c.private=1 AND c.expires>?""",
-            (digest(token),purpose,time.time())).fetchone()
+            (refresh_hash(token,redirect) if renew else digest(token),purpose,time.time())).fetchone()
         require(r and (renew or r["until"]>time.time()))
         who=records.identity(r)
         require(policy.mode(db,who)!="paused" and r["generation"]==policy.generation(db,who))
@@ -234,8 +239,21 @@ class Bridge:
                        (seq,stamp,outcome["accepted"],client))
         return dict(sequence=seq,accepted=outcome["accepted"],status=outcome["status"])
 
+    def callback(self, client):
+        if client == CLIENT:
+            return REDIRECT
+        require(client == "etxm-chatgpt")
+        from vault import read_private
+        try:
+            path = Path(self.store.root).parent/"config/chatgpt-callback.txt"
+            uri = read_private(path).decode("ascii").strip()
+        except (OSError, UnicodeError):
+            raise PermissionError("invalid_client") from None
+        require(re.fullmatch(r"https://chatgpt[.]com/connector/oauth/[A-Za-z0-9_-]{8,128}", uri))
+        return uri
+
     def auth_request(self,p):
-        require(p.get("client_id")==CLIENT and p.get("redirect_uri")==REDIRECT)
+        require(p.get("redirect_uri")==self.callback(p.get("client_id")))
         require(p.get("response_type")=="code" and p.get("code_challenge_method")=="S256")
         require(p.get("resource",self.origin+MCP)==self.origin+MCP and p.get("scope",SCOPE)==SCOPE)
         require(re.fullmatch("[A-Za-z0-9_-]{43}",p.get("code_challenge","")))
@@ -256,21 +274,22 @@ class Bridge:
         headers={"Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://chatgpt.com; frame-ancestors 'none'; base-uri 'none'"})
 
     def token(self,p):
-        require(p.get("client_id")==CLIENT and p.get("resource",self.origin+MCP)==self.origin+MCP)
+        redirect=self.callback(p.get("client_id"))
+        require(p.get("resource",self.origin+MCP)==self.origin+MCP)
         require(p.get("scope",SCOPE)==SCOPE)
         with self.store.db(True) as db:
             if p.get("grant_type")=="authorization_code":
                 grant=self.consume("oauth",p["code"])
-                require(p["redirect_uri"]==REDIRECT and re.fullmatch(r"[a-zA-Z0-9._~-]{43,128}",p["code_verifier"]))
+                require(p["redirect_uri"]==redirect==grant[4] and re.fullmatch(r"[a-zA-Z0-9._~-]{43,128}",p["code_verifier"]))
                 challenge=base64.urlsafe_b64encode(hashlib.sha256(p["code_verifier"].encode()).digest()).decode().rstrip("=")
                 require(secrets.compare_digest(challenge,grant[3]))
                 token,refresh=self.enroll(db,grant,"recall")
             else:
                 require(p.get("grant_type")=="refresh_token")
-                actor=self.actor(db,p["refresh_token"],"recall",renew=True)
+                actor=self.actor(db,p["refresh_token"],"recall",renew=True,redirect=redirect)
                 token,refresh=code(),code()
                 db.execute("UPDATE chatgpt_links SET bearer=?,refresh=?,until=? WHERE client=?",
-                           (digest(token),digest(refresh),int(time.time())+3600,actor["id"]))
+                           (digest(token),refresh_hash(refresh,redirect),int(time.time())+3600,actor["id"]))
         return dict(access_token=token,refresh_token=refresh,token_type="Bearer",expires_in=3600,scope=SCOPE)
 
     def dispatch(self,path,method,p,token):
@@ -295,8 +314,9 @@ class Bridge:
                 grant=self.consume("pin",p["pin"])
                 require(grant[2]=="recall")
                 value=code()
-                self.remember("oauth",value,(*grant,params["code_challenge"]),60)
-                return RedirectResponse(REDIRECT+"?"+urlencode(dict(iss=self.origin,state=params["state"],code=value)),303)
+                self.remember("oauth",value,(*grant,params["code_challenge"],params["redirect_uri"]),60)
+                require(params["redirect_uri"]==self.callback(params["client_id"]))
+                return RedirectResponse(params["redirect_uri"]+"?"+urlencode(dict(iss=self.origin,state=params["state"],code=value)),303)
             if path=="/chatgpt/token":
                 return self.token(p)
             if path=="/chatgpt/pair":

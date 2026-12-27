@@ -18,3 +18,7 @@
 5. 点击扩展的「停止」可停止本机采集。新对话需重新开启，单次配对最长 7 天。可在 Studio 撤销本空间所有 ChatGPT 连接。撤销不会删除已保存的记忆。
 
 上游个人账号不提供经该扩展验证的连续消息日志。接入不代表官方市场收录或桌面、移动端自动同步。
+
+### 手动 OAuth 注册
+
+仅当自动发现失败时使用。操作员把 ChatGPT 创建页实际展示的专属 HTTPS 回调地址单独写入服务资料根目录的 `config/chatgpt-callback.txt`（本人所有，文件权限 0600，目录 0700）。只接受 chatgpt.com 的单个专用回调，不接受通配符或任意跳转地址。该文件不能放进仓库。客户端 ID 为 `etxm-chatgpt`，认证方法选 none，勾选 PKCE S256，基础范围填 `memory:recall`。授权与令牌地址分别为 Studio HTTPS 地址加 `/chatgpt/authorize` 和 `/chatgpt/token`，资源为完整的 MCP 地址。手动配置仍需要 ChatGPT 服务能访问这些端点。

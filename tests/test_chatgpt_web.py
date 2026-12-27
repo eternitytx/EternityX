@@ -70,20 +70,33 @@ class Integration(TestCase):
         self.manage(op="revoke",confirm=True)
         self.assertEqual(turn().status_code,400)
 
+    def test_manual(self):
+        callback="https://chatgpt.com/connector/oauth/fixture_test"
+        folder=Path(self.store.root).parent/"config"
+        folder.mkdir(mode=0o700,exist_ok=True)
+        config=folder/"chatgpt-callback.txt"
+        config.write_text(callback)
+        config.chmod(0o600)
+        self.recall("etxm-chatgpt",callback)
+
     def test_recall(self):
+        self.recall(web.CLIENT,web.REDIRECT)
+
+    def recall(self,client,redirect):
         self.store.save(self.user, dict(title="墨水",body="写日记时我通常使用蓝色墨水。",kind="preference"))
         self.assertEqual(self.http.get(web.META+web.MCP).json()["resource"], self.origin+web.MCP)
         pin=self.manage(op="grant",purpose="recall",consent=True)["pin"]
         verifier=web.code()
         challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
-        request=dict(client_id=web.CLIENT,redirect_uri=web.REDIRECT,response_type="code",
+        request=dict(client_id=client,redirect_uri=redirect,response_type="code",
                      resource=self.origin+web.MCP,code_challenge_method="S256",code_challenge=challenge,state="xyz")
         url="/chatgpt/authorize"
         self.assertEqual(self.http.get(url,params=dict(request,redirect_uri="https://example.invalid")).status_code,400)
         ticket=re.search('name="ticket" value="([^"]+)"',self.http.get(url,params=request).text)[1]
         auth=self.http.post(url,data=dict(ticket=ticket,pin=pin),headers={"Origin":self.origin})
+        self.assertTrue(auth.headers["location"].startswith(redirect+"?"))
         params=parse_qs(urlsplit(auth.headers["location"]).query)
-        exchange=dict(client_id=web.CLIENT,redirect_uri=web.REDIRECT,grant_type="authorization_code",
+        exchange=dict(client_id=client,redirect_uri=redirect,grant_type="authorization_code",
                       code=params["code"][0],code_verifier=verifier)
         result=self.http.post("/chatgpt/token",data=exchange).json()
         self.assertEqual(self.http.post("/chatgpt/token",data=exchange).status_code,400)
@@ -93,5 +106,9 @@ class Integration(TestCase):
         tools=rpc("tools/list").json()["result"]["tools"]
         self.assertEqual([x["name"] for x in tools],["eternityx_recall"])
         self.assertIn("蓝色墨水",str(rpc("tools/call",name="eternityx_recall",arguments=dict(topic="蓝色墨水")).json()))
+        if client=="etxm-chatgpt":
+            form=dict(grant_type="refresh_token",refresh_token=result["refresh_token"],client_id=web.CLIENT)
+            self.assertEqual(self.http.post("/chatgpt/token",data=form).status_code,400)
+            self.assertEqual(self.http.post("/chatgpt/token",data=dict(form,client_id=client)).status_code,200)
         self.manage(op="revoke",confirm=True)
         self.assertEqual(rpc("tools/list").status_code,401)
