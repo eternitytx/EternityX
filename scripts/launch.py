@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import fcntl
+import hashlib
 import os
 from pathlib import Path
 import secrets
@@ -11,6 +12,33 @@ import time
 
 import prepare_model
 from studio import healthy, PORT, ROOT, studio
+
+
+class Process:
+    def __init__(self, root, lock, instance):
+        self.root, self.lock, self.instance = root, lock, instance
+        self.child = None
+
+    def stop(self):
+        if self.child is not None and self.child.poll() is None:
+            self.child.terminate()
+            self.child.wait(timeout=45)
+
+    def start(self):
+        main = (self.root/"current/src/eternityx.py").resolve()
+        self.child = subprocess.Popen([sys.executable, "-B", str(main), "serve"],
+                                      pass_fds=(self.lock.fileno(),))
+        for _ in range(240):
+            if self.child.poll() is not None:
+                break
+            if healthy(self.instance):
+                return
+            time.sleep(0.25)
+        raise RuntimeError("服务未能启动")
+
+    def verify(self):
+        if self.child.poll() is not None or not healthy(self.instance):
+            raise RuntimeError("服务未通过检查")
 
 
 def main():
@@ -36,26 +64,44 @@ def main():
         lock.flush()
         prepare_model.main()
         print("启动 EternityX，按 Control-C 停止。", flush=True)
-        command = [sys.executable, "-B", str(ROOT / "eternityx.py"), "serve"]
-        service = subprocess.Popen(command, pass_fds=(lock.fileno(),))
+        root = (profile/"EternityX").resolve()
+        if Path(os.environ.get("ETXM_HOME", os.environ["ETERNITYX_HOME"])).resolve() != root/"data":
+            raise SystemExit("请核对启动器的资料目录。")
+        os.environ["ETXM_MANAGED_ROOT"] = str(root)
+        sys.path.insert(0, str(ROOT))
+        from server_update import Supervisor, point
+        releases = root/"releases"
+        releases.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if not (root/"current").is_symlink():
+            if (root/"current").exists():
+                raise SystemExit("更新目录已被使用")
+            base = hashlib.sha256((ROOT/"eternityx.py").read_bytes()).hexdigest()[:12]
+            (releases/base).symlink_to(ROOT.parent)
+            point(root, base)
+        service = Process(root, lock, instance)
+        updater = Supervisor(root, service)
         try:
-            for _ in range(240):
-                if service.poll() is not None:
-                    raise SystemExit(f"启动失败，请查看上方信息，确认本机端口 {PORT} 可用。")
-                if healthy(instance):
-                    break
-                time.sleep(0.25)
+            if updater.journal.exists():
+                updater.recover()
             else:
-                raise SystemExit("本次 EternityX 启动超时。")
-            print("正在打开 Studio。若需重新打开，请再次运行 Start EternityX.command。", flush=True)
+                service.start()
             studio(launch=True)
-            sys.exit(service.wait())
+            while service.child.poll() is None:
+                try:
+                    updater.tick()
+                except Exception:
+                    if updater.journal.exists() or service.child.poll() is not None:
+                        raise
+                    print("更新未完成，请查看 Studio 更新状态。", flush=True)
+                try:
+                    service.child.wait(timeout=30)
+                except subprocess.TimeoutExpired:
+                    pass
+            sys.exit(service.child.returncode)
         except KeyboardInterrupt:
             print("\n正在停止 EternityX。")
         finally:
-            if service.poll() is None:
-                service.terminate()
-                service.wait()
+            service.stop()
 
 
 if __name__ == "__main__":

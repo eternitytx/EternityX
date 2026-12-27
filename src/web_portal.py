@@ -59,7 +59,7 @@ ROUTES = {
         r"/studio/(?:chatgpt-helper|status|session|state|spaces|version|dossier|(?:provenance|history|record-history|context-preview|library)/[0-9a-f]{32}|library/[0-9a-f]{32}/attachment)"
     ),
     "POST": re.compile(
-        r"/studio/(?:setup-code|verify-setup|setup|cancel-setup|login|member|password|logout|timeline|discovery|search|ask|classify|memories|library|switch|members|preferences|clients|devices|refine|agent|caretaker|images|startup|learning|automation|model-gateway)"
+        r"/studio/(?:setup-code|verify-setup|setup|cancel-setup|login|member|password|logout|timeline|discovery|search|ask|classify|memories|library|switch|members|preferences|clients|devices|server-update|refine|agent|caretaker|images|startup|learning|automation|model-gateway)"
     ),
     "DELETE": re.compile(r"/studio/clients/[0-9a-f]{32}"),
 }

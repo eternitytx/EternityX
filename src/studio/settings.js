@@ -59,6 +59,48 @@ window.eternityxSettings = (() => {
     return () => root.isConnected && session === token && store?.user === user && store?.project === project;
   }
 
+  function serverUpdates(root, live) {
+    const section = root.querySelector("#server-updates");
+    const box = section.querySelector("div");
+    const states = {unmanaged:"此安装由外部部署工具管理", restricted:"仅服务所有者可管理",
+      busy:"更新器正忙，请稍后刷新", stale:"发布信息已变化，请刷新",
+      waiting:"等待首次检查", empty:"此渠道暂无发布包", current:"已是当前版本",
+      available:"有新版本", manual:"需要手动升级，请核对基础版本、运行依赖和数据迁移",
+      installed:"更新完成", rolled_back:"更新未通过，已回滚", error:"检查或更新失败，已保留原版本"};
+    const names = {private:"私人版", stable:"稳定版", beta:"Beta 版", idle:"闲时自动更新",
+      confirm:"确认后更新", off:"关闭自动检查"};
+    const button = (text, id) => `<button type="button" class="action" data-update="${id}">${text}</button>`;
+    const select = (label, key, list, val) => `<label>${label} <select name="${key}">${list.map(x =>
+      `<option value="${esc(x)}" ${x===val?"selected":""}>${esc(names[x])}</option>`).join("")}</select></label>`;
+    let pending = false;
+    async function send(op="status", extra={}) {
+      if (!live() || pending) return;
+      pending = true;
+      try {
+        const r = await api("studio/server-update", {op,...extra}, "POST", live);
+        if (!live()) return;
+        const m = r.release;
+        box.innerHTML = `<p role="status">${esc(r.queued?"已排队，请稍后刷新":states[r.state]||"等待检查")}</p>
+          ${r.policy?`<p>当前版本 ${esc(r.current)} · ${r.checked?esc(new Date(r.checked*1000).toLocaleString()):"尚未检查"}</p>
+          <p>${select("渠道","channel",r.channels,r.policy.channel)} ${select("更新方式","mode",["confirm","idle","off"],r.policy.mode)}</p>
+          ${button("保存设置","policy")} ${button("检查更新","check")}
+          ${m?`<p>版本 ${esc(m.version)} · ${esc(m.notes)}</p>`:""}
+          ${r.state==="available"&&!r.queued?button("备份并更新","approve"):""}`:""}
+          ${button("刷新状态","status")}`;
+        box.onclick = e => {
+          const action = e.target.closest("button")?.dataset.update;
+          if (!action) return;
+          if (action==="approve" && !window.confirm("确认备份并更新到 "+m.version+"？服务将短暂重启。")) return;
+          send(action, action==="approve"?{release:m}:action==="policy"?
+            {mode:box.querySelector("[name=mode]").value,channel:box.querySelector("[name=channel]").value}:{});
+        };
+      } catch {
+        if (live()) box.textContent = "暂时无法获取更新状态，请稍后重新展开。";
+      } finally { pending=false; }
+    }
+    section.ontoggle = () => { if (section.open) send(); };
+  }
+
   function account() {
     const activate = !webStudio && store.can_open_login;
     const password = activate || store.personal_login
@@ -74,6 +116,7 @@ window.eternityxSettings = (() => {
           <fieldset><legend>外观</legend>${choices("mode", modes, mode)}</fieldset>
           <div class="settings-apply"><small role="status"></small><button type="submit" class="primary">应用</button></div>
         </form>
+        <details id="server-updates" class="settings-fold"><summary>服务端更新</summary><div></div></details>
         <details class="local-models settings-fold">
           <summary>本地模型与向量</summary>
           <dl>
@@ -85,6 +128,7 @@ window.eternityxSettings = (() => {
         ${action("退出登录", "logout", "", "muted")}
       </section>`);
     const root = $("#settingsAccount"), live = current(root);
+    serverUpdates(root, live);
     const change = root.querySelector("#change-member-password");
     if (change) change.onclick = () => { if (live()) changeMemberPassword(); };
     const status = root.querySelector("[role=status]");

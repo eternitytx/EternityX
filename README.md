@@ -106,3 +106,5 @@ Studio 在后台按项目和分支更新记忆关联。已准备好的图谱可�
 - 在「设置 → 自动记忆」暂停学习，或在「设备与密钥」停用单个连接。暂停学习后仍能手动保存和搜索。
 
 [记忆管家](docs/agent.md) · [图片检索](docs/images.md) · [参与开发](CONTRIBUTING.md) · [安全与隐私](SECURITY.md) · [第三方说明](THIRD_PARTY_NOTICES.md)
+
+[服务端更新、备份与回滚](docs/server-updates.md)

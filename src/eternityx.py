@@ -228,6 +228,9 @@ def app_for(store, port, network=None, *, agent_providers=None):
             raise PermissionError("仅限管理界面")
         return c
 
+    import update_api
+    update_api.mount(app, store, admin)
+
     @app.get("/health")
     def health():
         return {
