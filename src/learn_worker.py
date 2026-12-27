@@ -66,7 +66,7 @@ def _candidate_cloud(db, who, item):
     # Managed analysis of committed facts has a separate scope and admission.
     import automation_policy
 
-    return (automation_policy.mode(db, who) == "legacy"
+    return (item["channel"] != "chatgpt" and automation_policy.mode(db, who) == "legacy"
             and records.settings(db, who)["model"] == "flash"
             and automation_policy.allows(db, who, "cloud", client=item["client"], provider="flash"))
 

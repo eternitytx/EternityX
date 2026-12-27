@@ -59,6 +59,48 @@ window.eternityxSettings = (() => {
     return () => root.isConnected && session === token && store?.user === user && store?.project === project;
   }
 
+  function chatgptPanel(root, live) {
+    const panel=root.querySelector("#chatgpt-link"), box=panel.querySelector("div");
+    let busy=false,expiry;
+    const button=(name,op)=>`<button type="button" class="action" data-chat="${op}">${name}</button>`;
+    async function send(op="status",purpose) {
+      if(!live() || busy) return;
+      busy=true;
+      try {
+        const data=await api("studio/chatgpt",{op,purpose,consent:op==="grant",confirm:op==="revoke"},"POST",live);
+        if(!live() || !panel.open) return;
+        if(!data.enabled) { box.textContent="请先配置 Studio HTTPS 访问。"; return; }
+        const mcp=data.links.filter(x=>x.purpose==="recall").length;
+        const captures=data.links.filter(x=>x.purpose==="capture");
+        clearTimeout(expiry);
+        box.innerHTML=`<p>当前空间 · 召回授权 ${mcp} 个，网页同步授权 ${captures.length} 个，已核对 ${captures.reduce((n,x)=>n+x.cursor,0)} 条候选。</p>
+          <h3>1 · 按需召回</h3>
+          <p>在 ChatGPT 中添加自定义 MCP 服务器，选择 OAuth。连接后，ChatGPT 可按主题读取本空间的私人记忆片段，每次最多三条，有效期 30 天。</p>
+          <code style="overflow-wrap:anywhere">${esc(data.origin)}/chatgpt/mcp</code>
+          <p>${button("生成召回码","recall")}</p>
+          <h3>2 · 增量记忆</h3>
+          <p>先开启自动记忆。<a href="${esc(data.origin)}/chatgpt/extension.zip" download>下载浏览器扩展</a>，解压后在 Chrome 扩展程序中加载。打开个人对话，点击扩展，填入以下服务地址和同步码。</p>
+          <code>${esc(data.origin)}</code>
+          <p>仅限当前对话之后新发出的短句，进入私人审核。刷新或切换对话后停止，最长 7 天。请勿在共用账号或临时聊天中开启。</p>
+          ${button("生成同步码","capture")}
+          ${data.pin?`<p role="status">${purpose==="capture"?"同步":"召回"}码 · 5 分钟有效，仅用于本人连接，不要发给 AI。<br><code>${esc(data.pin)}</code></p>`:""}
+          <p>${button("刷新","status")} ${button("撤销本空间全部 ChatGPT 连接","revoke")}</p>`;
+        if(data.pin) expiry=setTimeout(()=>{if(live()) box.querySelector("[role=status]")?.remove();},300000);
+      } catch { if(live()) box.textContent="无法操作，请核对私人空间、自动记忆授权和暂停状态后重新展开。"; }
+      finally {busy=false;}
+    }
+    box.onclick=e=>{
+      const op=e.target.closest("button")?.dataset.chat;
+      if(op==="status") return send();
+      if(op==="revoke") {
+        if(confirm("撤销当前空间全部 ChatGPT 连接和未使用的配对码？")) send("revoke");
+      } else if(["recall","capture"].includes(op) && confirm(op==="recall"?
+          "允许 ChatGPT 在 30 天内按需获取本空间的私人记忆片段？这些片段将发送至 OpenAI。":
+          "允许本人浏览器扩展将当前个人对话的新短句提交给本空间的私人审核队列？")) send("grant",op);
+    };
+    panel.ontoggle=()=>{ if(panel.open) send(); else {clearTimeout(expiry);box.replaceChildren();} };
+  }
+
   function serverUpdates(root, live) {
     const section = root.querySelector("#server-updates");
     const box = section.querySelector("div");
@@ -116,6 +158,7 @@ window.eternityxSettings = (() => {
           <fieldset><legend>外观</legend>${choices("mode", modes, mode)}</fieldset>
           <div class="settings-apply"><small role="status"></small><button type="submit" class="primary">应用</button></div>
         </form>
+        <details id="chatgpt-link" class="settings-fold"><summary>ChatGPT 网页版</summary><div></div></details>
         <details id="server-updates" class="settings-fold"><summary>服务端更新</summary><div></div></details>
         <details class="local-models settings-fold">
           <summary>本地模型与向量</summary>
@@ -128,6 +171,7 @@ window.eternityxSettings = (() => {
         ${action("退出登录", "logout", "", "muted")}
       </section>`);
     const root = $("#settingsAccount"), live = current(root);
+    chatgptPanel(root, live);
     serverUpdates(root, live);
     const change = root.querySelector("#change-member-password");
     if (change) change.onclick = () => { if (live()) changeMemberPassword(); };

@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "EternityX Memory Sync · ChatGPT",
+  "description": "在明确开启的 ChatGPT 对话中，仅投递新发送的记忆候选短句。",
+  "version": "1.0.0",
+  "minimum_chrome_version": "116",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "optional_host_permissions": ["https://*/*"],
+  "background": {"service_worker": "worker.js"},
+  "action": {"default_popup": "popup.html"}
+}

@@ -1,0 +1,19 @@
+<!doctype html><html lang="zh"><meta charset="utf-8">
+<title>EternityX Memory Sync</title>
+<style>
+body{font:14px/1.55 system-ui,sans-serif;padding:18px;margin:0;width:320px;background:#f6f4ff;color:#302d42}
+h1{font-size:18px;margin:0}label{display:block;margin:12px 0}input:not([type=checkbox]){display:block;box-sizing:border-box;width:100%;padding:10px;border:1px solid #aaa3ba;border-radius:12px;background:white}
+button{border:0;border-radius:24px;padding:10px 15px;background:#5e4a93;color:white;font-weight:600}button+button{background:#e8e2f8;color:#38295e}button:disabled{opacity:.45}output{display:block;margin-top:14px}
+</style>
+<h1>EternityX Memory Sync</h1>
+<p>只在当前 ChatGPT 对话开启。不会回读历史、读取回复或获取登录信息。请勿在共享账号、群聊或临时聊天中开启。</p>
+<form>
+<label>Studio 地址<input id="origin" type="url" placeholder="https://…" required></label>
+<label>一次性同步码<input id="pin" type="password" maxlength="24" autocomplete="off" required></label>
+<label><input type="checkbox" required> 我是当前账号和目标空间的本人，同意把新发送的偏好、决定等短句提交私人审核。</label>
+<button type="submit">开启此对话</button>
+<button id="stop" type="button">停止</button>
+</form>
+<output role="status"></output>
+<p>刷新或切换对话后停止。召回需要在 ChatGPT 内单独连接 MCP。</p>
+<script src="popup.js"></script></html>

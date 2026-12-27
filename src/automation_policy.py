@@ -121,6 +121,20 @@ def allows(db, who, operation, *, client=None, provider=None, topic=None):
     if operation == "learn":
         if not client:
             return False
+        # A web excerpt has a dedicated capture grant only. It is never a
+        # paired native host, a verified statement, or a model delegation.
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='chatgpt_links'").fetchone():
+            row = db.execute("""SELECT l.generation FROM chatgpt_links l
+                JOIN clients c ON c.id=l.client JOIN learn_clients g ON g.client=c.id
+                JOIN learn_installations i ON i.client=c.id JOIN learn_settings s
+                ON s.project=c.project AND s.owner=c.user
+                WHERE l.client=? AND c.project=? AND c.user=? AND l.purpose='capture'
+                AND g.channel='chatgpt' AND g.enabled=1 AND s.enabled=1 AND i.paused=0
+                AND c.expires>? AND l.until>?""",(client,*who,time.time(),time.time())).fetchone()
+            if row:
+                return row[0] == generation(db,who)
+            if db.execute("SELECT 1 FROM chatgpt_links WHERE client=?", (client,)).fetchone():
+                return False
         if current == "legacy":
             import learn_store
 

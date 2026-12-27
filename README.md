@@ -108,3 +108,5 @@ Studio 在后台按项目和分支更新记忆关联。已准备好的图谱可�
 [记忆管家](docs/agent.md) · [图片检索](docs/images.md) · [参与开发](CONTRIBUTING.md) · [安全与隐私](SECURITY.md) · [第三方说明](THIRD_PARTY_NOTICES.md)
 
 [服务端更新、备份与回滚](docs/server-updates.md)
+
+[ChatGPT 网页版接入指南 · OAuth MCP 召回和浏览器增量记忆](docs/chatgpt-web.md)

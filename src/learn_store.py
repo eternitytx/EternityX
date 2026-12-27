@@ -262,7 +262,7 @@ def permitted(db, who, grant, *, event=None):
     if not grant or not policy.allows(db, who, "learn", client=grant["client"]):
         return False
     legacy = policy.mode(db, who) == "legacy"
-    if not legacy and (grant["channel"] not in ("codex", "hermes") or not db.execute(
+    if not legacy and (grant["channel"] not in ("codex", "hermes", "chatgpt") or not db.execute(
         """SELECT 1 FROM learn_installations WHERE project=? AND owner=? AND client=? AND paused=0""",
         (*who, grant["client"]),
     ).fetchone()):
@@ -513,12 +513,13 @@ def correction(db, who, reference, snippet, *, branch=""):
     return context_correction(snippet, title, row["body"])
 
 
-def enqueue(queue, actor, delivery, proof=None):
+def enqueue(queue, actor, delivery, proof=None, *, transaction=None):
     # Do not invoke the encoder or model on the request thread.
     from adapters.eternityx.learning import permitted_turn
     import automation_policy as policy
 
-    with queue.store.db(True) as db, local_scan():
+    from contextlib import nullcontext
+    with (queue.store.db(True) if transaction is None else nullcontext(transaction)) as db, local_scan():
         who = authorize(db, actor)
         client = actor["id"]
         pref = settings(db, who)

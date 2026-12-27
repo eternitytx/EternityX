@@ -74,6 +74,7 @@ PLUGIN = {
 }
 SPECIAL = {
     *PLUGIN, "docs/install.html",
+    *("src/chatgpt_extension/" + n for n in ("manifest.json", "popup.html", "popup.js", "worker.js", "capture.js")),
     *BRAND_ART,
     ".github/workflows/server-release.yml", ".gitignore", ".dockerignore", ".env.example", "THIRD_PARTY_NOTICES.md", "Dockerfile", "compose.yaml", "requirements.lock",
     "Start EternityX.command", "LICENSE", "LICENSE.md", "NOTICE", "NOTICE.md",
@@ -83,6 +84,7 @@ SPECIAL = {
     "src/mac/eternityx", "src/mac/eternityx-key", "src/mac/eternityx-key-save", "src/mac/service",
 }
 EXTENSIONS = {
+    "src/chatgpt_extension": set(),
     ".github": set(), ".github/workflows": set(),
     **{str(folder): set() for name in PLUGIN for folder in Path(name).parents if folder != Path(".")},
     "src": {".py"}, "src/adapters": {".py"}, "src/adapters/eternityx": {".py"},
