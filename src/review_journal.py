@@ -20,6 +20,7 @@ END;
 """
 
 WAIT = {
+    "web_scope": "单条网页证据无法裁决，未向其他模型转交，请核对。",
     "evidence": "等待原设备提供经核验的本人表达，未按摘要作出结论。",
     "protected": "当前资料受隐私、用途或来源限制，保持原状且不外发。",
     "revoked": "来源、授权或修订已变化，当前结果未应用。",
@@ -213,7 +214,7 @@ def finish(db, job, code, *, model="", result=None, ground="", reason=""):
         # A later grant check may resume this job. Do not repeatedly charge
         # the routine model while its independent reviewer is unavailable.
         state, reason, ready = "waiting", WAIT[code], 0
-    elif code in ("protected", "revoked"):
+    elif code in ("protected", "revoked", "web_scope"):
         state, reason, ready = "blocked", WAIT[code], 0
     elif code in ("uncertain", "interrupted"):
         state, reason, ready = "reconcile", WAIT[code], 0

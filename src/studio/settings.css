@@ -528,6 +528,9 @@ details > summary:has(> .ic:last-child)::after {content:none}
 #chatgpt-link .chat-instructions li + li { margin-top:6px; }
 #chatgpt-link .chat-method { background:var(--panel); }
 #chatgpt-link .chat-method :is(.chat-address,.chat-count) { background:var(--bg); }
+#chatgpt-link .web-review { display:flex; gap:8px; font-size:13px; align-items:flex-start; }
+#chatgpt-link .web-review input { flex:none; width:18px; height:18px; accent-color:var(--accent); }
+#chatgpt-link .chat-pin code { display:block; white-space:pre-wrap; }
 #chatgpt-link .chat-actions { gap:6px; }
 #chatgpt-link .chat-actions button { padding-inline:12px; }
 #chatgpt-link .chat-pin { display:grid; gap:8px; min-width:0; }

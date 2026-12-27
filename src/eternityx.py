@@ -146,7 +146,7 @@ class Ticket(Strict):
 class Pref(Strict):
     theme: Literal["a", "b"]
     mode: Literal["light", "dark", "system"]
-    view: int = Field(ge=0, le=2)
+    view: int | None = Field(default=None, ge=0, le=2)
 
 
 def app_for(store, port, network=None, *, agent_providers=None):

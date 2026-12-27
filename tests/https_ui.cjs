@@ -310,7 +310,7 @@ let phase = "launch";
     assert.equal(await p.locator("#addClient [value=local]").count(), 0);
     await p.locator("#addClient input[name=client]").fill("手机助手");
     await btn("生成 API 密钥").click();
-    await btn("复制地址").click();
+    await btn("复制 API 地址").click();
     assert.equal(await p.evaluate(() => window.copied), origin + "/v1");
     await btn("复制密钥").click();
     const extra = await p.evaluate(() => window.copied);

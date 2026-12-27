@@ -134,7 +134,13 @@ def _next(db, queue, *, reservation=None):
             """SELECT * FROM learn_events WHERE project=? AND owner=? AND status='pending'
             ORDER BY occurred,id""", who
         ):
-            if not _allowed(db, who, row["client"]):
+            web = row["channel"] == "chatgpt"
+            if web:
+                import web_review
+                model = web_review.select(db, queue, who, row)
+                if not model:
+                    continue
+            elif not _allowed(db, who, row["client"]):
                 continue
             prior = review_journal.last(db, who, row["id"], "learn")
             if prior:
@@ -144,7 +150,8 @@ def _next(db, queue, *, reservation=None):
                     AND job=?""", (*who, _learning_job(row["id"]))).fetchone():
                 # Do not re-issue a pre-upgrade charge whose effects are unknown.
                 continue
-            model = lan_review.select(db, queue, who, row["client"], astra, record=row) if routine else astra
+            if not web:
+                model = lan_review.select(db, queue, who, row["client"], astra, record=row) if routine else astra
             if not model or (routine and prior and prior["outcome"] == "escalation"
                              and not model.can_resume(db, who, prior)):
                 continue
@@ -251,7 +258,7 @@ def _prepare(db, queue, task):
         if not evidence or origin != "user" and row["op"] != "propose":
             return "restricted"
         if (
-            not _allowed(db, who, row["client"])
+            (row["channel"] != "chatgpt" and not _allowed(db, who, row["client"]))
             or not learn_store.safe(evidence)
             or not _safe(dict(row, client=row["label"]))
             or not _safe(dict(row, client=row["label"], body=evidence))
@@ -276,7 +283,13 @@ def _prepare(db, queue, task):
                 or managed_evidence.has_brief(db, who, before)
             ):
                 return "conflict"
-    nearby = _nearby(db, queue, who, row)
+    web = lane == "learn" and row["channel"] == "chatgpt"
+    if web:
+        import web_review
+        if not task[2] or web_review.select(db, queue, who, row) != task[2]:
+            return "restricted"
+    # A web grant covers one submitted sentence, never neighboring private notes.
+    nearby = [] if web else _nearby(db, queue, who, row)
     if lane == "learn" and row["action"] != "add" and before["body"] not in nearby:
         return "conflict"
     return {
@@ -500,7 +513,8 @@ def tick(queue):
     if route:
         provider, model, response, trace = lan_review.dispatch(
             queue, who, job, route, message, current,
-            lambda vote: vote["decision"] not in ("accept", "temporary"))
+            lambda vote: not (lane == "learn" and row["channel"] == "chatgpt")
+            and vote["decision"] not in ("accept", "temporary"))
     else:
         trace = {}
         response = _call(model, message, check=check, trace=trace)
@@ -519,6 +533,10 @@ def tick(queue):
             review_journal.finish(db, job, trace.get("hold", "invalid" if actual else "unavailable"), model=actual)
             return True
         outcome = votes["decision"]
+        if lane == "learn" and row["channel"] == "chatgpt" and outcome not in ("accept", "temporary"):
+            # No history was disclosed, so the model cannot establish a duplicate or resolve conflicts.
+            review_journal.finish(db, job, "web_scope", model=actual)
+            return True
         db.execute("SAVEPOINT disposition")
         try:
             if not current(db):

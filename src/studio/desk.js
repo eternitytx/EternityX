@@ -551,6 +551,7 @@ window.eternityxDesk = function (initial = "home", target = {}) {
         .join("") || none("尚无变更记录")
     );
   }
+  let mountHistory;
   function life() {
     const list = arr(model.items);
     const revised = list.filter(row=>{
@@ -558,10 +559,35 @@ window.eternityxDesk = function (initial = "home", target = {}) {
       return own(n) && n.revision===row.revision && row.revision>1;
     }).sort((a,b)=>String(b.updated).localeCompare(String(a.updated)));
     const versions = revised.length ? `<details class="dk-box dk-revisions"><summary>原文修订 · ${count(revised.length)} 条</summary>
-      <small>按同一条记忆的版本记录排列。修订时间不代表事实生效时间。</small>
-      ${revised.map(n=>`<div class="dk-entry"><div class="dk-row"><strong>${esc(title(n.id))}</strong>
+      <small>按同一条记忆的版本记录排列。修订时间不代表事实生效时间。</small></details>` : "";
+    function pageOnOpen(selector, rows, format) {
+      if (!rows.length) return;
+      const box = panel.querySelector(selector);
+      if (!box) return;
+      let offset = 0;
+      const more = document.createElement("button");
+      more.type = "button";
+      more.className = "action";
+      more.textContent = "显示更多";
+      function append() {
+        const chunk = rows.slice(offset, offset + 25);
+        offset += chunk.length;
+        more.insertAdjacentHTML("beforebegin", format(chunk));
+        more.hidden = offset >= rows.length;
+      }
+      box.ontoggle = () => {
+        if (!box.open || offset) return;
+        box.append(more);
+        more.onclick = append;
+        append();
+      };
+    }
+    mountHistory = () => {
+      pageOnOpen(".dk-revisions", revised, chunk => chunk.map(n=>`<div class="dk-entry"><div class="dk-row"><strong>${esc(title(n.id))}</strong>
         ${action("比较版本","historyFor "+n.id,"History","action")}</div>
-        <small>v${n.revision-1} → v${n.revision} · ${date(n.updated)} · ${word(n.state)}</small></div>`).join("")}</details>` : "";
+        <small>v${n.revision-1} → v${n.revision} · ${date(n.updated)} · ${word(n.state)}</small></div>`).join(""));
+      pageOnOpen(".dk-history", arr(model.history), chunk => records(chunk, "undoEvolution"));
+    };
     return (
       scanBar() +
       `<div class="dk-layers">${Object.entries(layers)
@@ -571,7 +597,7 @@ window.eternityxDesk = function (initial = "home", target = {}) {
         )
         .join("")}</div>
     ${versions}
-    ${arr(model.history).length ? `<details class="dk-box"><summary>演化历史与撤销 · ${arr(model.history).length}</summary>${records(model.history, "undoEvolution")}</details>` : ""}
+    ${arr(model.history).length ? `<details class="dk-box dk-history"><summary>演化历史与撤销 · ${arr(model.history).length}</summary></details>` : ""}
     ${pager(
       list.filter((x) => !layerFilter || x.layer === layerFilter),
       (n) => `<div class="dk-entry">
@@ -798,6 +824,7 @@ window.eternityxDesk = function (initial = "home", target = {}) {
       ? window.eternityxAutomation.effectPanel(effect(target.job)) : "";
     const shelf = !preview && window.eternityxAutomation?.shelf?.(tab);
     panel.innerHTML = summary + (shelf || "") + views[tab]();
+    if (tab === "life") { mountHistory?.(); mountHistory = null; }
     const clients = panel.querySelector("#dkClientAccess");
     if (clients) clients.ontoggle = () => {
       if (clients.isConnected) accessOpen = clients.open;
@@ -805,7 +832,7 @@ window.eternityxDesk = function (initial = "home", target = {}) {
     if (shelf) window.eternityxAutomation.bindCurator(panel);
     const review = panel.querySelector(".au-effect");
     if (review) review.recheck = () => { if (!busy && !modal.open) load(tab); };
-    if (tab === "chat" && conversation.length) scroll.scrollTop = scroll.scrollHeight;
+
     if (tab === "chat" && target.query) {
       target = {};
       find('textarea[name="query"]').focus();
@@ -849,7 +876,7 @@ window.eternityxDesk = function (initial = "home", target = {}) {
     // Decisions and the full audit are opened from the activity overview.
     // Keep their deep links and show the selected destination on detail pages.
     const links = tabs.filter(k => k !== "atlas" && (k === tab || !["events", "batches"].includes(k)));
-    find("nav").innerHTML = (directoryView ? memoryViews("atlas") : "") + links.map(k => go(k)).join("");
+    find("nav").innerHTML = (directoryView ? memoryViews(tab) : "") + links.map(k => go(k)).join("");
     for (const b of root.querySelectorAll('nav [data-d="page"]'))
       b.setAttribute("aria-pressed", String(b.dataset.value === tab));
     panel.replaceChildren();
@@ -1013,6 +1040,7 @@ window.eternityxDesk = function (initial = "home", target = {}) {
       cloud = false;
       message("");
       render();
+      panel.querySelector(".dk-talk article:last-of-type")?.scrollIntoView({block:"start"});
       find("textarea").focus({ preventScroll: true });
     } catch (e) {
       if (live(n))
@@ -1041,6 +1069,11 @@ window.eternityxDesk = function (initial = "home", target = {}) {
         preview = null;
         return load(tab, "", true);
       case "console":
+        if (tab === "chat" && v === "ask") {
+          if (draft.length > 400) return message("原文提问最多 400 字，请先精简问题。",true);
+          if (askScope && !askScopes().has(askScope)) return message("原范围已变化，请重新选择。",true);
+          return window.agentConsole(draft, v, askScope);
+        }
         return window.agentConsole("", v);
       case "curator":
         return window.openCurator();

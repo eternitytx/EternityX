@@ -1457,7 +1457,7 @@ window.eternityxAutomation = (() => {
     const current = state.valid && state.options.find(o => o.slot === state.slot);
     const enabled = write && state.available && state.options.length;
     const unconfigured = !state.options.length && d.providers.some(p => p.key === role && p.configured === false);
-    const hint = current ? "已绑定 " + esc(current.model) + " · " + esc(current.host) + " · " + modelState(d,role) :
+    const hint = current ? "已绑定 · " + modelState(d,role) :
       unconfigured ? "未配置，请先接入模型。" : "绑定需核对，已停止此角色的新调用。";
     const description = light ? "片段分类、关联初筛和查询改写" : "草稿审核、入库关联、全库整理和复杂检索";
     return `<form class="role-picker" data-setting="model_role" data-role="${role}">
@@ -1468,7 +1468,7 @@ window.eternityxAutomation = (() => {
         ${state.options.map(o => `<option value="${esc(o.slot)}" ${current===o ? "selected" : ""}>${esc(o.model)} · ${esc(o.host)}${o.ref?" · "+esc(o.channel)+" "+esc(o.ref):""}</option>`).join("")}
       </select>
       <small>${hint}</small></div>
-      <button type="submit" ${enabled ? "" : "disabled"}>保存 ${label}</button>
+      <button type="submit" disabled>保存 ${label}</button>
       ${!unconfigured && !state.available ? `<small>${modelState(d,role)}</small>` : ""}
     </form>`;
   }
@@ -1496,9 +1496,9 @@ window.eternityxAutomation = (() => {
           <label><input type="radio" name="mode" value="manual" ${s.automatic ? "" : "checked"}>逐条人工复核</label>
         </fieldset>
         <fieldset ${eligible ? "" : "disabled"}><legend>私人草稿</legend>
-          <label><input type="checkbox" name="drafts" ${s.drafts ? "checked" : ""}>自动审核已核对来源的 Codex 项目需求</label>
+          <label><input type="checkbox" name="drafts" ${s.delegated ? "checked disabled" : s.drafts ? "checked" : ""}>自动审核已核对来源的 Codex 项目需求</label>
           <small>只发送通过外发检查的精选需求和对应用户原话。来源核验通过的低风险需求可以生效，完全重复的草稿归档。</small>
-          <label><input type="checkbox" name="delegated" ${s.delegated ? "checked" : ""} ${active?.slot==="astra" ? "" : "disabled"}>由 Astra 做最终决定</label>
+          <label><input type="checkbox" name="delegated" ${s.delegated ? "checked" : ""} ${active?.slot==="astra" ? "" : "disabled"}>由 Astra 做最终决定（同时开启上方自动审核）</label>
           <small>接管本空间现有和新增的私人草稿、学习候选与整理建议。有依据的部分可先采纳，其余内容可待补证或拒绝。受限内容仅在本地处理。关闭后恢复原审核方式。</small>
         </fieldset>
         ${eligible ? '<button type="submit" class="primary">保存审核设置</button>' : `<small>需先核对全库整理授权与运行状态。</small>${action("每日整理","route daily","ArrowRight","action")}`}
@@ -1611,6 +1611,24 @@ window.eternityxAutomation = (() => {
   }
   // Consent binds to this mounted view and its exact settings version. Never
   // replay an ambiguous write or preserve stale permissions after a conflict.
+  document.addEventListener("change", e => {
+    if (e.target.matches?.('.role-picker select[name="slot"]')) {
+      const pick = e.target;
+      pick.form.querySelector('[type=submit]').disabled = pick.disabled || !pick.value ||
+        pick.selectedOptions[0]?.defaultSelected;
+      return;
+    }
+    if (!e.target.matches?.('form[data-setting="sota_review"] input[name="delegated"]')) return;
+    const drafts = e.target.form.elements.drafts;
+    if (e.target.checked) {
+      drafts.dataset.previous = String(drafts.checked);
+      drafts.checked = true;
+    } else if (drafts.dataset.previous !== undefined) {
+      drafts.checked = drafts.dataset.previous === "true";
+      delete drafts.dataset.previous;
+    }
+    drafts.disabled = e.target.checked;
+  });
   const committing = new WeakSet();
   async function changeSetting(d, element, mounted) {
     if (!writableSettings(d) || committing.has(d)) return;

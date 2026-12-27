@@ -79,10 +79,13 @@ class Integration(TestCase):
         config.chmod(0o600)
         self.recall("etxm-chatgpt",callback)
 
+    def test_studio_consent(self):
+        self.recall(web.CLIENT,web.REDIRECT,studio=True)
+
     def test_recall(self):
         self.recall(web.CLIENT,web.REDIRECT)
 
-    def recall(self,client,redirect):
+    def recall(self,client,redirect,studio=False):
         self.store.save(self.user, dict(title="墨水",body="写日记时我通常使用蓝色墨水。",kind="preference"))
         self.assertEqual(self.http.get(web.META+web.MCP).json()["resource"], self.origin+web.MCP)
         pin=self.manage(op="grant",purpose="recall",consent=True)["pin"]
@@ -93,9 +96,17 @@ class Integration(TestCase):
         url="/chatgpt/authorize"
         self.assertEqual(self.http.get(url,params=dict(request,redirect_uri="https://example.invalid")).status_code,400)
         ticket=re.search('name="ticket" value="([^"]+)"',self.http.get(url,params=request).text)[1]
-        auth=self.http.post(url,data=dict(ticket=ticket,pin=pin),headers={"Origin":self.origin})
-        self.assertTrue(auth.headers["location"].startswith(redirect+"?"))
-        params=parse_qs(urlsplit(auth.headers["location"]).query)
+        if studio:
+            self.assertEqual(self.manage(op="recall_identity")["user"], "demo")
+            result=self.manage(op="approve_recall",consent=True,purpose="recall",ticket=ticket)
+            location=result["redirect"]
+            self.assertEqual(self.http.post(url,data=dict(ticket=ticket,pin=pin),
+                headers={"Origin":self.origin}).status_code,400)
+        else:
+            auth=self.http.post(url,data=dict(ticket=ticket,pin=pin),headers={"Origin":self.origin})
+            location=auth.headers["location"]
+        self.assertTrue(location.startswith(redirect+"?"))
+        params=parse_qs(urlsplit(location).query)
         exchange=dict(client_id=client,redirect_uri=redirect,grant_type="authorization_code",
                       code=params["code"][0],code_verifier=verifier)
         result=self.http.post("/chatgpt/token",data=exchange).json()
@@ -110,5 +121,8 @@ class Integration(TestCase):
             form=dict(grant_type="refresh_token",refresh_token=result["refresh_token"],client_id=web.CLIENT)
             self.assertEqual(self.http.post("/chatgpt/token",data=form).status_code,400)
             self.assertEqual(self.http.post("/chatgpt/token",data=dict(form,client_id=client)).status_code,200)
-        self.manage(op="revoke",confirm=True)
+        state=self.manage(op="revoke",purpose="capture",confirm=True)
+        self.assertEqual([(link["purpose"],link["cursor"],link["accepted"]) for link in state["links"]],
+                         [("recall",1,1)])
+        self.manage(op="revoke",purpose="recall",confirm=True)
         self.assertEqual(rpc("tools/list").status_code,401)

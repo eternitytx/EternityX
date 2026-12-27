@@ -38,6 +38,11 @@ CREATE TABLE IF NOT EXISTS chatgpt_links(
  client TEXT PRIMARY KEY, purpose TEXT NOT NULL, bearer TEXT UNIQUE, refresh TEXT UNIQUE,
  until INTEGER NOT NULL, cursor INTEGER DEFAULT 0, last_event TEXT DEFAULT '', accepted INTEGER DEFAULT 0,
  generation INTEGER NOT NULL, epoch TEXT);
+CREATE TABLE IF NOT EXISTS chatgpt_review_grants(
+ client TEXT PRIMARY KEY REFERENCES chatgpt_links(client) ON DELETE CASCADE, binding TEXT NOT NULL);
+CREATE TRIGGER IF NOT EXISTS chatgpt_review_forget AFTER DELETE ON chatgpt_links BEGIN
+ DELETE FROM chatgpt_review_grants WHERE client=OLD.client;
+END;
 CREATE TRIGGER IF NOT EXISTS chatgpt_forget AFTER DELETE ON clients BEGIN
  DELETE FROM chatgpt_links WHERE client=OLD.id;
 END;
@@ -112,24 +117,43 @@ class Bridge:
             with self.store.db(True) as db:
                 require(agent_queue.authorized(db, who, c["id"]))
                 result = dict(enabled=True, origin=self.origin)
+                if op == "approve_recall":
+                    # Same Studio session and origin checks as issuing a single-use PIN.
+                    # The browser can only return to the callback already bound to PKCE.
+                    require(p.get("purpose") == "recall" and p.get("consent") is True)
+                    params = self.consume("request", p.get("ticket"))
+                    return dict(redirect=self.redirect(params, (who,c["id"],"recall")))
+                if op == "recall_identity":
+                    return dict(user=who[1], project=who[0])
+                import web_review
+                option = web_review.option(db, self.queue, who)
+                if option:
+                    result["review"] = dict(model=option[0].model, plain=option[0].url.startswith("http://"),
+                                            selection=option[1])
                 if op == "grant":
                     purpose = p.get("purpose")
                     require(purpose in ("capture","recall") and p.get("consent") is True)
                     if purpose == "capture":
                         require(records.settings(db,who)["enabled"] and policy.mode(db,who)!="paused")
                     pin = secrets.token_urlsafe(18)
-                    self.remember("pin", pin, (who, c["id"], purpose), 300)
+                    grant = (who, c["id"], purpose)
+                    if p.get("review"):
+                        require(purpose == "capture" and option and p["review"] == option[1])
+                        grant += (option[1],)
+                    self.remember("pin", pin, grant, 300)
                     result.update(pin=pin)
                 elif op == "revoke":
-                    require(p.get("confirm") is True)
+                    purpose = p.get("purpose")
+                    require(p.get("confirm") is True and purpose in (None, "capture", "recall"))
                     db.execute("""DELETE FROM clients WHERE project=? AND user=?
-                        AND id IN (SELECT client FROM chatgpt_links)""",who)
+                        AND id IN (SELECT client FROM chatgpt_links WHERE ? IS NULL OR purpose=?)""",
+                        (*who,purpose,purpose))
                     for k,(_,v) in list(self.pending.items()):
-                        if k[0] in ("pin","oauth") and v[0]==who:
+                        if k[0] in ("pin","oauth") and v[0]==who and (purpose is None or v[2]==purpose):
                             self.pending.pop(k,None)
                 else:
                     require(op=="status")
-                result["links"] = [dict(r) for r in db.execute("""SELECT l.purpose,c.expires,l.cursor
+                result["links"] = [dict(r) for r in db.execute("""SELECT l.purpose,c.expires,l.cursor,l.accepted
                     FROM chatgpt_links l JOIN clients c ON c.id=l.client
                     WHERE c.project=? AND c.user=? AND c.expires>?""",(*who,time.time()))]
                 return result
@@ -168,6 +192,9 @@ class Bridge:
         db.execute("""INSERT INTO chatgpt_links(client,purpose,bearer,refresh,until,generation,epoch)
             VALUES(?,?,?,?,?,?,?)""",(client,purpose,digest(token),refresh_hash(refresh,grant[4]) if refresh else None,
             int(time.time())+(ttl if write else 3600),policy.generation(db,who),marker["epoch"] if marker else None))
+        if write and len(grant) == 4:
+            import web_review
+            web_review.authorize(db, self.queue, who, client, grant[3])
         return token,refresh
 
     def actor(self,db,token,purpose,*,renew=False,redirect=REDIRECT):
@@ -198,8 +225,7 @@ class Bridge:
             c=self.actor(db,token,"recall")
         items=self.store.context(c,topic,3)["items"]
         matches=[]
-        with self.store.db() as db:
-            db.execute("BEGIN")
+        with self.store.db(True) as db:
             self.actor(db,token,"recall")
             for item in items:
                 text=item["content"]
@@ -209,6 +235,9 @@ class Bridge:
                     continue
                 if records.safe(text) and permitted_turn(text) and not secret(text):
                     matches.append(dict(excerpt=text, revision=item["revision"]))
+            # Only counts, never persist the search topic or returned text here.
+            db.execute("""UPDATE chatgpt_links SET cursor=cursor+1,accepted=?
+                         WHERE client=? AND purpose='recall'""", (len(matches),c["id"]))
         return dict(items=matches)
 
     def capture(self,token,data):
@@ -260,18 +289,68 @@ class Bridge:
         require(0<len(p.get("state",""))<=1024)
         ticket=code()
         self.remember("request",ticket,p,300)
-        return HTMLResponse(f"""<!doctype html><html lang="zh"><meta charset="utf-8">
+        nonce = code()
+        page = """<!doctype html><html lang="zh"><meta charset="utf-8">
         <meta name="viewport" content="width=device-width,initial-scale=1"><title>EternityX Memory</title>
-        <style>body{{font:17px/1.6 system-ui;max-width:28rem;margin:12vh auto;padding:1.5rem;color:#212137;background:#f6f5ff}}
-        input,button{{font:inherit;padding:.8rem;border:1px solid #746691;border-radius:2rem}}
-        button{{background:#53447b;color:white}}</style><h1>连接 ChatGPT</h1>
-        <p>授权后，ChatGPT 可在 30 天内按主题检索当前空间的可召回记忆，包括私人片段。每次最多三条。不会开放写入权限。</p>
-        <p>仅在你刚刚从 ChatGPT 发起连接时继续。打开 Studio → 设置 → 账户与外观 → ChatGPT 网页版，生成召回码。</p>
+        <style>:root{color-scheme:light dark}body{font:16px/1.6 system-ui;max-width:28rem;margin:8vh auto;padding:1.5rem}
+        input,button{box-sizing:border-box;max-width:100%;font:inherit;padding:.7rem 1.1rem;border:1px solid #978ab1;border-radius:2rem}
+        button{background:#584283;color:white;cursor:pointer}button:disabled{opacity:.6}details{margin-top:1.5rem}
+        summary{cursor:pointer}small{display:block;color:inherit}strong{overflow-wrap:anywhere}</style>
+        <small>EternityX Memory</small><h1>连接 ChatGPT</h1>
+        <p>仅在你刚从 ChatGPT 发起连接时继续。授权后 30 天内，ChatGPT 可按主题读取当前空间的私人记忆，每次向 OpenAI 返回最多 3 个片段。只读，可在 Studio 随时撤销。</p>
+        <p role="status" id="state">正在核对 Studio 登录状态…</p>
+        <button id="approve" hidden>同意只读召回并连接</button>
+        <details id="manual"><summary>使用一次性召回码</summary>
+        <p>在 Studio 的设置 → 账户与外观 → ChatGPT 网页版生成召回码。不要把码发给 ChatGPT。</p>
         <form method="post" action="/chatgpt/authorize" autocomplete="off">
-        <input type="hidden" name="ticket" value="{ticket}">
+        <input type="hidden" name="ticket" value="TICKET">
         <input type="password" placeholder="一次性召回码" name="pin" required maxlength="24">
-        <button>同意并连接</button></form></html>""",
-        headers={"Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://chatgpt.com; frame-ancestors 'none'; base-uri 'none'"})
+        <button>同意并连接</button></form></details>
+        <script nonce="NONCE">
+        (async () => {
+          const status=document.querySelector("#state"), button=document.querySelector("#approve");
+          const headers={"X-EternityX-Studio":"1","Content-Type":"application/json"};
+          async function request(path, data) {
+            const r=await fetch("/studio/"+path,{headers,method:data?"POST":"GET",cache:"no-store",
+              credentials:"same-origin",redirect:"error",body:data?JSON.stringify(data):undefined});
+            if(!r.ok) throw Error();
+            return r.json();
+          }
+          try {
+            const {session}=await request("session");
+            if(!session) throw Error();
+            headers["X-EternityX-Session"]=session;
+            const {user,project}=await request("chatgpt",{op:"recall_identity"});
+            if(!user || !project) throw Error();
+            status.textContent="Studio 账号 "+user+" · 空间 "+project;
+            button.hidden=false;
+            button.onclick=async()=>{
+              button.disabled=true;
+              try {
+                const {redirect}=await request("chatgpt",{op:"approve_recall",purpose:"recall",
+                  consent:true,ticket:document.querySelector("[name=ticket]").value});
+                if(new URL(redirect).origin!=="https://chatgpt.com") throw Error();
+                location.replace(redirect);
+              } catch {
+                status.textContent="未确认授权，登录或请求可能已过期。请从 ChatGPT 重新发起关联。";
+              }
+            };
+          } catch {
+            status.textContent="当前浏览器未确认 Studio 登录，请使用一次性召回码。";
+            document.querySelector("#manual").open=true;
+          }
+        })();
+        </script></html>"""
+        return HTMLResponse(page.replace("TICKET",ticket).replace("NONCE",nonce),
+            headers={"Content-Security-Policy":f"default-src 'none'; script-src 'nonce-{nonce}'; "
+                "connect-src 'self'; style-src 'unsafe-inline'; form-action 'self' https://chatgpt.com; "
+                "frame-ancestors 'none'; base-uri 'none'"})
+
+    def redirect(self, params, grant):
+        require(grant[2]=="recall" and params["redirect_uri"]==self.callback(params["client_id"]))
+        value=code()
+        self.remember("oauth",value,(*grant,params["code_challenge"],params["redirect_uri"]),60)
+        return params["redirect_uri"]+"?"+urlencode(dict(iss=self.origin,state=params["state"],code=value))
 
     def token(self,p):
         redirect=self.callback(p.get("client_id"))
@@ -312,11 +391,7 @@ class Bridge:
             if path=="/chatgpt/authorize":
                 params=self.consume("request",p["ticket"])
                 grant=self.consume("pin",p["pin"])
-                require(grant[2]=="recall")
-                value=code()
-                self.remember("oauth",value,(*grant,params["code_challenge"],params["redirect_uri"]),60)
-                require(params["redirect_uri"]==self.callback(params["client_id"]))
-                return RedirectResponse(params["redirect_uri"]+"?"+urlencode(dict(iss=self.origin,state=params["state"],code=value)),303)
+                return RedirectResponse(self.redirect(params,grant),303)
             if path=="/chatgpt/token":
                 return self.token(p)
             if path=="/chatgpt/pair":

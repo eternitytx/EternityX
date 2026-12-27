@@ -727,6 +727,7 @@ dialog .check input[type="checkbox"] {
   height: 16px;
   margin: 0 2px;
 }
+@media(max-width:560px) { #notice { bottom:calc(82px + env(safe-area-inset-bottom)); } }
 #notice {
   pointer-events: none;
 }
@@ -743,6 +744,8 @@ dialog .check input[type="checkbox"] {
 .spaces form {
   margin: 14px 0 18px;
 }
+.member > span { min-width:0; overflow-wrap:anywhere; }
+.member > :is(button,small) { flex:none; }
 .member {
   padding: 9px 4px;
 }

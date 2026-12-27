@@ -526,7 +526,7 @@ async function start(ticket) {
   await refresh(true);
 }
 
-function remember() {
+function remember(appearanceOnly = false) {
   // Rebuilding a disconnected editor is read-only, including preferences.
   if (reconnectingEditor) return Promise.resolve(false);
   const prefs = { mode, theme, view };
@@ -535,7 +535,9 @@ function remember() {
   lastPrefs = lastPrefs
     .then(async () => {
       if (!current()) return false;
+      if (appearanceOnly) prefs.view = store.prefs.view;
       await api("studio/preferences", prefs);
+      if (current()) store.prefs = prefs;
       return !!current();
     })
     .catch(() => {
@@ -931,7 +933,7 @@ for (const event of ["hashchange", "pagehide"]) {
 function setTheme(t) {
   if (t === theme) return;
   theme = t;
-  remember();
+  remember(true);
   workspace.update();
 }
 function matchesFilter(n, text) {
@@ -1031,9 +1033,9 @@ function heading() {
 async function reloadData() {
   try {
     await refresh();
-    notice("已更新");
+    if (workspace.current !== "home" && !$("#retryState")) notice("已更新");
   } catch (e) {
-    notice(e.message);
+    if (!$("#retryState")) notice(e.message);
   }
 }
 const empty = (title, text, button = "") =>
@@ -1455,7 +1457,7 @@ function details() {
   return (
     header(kinds[n.kind]) +
     `<div class="subject"><div class="row">${ico(kindsIcon[n.kind], visualKey(n))}<h2>${esc(n.title)}</h2></div><p class="bodycopy">${esc(n.body)}</p></div>
- ${owner ? `<div class="crud">${privateRecord(n) && n.status === "draft" ? action("项目复核", "reviews " + n.id, "Inbox", "action") : ""}${privateRecord(n) ? action("证据版本", "recordHistory " + n.id, "History") : ""}${action(n.status === "draft" && !privateRecord(n) ? "复核" : "编辑", `edit ${n.id}`, "PencilLine", "action")}${action("版本", `historyFor ${n.id}`, "History")}${n.status !== "archived" ? action("归档", `archiveNote ${n.id}`, "Archive") : ""}</div>` : ""}
+ ${owner ? `<div class="crud">${privateRecord(n) && n.status === "draft" ? action("项目复核", "reviews " + n.id, "Inbox", "action") : ""}${privateRecord(n) ? action("证据版本", "recordHistory " + n.id, "FileText") : ""}${action(n.status === "draft" && !privateRecord(n) ? "复核" : "编辑", `edit ${n.id}`, "PencilLine", "action")}${action("内容版本", `historyFor ${n.id}`, "History")}${n.status !== "archived" ? action("归档", `archiveNote ${n.id}`, "Archive") : ""}</div>` : ""}
  ${props([
    ["状态", statuses[n.status]],
    ...(n.kind === "decision" ? [
@@ -3941,7 +3943,8 @@ function networkCredential(p, key) {
     "HTTP API 密钥",
     `<section class="network-grant">
  <p class="description">${esc(p.client)} · ${p.access === "write" ? "个人读写" : p.private ? "含个人只读" : "只读共享"}</p>
- <label>API 地址</label><div class="api-address"><code>${esc(url)}/v1</code><button type="button" id="copyEndpoint" class="action">复制地址</button></div>
+ <label>API 地址</label><div class="api-address"><code>${esc(url)}/v1</code><button type="button" id="copyEndpoint" class="action">复制 API 地址</button></div>
+ <label>MCP 地址</label><div class="api-address"><code>${esc(url)}/mcp</code><button type="button" id="copyMcp" class="action">复制 MCP 地址</button></div>
  <p>请复制到可信客户端。关闭窗口后无法再次复制这把新密钥。</p>
  <div class="api-address"><code>••••••••••••••••</code><button class="primary" id="copyAccess" type="button">复制密钥</button></div>
  <small role="status" id="apiAck"></small>
@@ -3949,10 +3952,11 @@ function networkCredential(p, key) {
  <pre>Authorization: Bearer &lt;API_KEY&gt;
 X-API-Key: &lt;API_KEY&gt;</pre>
  <p class="description">查看接口权限</p><pre>GET /v1/capabilities</pre>
- <p class="description">Streamable HTTP 客户端使用完整的 MCP 地址。</p><pre>${esc(url)}/mcp</pre>
+
  </details></section>`,
   );
   const result = $("#apiAck");
+  $("#copyMcp").onclick = () => copyApi(url + "/mcp", result, "已复制 MCP 地址。");
   $("#copyEndpoint").onclick = () =>
     copyApi(url + "/v1", result, "已复制 API 地址。");
   $("#copyAccess").onclick = () =>

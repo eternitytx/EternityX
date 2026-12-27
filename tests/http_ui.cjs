@@ -123,7 +123,7 @@ assert(
       await form.locator("button[type=submit]").scrollIntoViewIfNeeded();
       await snap("clients" + w);
       await btn("生成 API 密钥").click();
-      await btn("复制地址").click();
+      await btn("复制 API 地址").click();
       assert((await p.evaluate(() => window.testCopy)) === base + "/v1");
       await btn("复制密钥").click();
       const key = await p.evaluate(() => window.testCopy);

@@ -10,7 +10,7 @@ window.eternityxLearning = function ({ panel, scroll, message, live, target = {}
   const { user, project } = store;
   const lanes = {
     all: "最近记录", pending: "待审核", history: "变更历史",
-    ignored: "已忽略", queued: "任务队列", failed: "失败",
+    ignored: "已忽略", queued: "采集排队", failed: "失败",
   };
   const statuses = {
     queued: "排队中", running: "处理中", failed: "处理失败", ignored: "已忽略",

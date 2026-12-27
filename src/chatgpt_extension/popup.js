@@ -2,7 +2,7 @@
 const $ = q => document.querySelector(q);
 const status = text => $("output").textContent = text;
 const address = $("#origin"), code = $("#pin"), consent = $("#consent");
-let tab, ready = false, busy = false, edited = false;
+let blocked = false, tab, ready = false, busy = false, edited = false;
 const validCode = text => /^[a-zA-Z0-9_-]{24}$/.test(text);
 
 function studioOrigin(text) {
@@ -33,6 +33,7 @@ function parsePair(text) {
 }
 
 function changed() {
+  if (blocked) return;
   edited = true;
   consent.checked = false;
   status("请核对 Studio 地址，再确认开启。");
@@ -43,7 +44,7 @@ code.oninput = changed;
 // Only a user's paste inside the popup can supply text. No clipboard-read permission.
 document.addEventListener("paste", event => {
   event.preventDefault();
-  if (busy) return;
+  if (busy || blocked) return;
   const text = event.clipboardData?.getData("text/plain").trim() || "";
   if (!text) return;
   const pair = parsePair(text);
@@ -65,14 +66,22 @@ document.addEventListener("paste", event => {
   }
 });
 
+function block(reason) {
+  blocked = true;
+  code.value = "";
+  consent.checked = false;
+  $("fieldset").disabled = true;
+  status(reason);
+}
 async function init() {
   [tab] = await chrome.tabs.query({active:true,currentWindow:true});
   if (!/^https:\/\/chatgpt\.com\/c\/[\w-]+$/.test(tab?.url || "") || tab.incognito)
-    return status("请先打开有独立地址的 ChatGPT 个人对话。");
+    return block("请先切到已有消息的 ChatGPT 个人对话，再打开扩展。首页、共享页和无痕窗口无法开启。");
   const saved = await chrome.storage.local.get("origin");
   if (!edited) address.value = saved.origin || "";
   const state = await chrome.runtime.sendMessage({op:"status",tab:tab.id});
   ready = true;
+  $("#stop").disabled = false;
   $("#start").disabled = false;
   if (state && !edited) status(state);
 }
@@ -103,4 +112,4 @@ $("form").onsubmit = async event => {
 $("#stop").onclick = async () => {
   if (ready && !busy) status(await chrome.runtime.sendMessage({op:"stop",tab:tab.id}));
 };
-init().catch(()=>status("无法访问当前标签页。"));
+init().catch(()=>block("无法访问当前标签页。请切回目标对话后重开扩展。"));

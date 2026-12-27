@@ -472,6 +472,13 @@
       if (!quiet) out.focus({ preventScroll: true });
       else if (active) find('[data-photo="' + active + '"]')?.focus({ preventScroll: true });
     }
+    root.backOne = () => {
+      const control = detail ? "back" : selection ? "clear" : "";
+      const btn = control && find(`[data-photo="${control}"]`);
+      if (!btn) return false;
+      btn.click();
+      return true;
+    };
     function preview() {
       stage.hidden = false;
       stage.innerHTML = `<div class="ph-preview"><img alt="图片预览" src="${selection.data}"><div><strong>${mode === "upload" ? "待上传 · 默认仅自己" : "参考图 · 搜索不会入库"}</strong><small>${selection.summary} · 已移除元数据</small></div>${button("clear", "取消选择", "X")}</div>
@@ -605,8 +612,10 @@
         case "switch":
           if (review !== false || !canPick() || !selection) return;
           stop();
+          if (mode === "upload") selection.draftTitle = find("#phUpload input")?.value || "";
           mode = mode === "upload" ? "pick" : "upload";
           preview();
+          if (mode === "upload") find("#phUpload input").value = selection.draftTitle || "";
           tell();
           return;
         case "clear":

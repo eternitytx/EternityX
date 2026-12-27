@@ -107,7 +107,7 @@ window.eternityxDevices = (() => {
       <summary>${I("KeyRound")}${esc(label || (!d.computer && d.label ? d.label + " · " : ""))}管理密钥 · ${tail} ${I("ChevronRight")}</summary>
       <div class="device-head"><div>
         <small>创建于 ${date(d.created) || "未知时间"} · 最近接入 ${date(d.last_seen) || "暂无记录"}</small>
-        ${d.clients.map(c=>`<small>${parts([c.program || "程序未知", c.agent, "凭证尾号 " + c.id.slice(-6), "首次接入 " + (date(c.first_seen)||"暂无记录")])}</small>`).join("")}</div>
+        ${d.clients.filter(c=>date(c.first_seen)).map(c=>`<small>${parts([c.program || "程序未知", "首次接入 " + date(c.first_seen)])}</small>`).join("")}</div>
         <div class="device-tools"><button class="action" data-device="rotate">轮换密钥</button>
         <button class="danger" data-device="revoke">撤销密钥</button></div></div>
     </details></div>`;
@@ -158,7 +158,7 @@ window.eternityxDevices = (() => {
       const state = capture(overview,c);
       const info = date(c.activity?.received);
       const last = date(c.last_seen);
-      const report = info ? "最近上报 " + info : last ? "最近接入 " + last :
+      const report = info ? "采集上报 " + info : last ? "最近接入 " + last :
         overview ? "暂无上报记录" : "上报时间未知";
       const id = "凭证尾号 " + c.id.slice(-6);
       const label = !c.key && !group.verified && !group.unknown ? c.client : "";
@@ -182,7 +182,7 @@ window.eternityxDevices = (() => {
       const details = g.declared ? "本人指定用途 · 安装待核对" : parts([g.alias && g.alias!==g.name && g.alias,g.system]);
       const connectionCount = `${g.count} 个连接`;
       const name = g.keys.length && !g.count && !g.verified ? g.keys[0].label || "待接入设备" : g.name;
-      const info = g.unknown ? "" : g.count ? `${g.apps.length} 个 Harness · ${connectionCount}` : "待接入";
+      const info = g.unknown ? "" : g.count ? `${g.apps.length} 个客户端 · ${connectionCount}` : "待接入";
       const body = g.apps.map(app=>{
         if (g.unknown) return app.connections.map(({c})=>row(c,app,true,g)).join("");
         if (g.operator || g.declared) return `<div class="harness-group" data-harness="${esc(app.name)}">

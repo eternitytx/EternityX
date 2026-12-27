@@ -266,7 +266,7 @@ const workspace = (() => {
     else if (opened || lookupDetail()) dismiss();
     else if (current === "private" || (privacyDetail && current === privacyDetail)) navigate("privacy");
     else if (current === "assistant") navigate("chat");
-    else if (current === "images") navigate(parentOf(current));
+    else if (current === "images") { if (!$("#images")?.backOne?.()) navigate(parentOf(current)); }
     else if (current && current !== "home" && !memory.includes(current))
       navigate(previousMemory || "home");
   }

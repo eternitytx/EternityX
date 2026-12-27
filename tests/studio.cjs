@@ -113,7 +113,7 @@ const host = "http://127.0.0.1:" + process.env.ETERNITYX_PORT;
       await p.fill("#edit textarea", "临时改动用于验证恢复。");
       assert.equal(await p.locator("#scopeHint").isVisible(), false);
       await save();
-      await btn("版本").click();
+      await btn("内容版本").click();
       await btn("恢复此版").click();
       await p.locator("#modal").waitFor({ state: "hidden" });
       await p.locator("aside").getByText("待确认", { exact: true }).waitFor();

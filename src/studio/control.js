@@ -1,6 +1,6 @@
 "use strict";
 // This console owns one workspace and one login. Never reuse a preview across either boundary.
-window.agentConsole = function (initial = "", startSection = "ask") {
+window.agentConsole = function (initial = "", startSection = "ask", scopeKey = "") {
   const { user, project } = store,
     initialVersion = store.version,
     session = token;
@@ -14,7 +14,7 @@ window.agentConsole = function (initial = "", startSection = "ask") {
   const needsAgent = section !== "privacy" && (!panel || ["settingsAdvanced", "settingsLimits"].includes(pageId));
   const types = { incremental: "增量提炼", projects: "项目进展", deep: "深度复查", weekly: "偏好与关系" };
   const routes = { local: "仅本地", flash: "仅 Flash", astra: "仅 Astra", progressive: "逐级分析" };
-  const channels = { flash: "DeepSeek Flash", astra: "OpenAI Astra" };
+  const channels = { flash: "快速处理", astra: "深度分析" };
   const periods = {
     15: "每 15 分钟",
     30: "每 30 分钟",
@@ -60,7 +60,7 @@ window.agentConsole = function (initial = "", startSection = "ask") {
     automation,
     serial = 0,
     input = initial,
-    group = "",
+    group = scopeKey ? String(topics.findIndex(([t,b]) => JSON.stringify([t,b || ""]) === scopeKey)) : "",
     result,
     plan,
     filter = "",
@@ -182,6 +182,7 @@ window.agentConsole = function (initial = "", startSection = "ask") {
     if (first && ["plans","maintenance"].includes(route)) find("#"+panel)?.scrollIntoView({block:"nearest"});
   }
   function askView() {
+    if (group === "-1") return "<p>原检索范围已变化，请返回重新选择。</p>";
     const opts = Object.fromEntries(topics.map(([t, b], i) => [String(i), t + " · " + (b || "未指定分支")]));
     const scope = topics.length
       ? `<label class="ac-scope"><span>检索范围</span><select name="scope"><option value="">当前项目</option>${choice(opts, group)}</select></label>`
@@ -213,7 +214,7 @@ window.agentConsole = function (initial = "", startSection = "ask") {
         ${Object.keys(channels)
           .map(
             (k) =>
-              `<div>${I(k === "flash" ? "Sparkles" : "Cloud")}<b>${channels[k]}</b><small>${state.providers[k] ? (k === "flash" ? "日常提炼" : "复杂问题复查") : "未配置"}</small></div>`,
+              `<div>${I(k === "flash" ? "Sparkles" : "Cloud")}<b>${esc(state.providers[k]?.model || channels[k])}</b><small>${state.providers[k] ? (k === "flash" ? "日常提炼" : "复杂问题复查") : "未配置"}</small></div>`,
           )
           .join("")}
       </div>`
@@ -372,7 +373,7 @@ window.agentConsole = function (initial = "", startSection = "ask") {
     const high = Math.max(1, ...Object.values(u.by_day));
     const done = u.ok + u.errors;
     return `<section class="ac-usage" data-provider="${k}">
-      <div class="ac-between"><strong>${channels[k]}</strong>${badge(providers[k] ? "已绑定" : "未配置", providers[k] ? "ac-ok" : "")}</div>
+      <div class="ac-between"><strong>${esc(providers[k]?.model || channels[k])}</strong>${badge(providers[k] ? "已绑定" : "未配置", providers[k] ? "ac-ok" : "")}</div>
       <small>${esc(providers[k]?.host || "本机未启用")}</small>
       <div class="ac-count">${format(b.tokens)} <small>Token / 今日</small></div>
       ${limits.unlimited ? "" : `<div class="ac-track"><span style="width:${Math.min(100, (100 * (b.tokens + b.reserved)) / Math.max(1, b.token_limit))}%"></span></div>`}
