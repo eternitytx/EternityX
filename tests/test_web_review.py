@@ -15,14 +15,14 @@ class WebVote(unittest.TestCase):
     reply = test_lan_review.Routine.reply
 
     def submit(self):
-        bridge = chatgpt_web.Bridge(self.store, 19741)
+        bridge = chatgpt_web.Bridge(self.store)
         bridge.queue = self.queue
         with self.store.db(True) as db:
             db.executescript(chatgpt_web.SCHEMA)
             db.execute("UPDATE learn_settings SET policy='balanced',enabled=1")
             owner = db.execute("SELECT id FROM clients WHERE project=? AND user=? AND access='studio'",self.who).fetchone()[0]
             selection = web_review.option(db,self.queue,self.who)[1]
-            token,_ = bridge.enroll(db,(self.who,owner,"capture",selection),"capture")
+            token = bridge.enroll(db,(self.who,owner,selection))
         data = dict(sequence=1,text="我决定青柠看板的图例默认使用淡紫色。",sent=int(time.time()),id="b"*32)
         self.assertEqual(bridge.capture(token,data)["accepted"],1)
         self.assertTrue(learn_worker.batch(self.queue,False))

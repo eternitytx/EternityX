@@ -23,7 +23,7 @@ const context = vm.createContext({
 });
 const paste=text=>listeners.paste({preventDefault(){},clipboardData:{getData:()=>text}});
 const origin="https://studio.invalid:888", pin="A_-"+"b".repeat(21);
-const fixture=read("studio/settings.js").match(/const text = op === "bundle" \? (`[^`]+`)/);
+const fixture=read("studio/settings.js").match(/const text = (`Studio [^`]+`)/);
 assert(fixture);
 const pair=vm.runInNewContext(fixture[1], {address:origin,value:pin});
 const submit=()=>field("form").onsubmit({preventDefault(){}});

@@ -19,9 +19,7 @@ from adapters.protocol import INSTRUCTIONS, EternityXMCP, register_tools
 class McpEndpoint:
     def __init__(self, store, port):
         self.store = store
-        from chatgpt_web import Bridge
-        self.chatgpt = Bridge(store, port)
-        self.servers = {"chatgpt": self.chatgpt.server}
+        self.servers = {}
         self.apps = {}
         self.origin = f"http://127.0.0.1:{port}"
         # Keep the SDK tool cache separate for each grant and explicit host opt-in.

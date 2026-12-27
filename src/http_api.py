@@ -236,7 +236,7 @@ class NetworkAPI:
             return await error(403, "未授权的直连来源")
         path = scope["path"]
         raw = scope.get("raw_path", b"")
-        if self.network.web and path.startswith(("/chatgpt/", "/.well-known/oauth-")):
+        if self.network.web and path.startswith("/chatgpt/"):
             from chatgpt_web import PATHS
             if path in PATHS:
                 return await self.app.state.chatgpt.route(self, scope, receive, send, peer)

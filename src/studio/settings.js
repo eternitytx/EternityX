@@ -62,155 +62,125 @@ window.eternityxSettings = (() => {
   function chatgptPanel(root, live) {
     const panel = root.querySelector("#chatgpt-link"), box = panel.querySelector(".chat-pair");
     const find = selector => box.querySelector(selector);
-    const names = {capture:"同步码", recall:"召回码"};
     const scope = `${store.user} · ${store.project}`;
     const active = () => live() && panel.open;
-    const pins = new Map();
+    let pin, server = "", selection = "";
     let generation = 0, busy = false, poll, visible = false, linked = false, lastCheck = 0;
     const button = (label, op) => `<button type="button" class="action" data-chat="${op}">${label}</button>`;
-    function card(kind, title, intro, steps, address) {
-      const capture = kind === "capture";
-      return `<section class="chat-method" data-purpose="${kind}">
-        <div class="chat-line"><h3>${title}</h3><span class="chat-count"></span></div>
-        <p>${intro}</p><small class="chat-progress"></small>
-        <details class="chat-instructions">
-          <summary>${kind === "capture" ? "安装与配对" : "连接 ChatGPT"}</summary>
-          <ol>${steps.map(step => `<li>${step}</li>`).join("")}</ol>
-        </details>
-        ${capture ? '<label class="web-review" hidden><input type="checkbox"><span></span></label>' :
-          `<div class="chat-address"><code>${esc(address)}</code></div>`}
-        <div class="chat-line chat-actions">${capture ? button("生成配对信息",kind) :
-          button("复制 MCP 地址","copy") + button("备用召回码",kind)}</div>
-        <small role="status"></small>
-        <div class="chat-pin"></div>
-        <div class="chat-line"><button type="button" hidden class="action" data-chat="disconnect">撤销${capture ? "网页同步" : "只读召回"}</button></div>
-      </section>`;
-    }
-    let server = "", selection = "";
     function render(origin) {
       server = origin;
-      const download = `<a href="${esc(origin)}/chatgpt/extension.zip" download>下载 Chrome 扩展</a>`;
-      find(".chat-methods").innerHTML =
-        card("capture","网页增量同步","扩展只提交本对话新发的偏好、决定等短句，进入私人审核。刷新或换对话后停止。", [
-          `先开启自动记忆。${download}，解压后在开发者模式下加载。`,
-          "生成并复制配对信息。切到已有消息的 ChatGPT 个人对话，再打开扩展粘贴。首页不能开启。",
-          "授权最长 7 天。跳过历史和 AI 回复。请勿用于共享账号、群聊或临时聊天。"
-        ],origin) +
-        card("recall","按需召回 · MCP","ChatGPT 可按主题只读检索你的私人记忆，每次最多向 OpenAI 提供 3 条片段。", [
-          "在 ChatGPT 添加自定义 MCP 服务器，填写 MCP 地址，选择 OAuth。",
-          "在授权页核对已登录的 Studio 账号和空间，确认只读连接。未登录时可用召回码。",
-          "授权最长 30 天，由 ChatGPT 决定何时调用。"
-        ],origin + "/chatgpt/mcp");
-
+      selection = "";
+      find(".chat-methods").innerHTML = `<section class="chat-method" data-purpose="capture">
+        <div class="chat-line"><h3>网页增量同步</h3><span class="chat-count"></span></div>
+        <p>仅提交本对话新发的偏好、决定等短句，进入私人审核。刷新或换对话后停止。</p>
+        <small class="chat-progress"></small>
+        <details class="chat-instructions">
+          <summary>安装与配对</summary>
+          <ol>
+            <li>先开启自动记忆。<a href="${esc(origin)}/chatgpt/extension.zip" download>下载 Chrome 扩展</a>，解压后在开发者模式下加载。</li>
+            <li>复制配对信息。切到已有消息的 ChatGPT 个人对话，再打开扩展粘贴。首页不能开启。</li>
+            <li>授权最长 7 天。跳过历史和 AI 回复。请勿用于共享账号、群聊或临时聊天。</li>
+          </ol>
+        </details>
+        <label class="web-review" hidden><input type="checkbox"><span></span></label>
+        <div class="chat-line chat-actions">${button("生成配对信息","capture")}</div>
+        <small role="status"></small>
+        <div class="chat-pin"></div>
+      </section>`;
     }
-    const method = kind => find(`[data-purpose="${kind}"]`);
-    function clearPin(kind, message = "") {
-      clearTimeout(pins.get(kind)?.timer);
-      pins.delete(kind);
-      method(kind).querySelector(".chat-pin").replaceChildren();
-      method(kind).querySelector('[role="status"]').textContent = message;
-      find(`[data-chat="${kind}"]`).hidden = false;
-      if (kind === "capture") {
-        find(".web-review").hidden = !selection;
-        find(".web-review input").checked = false;
-      }
+    function clearPin(message = "") {
+      clearTimeout(pin?.timer);
+      pin = null;
+      if (!find(".chat-method")) return;
+      find(".chat-pin").replaceChildren();
+      find('.chat-method [role="status"]').textContent = message;
+      find('[data-chat="capture"]').hidden = false;
+      find(".web-review").hidden = !selection;
+      find(".web-review input").checked = false;
     }
-    function showPin(kind, pin, count, deadline) {
-      const container = method(kind).querySelector(".chat-pin");
-      find(`[data-chat="${kind}"]`).hidden = true;
+    function showPin(value, count, deadline) {
+      const container = find(".chat-pin");
+      find('[data-chat="capture"]').hidden = true;
       const until = new Date(deadline).toLocaleTimeString("zh-CN",{hour12:false});
-      method(kind).querySelector('[role="status"]').textContent = `一次性${names[kind]} · ${until} 前使用`;
-      const capture = kind === "capture";
-      container.innerHTML = `${capture ? '<small>含服务器地址和同步码。在目标对话的扩展中粘贴一次即可。</small><details><summary>手动填写</summary><code></code></details>' : '<code></code>'}
-        <div class="chat-line">${capture ? button("复制配对信息","bundle") : button("复制召回码","copy")}${button("收起并清除","hide")}</div>
+      find('.chat-method [role="status"]').textContent = `一次性同步码 · ${until} 前使用`;
+      container.innerHTML = `<small>含服务器地址和同步码。在目标对话的扩展中粘贴一次即可。</small>
+        <div class="chat-line">${button("复制配对信息","bundle")}${button("收起并清除","hide")}</div>
+        <details><summary>手动填写</summary><code></code></details>
         <small>5 分钟有效。请勿发到对话中。收起只清除本页显示，未使用的码到期前仍可使用。</small>`;
-      container.querySelector("code").textContent = capture ? server + "\n" + pin : pin;
+      const address = server;
+      const text = `Studio 地址：${address}\n一次性同步码：${value}`;
+      container.querySelector("code").textContent = text;
       const timer = setTimeout(() => {
-        clearPin(kind,"配对码已过期，请重新生成。");
+        clearPin("同步码已过期，请重新生成。");
         schedule();
       }, deadline - Date.now());
-      pins.set(kind,{count,deadline,timer});
+      pin = {count,deadline,timer,text};
     }
     function schedule() {
       clearTimeout(poll);
-      if (!active() || !visible || document.hidden || busy || (!linked && !pins.size)) return;
+      if (!active() || !visible || document.hidden || busy || (!linked && !pin)) return;
       poll = setTimeout(() => {
-        if (active() && visible && !document.hidden) send("status",undefined,true);
-      }, pins.size ? 6000 : 60000);
+        if (active() && visible && !document.hidden) send("status",true);
+      }, pin ? 6000 : 60000);
     }
     function reset() {
       ++generation;
       busy = linked = false;
       lastCheck = 0;
       clearTimeout(poll);
-      for (const kind of pins.keys()) clearPin(kind);
+      clearPin();
       find(".chat-methods").replaceChildren();
       find('[data-chat="revoke"]').hidden = true;
       find('[data-chat="status"]').disabled = false;
       find(".chat-state").textContent = "";
     }
-    async function send(op = "status", purpose, quiet = false, review = "") {
+    async function send(op = "status", quiet = false, review = "") {
       if (!active() || busy) return;
       const request = generation, start = Date.now();
       const current = () => active() && generation === request;
       const state = find(".chat-state");
       busy = true;
       clearTimeout(poll);
-      const controls = box.querySelectorAll('button[data-chat]:not([data-chat="copy"],[data-chat="hide"])');
+      const controls = box.querySelectorAll('button[data-chat]:not([data-chat="bundle"],[data-chat="hide"])');
       controls.forEach(b => b.disabled = true);
       if (!quiet) state.textContent = op === "grant" ? "正在生成…" : op === "revoke" ? "正在撤销…" : "正在核对授权…";
       try {
-        const data = await api("studio/chatgpt",{op,purpose,consent:op==="grant",confirm:op==="revoke",...(review ? {review} : {})},"POST",current);
+        const data = await api("studio/chatgpt",{op,purpose:"capture",consent:op==="grant",confirm:op==="revoke",...(review ? {review} : {})},"POST",current);
         if (!current()) return;
         if (!data.enabled) {
           reset();
           state.textContent = "请先配置 Studio HTTPS 访问，再刷新授权。";
           return;
         }
-        if (!method("capture") || server !== data.origin) {
-          for (const kind of pins.keys()) clearPin(kind);
+        if (!find(".chat-method") || server !== data.origin) {
+          clearPin();
           render(data.origin);
-          selection = "";
         }
         const opt = find(".web-review");
         if (selection !== (data.review?.selection || "")) opt.querySelector("input").checked = false;
         selection = data.review?.selection || "";
-        opt.hidden = !selection || pins.has("capture") || !!(purpose === "capture" && data.pin);
+        opt.hidden = !selection || !!pin || !!data.pin;
         opt.querySelector("span").textContent = selection ?
           `允许 ${data.review.model} 审核本次连接的新短句并自动保存通过的私人记忆${data.review.plain ? "（局域网明文传输）" : ""}。不向云端转交。` : "";
-        const waiting = data.oauth_stage === "redirect";
-        linked = data.links.length > 0 || waiting;
-        find('[data-chat="revoke"]').hidden = !["capture","recall"].every(k => data.links.some(l => l.purpose === k));
+        const links = data.links.filter(x => x.purpose === "capture"), count = links.length;
+        linked = count > 0;
         lastCheck = Date.now();
-        for (const kind of Object.keys(names)) {
-          const links = data.links.filter(x => x.purpose === kind), count = links.length;
-          const group = method(kind);
-          group.querySelector('[data-chat="disconnect"]').hidden = !count && !pins.has(kind) && !(purpose === kind && data.pin);
-          group.querySelector(".chat-count").textContent = count ? `${count} 个未到期授权` : "暂无授权";
-          const expires = Math.min(...links.map(x => x.expires)) * 1000;
-          const until = count && Number.isFinite(expires) ? `${count > 1 ? "最早" : ""}${new Date(expires).toLocaleString("zh-CN",{hour12:false})} 到期。` : "";
-          group.querySelector(".chat-progress").textContent = !count ? "" : until + (kind === "capture"
-            ? `已核对 ${links.reduce((n,x) => n+x.cursor,0)} 条候选。是否开启以扩展 ON 为准。`
-            : `只读调用 ${links.reduce((n,x) => n+x.cursor,0)} 次。不会开启网页同步。`);
-          if (kind === "recall" && !count && data.oauth_stage) {
-            group.querySelector(".chat-progress").textContent = waiting ? "已同意，等待 ChatGPT 换取只读授权。" :
-              data.oauth_stage === "expired" ? "授权码已到期，未完成交换。请检查 ChatGPT 能否访问此服务器。" :
-              "尚未完成授权，请从 ChatGPT 的插件详情重新关联。";
-          }
-          const pending = pins.get(kind);
-          if (op === "revoke" && (!purpose || purpose === kind)) clearPin(kind);
-          else if (pending && count > pending.count) clearPin(kind,"已检测到新增授权，配对码已收起。");
-          if (purpose === kind && data.pin) showPin(kind,data.pin,count,start+300000);
-        }
-        state.textContent = op === "revoke" ? (purpose ? "已撤销所选用途的授权和未使用的码。" : "已撤销两项连接和未使用的配对码。") :
+        find(".chat-count").textContent = count ? `${count} 个未到期授权` : "暂无授权";
+        const expires = Math.min(...links.map(x => x.expires)) * 1000;
+        const until = count && Number.isFinite(expires) ? `${count > 1 ? "最早" : ""}${new Date(expires).toLocaleString("zh-CN",{hour12:false})} 到期。` : "";
+        find(".chat-progress").textContent = !count ? "" : until +
+          `已核对 ${links.reduce((n,x) => n+x.cursor,0)} 条候选。是否开启以扩展 ON 为准。`;
+        if (op === "revoke") clearPin();
+        else if (pin && count > pin.count) clearPin("已检测到新增授权，配对码已收起。");
+        if (op === "grant" && data.pin) showPin(data.pin,count,start+300000);
+        find('[data-chat="revoke"]').hidden = !linked && !pin;
+        state.textContent = op === "revoke" ? "已撤销网页同步授权和未使用的码。" :
           `上次核对 ${new Date(lastCheck).toLocaleTimeString("zh-CN",{hour12:false})}`;
       } catch {
         if (!current()) return;
         if (op === "status" || op === "revoke") reset();
-        const feedback = op === "grant" && purpose && method(purpose)?.querySelector('[role="status"]');
-        if (feedback) state.textContent = "";
-        (feedback || state).textContent = op === "revoke" ? "无法确认撤销结果，请刷新授权。" : purpose === "capture" ? "未能生成同步码。请检查自动记忆是否已开启且未暂停。" :
-          purpose === "recall" ? "未能生成召回码。请检查私人空间权限和网络后重试。" :
+        state.textContent = op === "revoke" ? "无法确认撤销结果，请刷新授权。" :
+          op === "grant" ? "未能生成同步码。请检查自动记忆是否已开启且未暂停。" :
           "无法核对授权，请确认私人空间权限和网络后刷新。";
       } finally {
         if (current()) {
@@ -223,39 +193,30 @@ window.eternityxSettings = (() => {
     box.onclick = async e => {
       const target = e.target.closest("button[data-chat]"), op = target?.dataset.chat;
       if (!active() || !op || target.disabled) return;
-      const group = target.closest("[data-purpose]"), kind = group?.dataset.purpose;
       if (op === "hide") {
-        clearPin(kind,"已从本页清除，未使用的码到期前仍可使用。");
+        clearPin("已从本页清除，未使用的码到期前仍可使用。");
         schedule();
         return;
       }
-      if (op === "copy" || op === "bundle") {
-        const secret = target.closest(".chat-pin");
-        if (secret && !(pins.get(kind)?.deadline > Date.now())) return clearPin(kind,"配对码已过期，请重新生成。");
+      if (op === "bundle") {
+        if (!(pin?.deadline > Date.now())) return clearPin("同步码已过期，请重新生成。");
         const label = target.textContent;
         target.disabled = true;
         try {
-          const address = kind === "capture" ? server : group.querySelector(".chat-address code").textContent;
-          const value = secret ? secret.querySelector("code").textContent.split("\n").at(-1) : address;
-          if (op === "bundle" && (kind !== "capture" || !secret)) return;
-          const text = op === "bundle" ? `Studio 地址：${address}\n一次性同步码：${value}` : value;
-          await navigator.clipboard.writeText(text);
-          target.textContent = op === "bundle" ? "已复制，请到扩展粘贴" : "已复制";
+          await navigator.clipboard.writeText(pin.text);
+          target.textContent = "已复制，请到扩展粘贴";
         } catch { target.textContent = "请手动复制"; }
         setTimeout(() => { target.disabled = false; target.textContent = label; },2000);
         return;
       }
       if (busy) return;
       if (op === "status") return send();
-      if (op === "disconnect" && kind) {
-        if (confirm(`撤销「${scope}」全部${kind === "capture" ? "网页同步" : "只读召回"}授权和相应未使用的码？另一项授权和已保存的记忆会保留。`)) return send("revoke",kind);
-      } else if (op === "revoke") {
-        if (confirm(`撤销「${scope}」下本人的全部 ChatGPT 网页同步、MCP 召回授权和未使用的配对码？已保存的记忆会保留。`)) return send("revoke");
-      } else if (Object.hasOwn(names,op) && !pins.has(op)) {
-        const review = op === "capture" && find(".web-review input").checked ? selection : "";
-        if (confirm(`为「${scope}」生成一次性${names[op]}？\n` + (op === "recall" ?
-          "连接后，允许 ChatGPT 在 30 天内按需读取你的私人记忆片段并发送至 OpenAI。" :
-          review ? find(".web-review span").textContent : "在扩展中确认后，只将本人新发的候选短句提交私人审核。"))) return send("grant",op,false,review);
+      if (op === "revoke") {
+        if (confirm(`撤销「${scope}」下本人的全部网页同步授权和未使用的同步码？已保存的记忆会保留。`)) return send("revoke");
+      } else if (op === "capture" && !pin) {
+        const review = find(".web-review input").checked ? selection : "";
+        if (confirm(`为「${scope}」生成一次性同步码？\n` + (review ? find(".web-review span").textContent :
+          "在扩展中确认后，只将本人新发的候选短句提交私人审核。"))) return send("grant",false,review);
       }
     };
     // Studio hides the document during its session check. Resume once both
@@ -265,7 +226,7 @@ window.eternityxSettings = (() => {
       if (document.hidden) {
         clearTimeout(poll);
         lastCheck = 0;
-      } else if (visible) send("status",undefined,true);
+      } else if (visible) send("status",true);
     }
     function disconnect() {
       observer.disconnect();
@@ -278,7 +239,7 @@ window.eternityxSettings = (() => {
       visible = entries.at(-1).isIntersecting;
       if (visible) document.addEventListener("visibilitychange",visibilityChanged);
       else document.removeEventListener("visibilitychange",visibilityChanged);
-      if (visible && !document.hidden && Date.now() - lastCheck > 3000) send("status",undefined,true);
+      if (visible && !document.hidden && Date.now() - lastCheck > 3000) send("status",true);
       else schedule();
     });
     panel.ontoggle = () => {
@@ -368,11 +329,11 @@ window.eternityxSettings = (() => {
               <strong>${esc(store.user)} · ${esc(store.project)}</strong>
               <button type="button" class="action" data-chat="status">${I("RotateCcw")}刷新授权</button>
             </div>
-            <small>同步和召回需分别授权。授权数不代表在线设备数。</small>
+            <small>扩展不读取记忆库。授权数不代表在线设备数。</small>
             <div class="chat-methods"></div>
             <div class="chat-line">
               <small class="chat-state" role="status"></small>
-              <button type="button" class="action" data-chat="revoke" hidden>撤销本空间全部 ChatGPT 连接</button>
+              <button type="button" class="action" data-chat="revoke" hidden>撤销网页同步</button>
             </div>
           </div>
         </details>

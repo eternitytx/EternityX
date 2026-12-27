@@ -109,4 +109,4 @@ Studio 在后台按项目和分支更新记忆关联。已准备好的图谱可�
 
 [服务端更新、备份与回滚](docs/server-updates.md)
 
-[ChatGPT 网页版接入指南 · OAuth MCP 召回和浏览器增量记忆](docs/chatgpt-web.md)
+[ChatGPT 网页版扩展 · 增量记忆](docs/chatgpt-web.md)

@@ -507,7 +507,7 @@ details > summary:has(> .ic:last-child)::after {content:none}
 #chatgpt-link .chat-pair { padding-inline:16px; display:grid; gap:10px; overflow-wrap:anywhere; }
 #chatgpt-link .chat-line { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; justify-content:space-between; }
 #chatgpt-link .chat-line strong { font-size:15px; font-weight:580; }
-#chatgpt-link .chat-methods { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr)); gap:12px; }
+#chatgpt-link .chat-methods { min-width:0; }
 #chatgpt-link .chat-method {
   display:flex; flex-direction:column; align-items:stretch; gap:12px;
   padding:clamp(14px,2vw,20px); border-radius:18px; background:var(--soft);
@@ -517,9 +517,7 @@ details > summary:has(> .ic:last-child)::after {content:none}
 #chatgpt-link .chat-instructions { color:var(--sub); font-size:13px; line-height:1.75; margin-bottom:auto; }
 #chatgpt-link .chat-instructions a { color:var(--accent); text-underline-offset:3px; }
 #chatgpt-link .chat-progress { color:var(--accent); }
-#chatgpt-link .chat-address { border-radius:var(--md-small); padding:10px 12px; background:var(--panel); }
 #chatgpt-link code { min-width:0; user-select:all; font-size:13px; color:var(--text); padding:6px; overflow-wrap:anywhere; }
-#chatgpt-link .chat-address code { display:block; padding:0; }
 #chatgpt-link .chat-instructions > summary {
   color:var(--accent); font-weight:550; cursor:pointer; width:fit-content;
   padding:8px 0; font-size:14px;
@@ -527,7 +525,7 @@ details > summary:has(> .ic:last-child)::after {content:none}
 #chatgpt-link .chat-instructions ol { margin:0 0 6px; padding-left:1.4em; }
 #chatgpt-link .chat-instructions li + li { margin-top:6px; }
 #chatgpt-link .chat-method { background:var(--panel); }
-#chatgpt-link .chat-method :is(.chat-address,.chat-count) { background:var(--bg); }
+#chatgpt-link .chat-method .chat-count { background:var(--bg); }
 #chatgpt-link .web-review { display:flex; gap:8px; font-size:13px; align-items:flex-start; }
 #chatgpt-link .web-review input { flex:none; width:18px; height:18px; accent-color:var(--accent); }
 #chatgpt-link .chat-pin code { display:block; white-space:pre-wrap; }
@@ -537,10 +535,7 @@ details > summary:has(> .ic:last-child)::after {content:none}
 #chatgpt-link [data-chat="bundle"] { background:var(--accent); color:var(--bg); font-weight:600; }
 #chatgpt-link .chat-pin code { background:var(--panel); border-radius:var(--md-small); padding:12px; font-size:15px; }
 #chatgpt-link button { min-height:40px; max-width:100%; border-radius:var(--md-full); padding-inline:12px; }
-#chatgpt-link :is([data-chat="capture"],[data-chat="recall"]) { background:var(--container); color:var(--on-container); padding-inline:16px; }
-#chatgpt-link :is([data-chat="capture"],[data-chat="recall"]):hover { background:color-mix(in srgb,var(--container) 90%,var(--accent)); }
+#chatgpt-link [data-chat="capture"] { background:var(--container); color:var(--on-container); padding-inline:16px; }
+#chatgpt-link [data-chat="capture"]:hover { background:color-mix(in srgb,var(--container) 90%,var(--accent)); }
 #chatgpt-link [data-chat="revoke"] { color:var(--sub); border:1px solid var(--line); }
 #chatgpt-link :is([hidden],.chat-methods:empty,.chat-pin:empty,small:empty) { display:none; }
-@container settings (min-width: 665px) {
-  #chatgpt-link .chat-address { min-height:62px; display:flex; align-items:center; }
-}

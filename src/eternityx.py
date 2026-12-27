@@ -542,7 +542,8 @@ def app_for(store, port, network=None, *, agent_providers=None):
     import device_api
 
     device_api.mount(app, store, admin, network, port)
-    mcp.chatgpt.mount(app, queue, network, admin)
+    from chatgpt_web import Bridge
+    Bridge(store).mount(app, queue, network, admin)
     if network and network.web:
         import web_accounts
 
