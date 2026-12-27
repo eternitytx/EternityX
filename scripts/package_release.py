@@ -75,7 +75,7 @@ PLUGIN = {
 SPECIAL = {
     *PLUGIN, "docs/install.html",
     *BRAND_ART,
-    ".gitignore", ".dockerignore", ".env.example", "THIRD_PARTY_NOTICES.md", "Dockerfile", "compose.yaml", "requirements.lock",
+    ".github/workflows/server-release.yml", ".gitignore", ".dockerignore", ".env.example", "THIRD_PARTY_NOTICES.md", "Dockerfile", "compose.yaml", "requirements.lock",
     "Start EternityX.command", "LICENSE", "LICENSE.md", "NOTICE", "NOTICE.md",
     "README.md", "README.en.md", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md",
     "tests/retrieval-acceptance.md", "src/adapters/eternityx/plugin.yaml", "src/mac/build-chatgpt-login", "src/mac/build-draft-receipts",
@@ -83,6 +83,7 @@ SPECIAL = {
     "src/mac/eternityx", "src/mac/eternityx-key", "src/mac/eternityx-key-save", "src/mac/service",
 }
 EXTENSIONS = {
+    ".github": set(), ".github/workflows": set(),
     **{str(folder): set() for name in PLUGIN for folder in Path(name).parents if folder != Path(".")},
     "src": {".py"}, "src/adapters": {".py"}, "src/adapters/eternityx": {".py"},
     "src/mac": {".py", ".swift"}, "src/studio": {".html", ".css", ".js"},

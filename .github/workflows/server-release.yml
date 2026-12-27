@@ -1,0 +1,73 @@
+name: Signed server release
+on:
+  push:
+    tags: ['publish-stable-*', 'publish-beta-*']
+permissions:
+  contents: write
+concurrency:
+  group: etxm-server-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'eternitytx/EternityX' && github.actor == 'eternitytx' && !github.event.deleted && !github.event.forced
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate release and checkout
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^publish-(stable|beta)-([0-9a-f]{7,40})-([0-9]+)(-migration)?$ ]]
+          channel=${BASH_REMATCH[1]}
+          base=${BASH_REMATCH[2]}
+          migration=${BASH_REMATCH[4]}
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = false
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$base" != "$(git rev-parse --short HEAD)"
+          /usr/bin/python3 -IB -c 'from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey'
+          /usr/bin/python3 -IB scripts/package_release.py --check
+          echo "CHANNEL=$channel" >> "$GITHUB_ENV"
+          echo "BASE=$base" >> "$GITHUB_ENV"
+          echo "MIGRATION=$migration" >> "$GITHUB_ENV"
+      - name: Build signed archive from the selected commit
+        env:
+          SIGNING: ${{ secrets.ETXM_UPDATE_ED25519 }}
+        run: |
+          umask 077
+          key=$(mktemp "$RUNNER_TEMP/key.XXXXXXXX")
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$SIGNING" | base64 --decode > "$key"
+          unset SIGNING
+          args=()
+          if [[ "$MIGRATION" == -migration ]]; then args+=(--migration); fi
+          /usr/bin/python3 -IB src/mac/sign_update.py "$RUNNER_TEMP/dist" "$key" "$CHANNEL" "$BASE" "$(git log -1 --format=%s)" "${args[@]}"
+          /usr/bin/python3 -B - "$RUNNER_TEMP/dist" "$CHANNEL" <<'PY'
+          import datetime, hashlib, pathlib, sys
+          sys.path.insert(0, "src")
+          import server_update as u
+          out = pathlib.Path(sys.argv[1])
+          m = u.manifest((out/"manifest.json").read_bytes(), sys.argv[2], u.KEY)
+          u.require(hashlib.sha256((out/(m["sha256"]+".zip")).read_bytes()).hexdigest() == m["sha256"])
+          PY
+      - name: Publish archive before the signed channel manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/dist"
+          export GH_REPO="$GITHUB_REPOSITORY"
+          tag="etxm-$CHANNEL"
+          title="EternityX Memory · $CHANNEL"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" *.zip --clobber
+            gh release upload "$tag" manifest.json --clobber
+          else
+            args=()
+            if [[ "$CHANNEL" == beta ]]; then args+=(--prerelease); fi
+            gh release create "$tag" --target "$GITHUB_SHA" --title "$title" --latest=false "${args[@]}" --notes "Signed server update channel. See manifest.json for the build and base revision." *.zip manifest.json
+          fi

@@ -60,20 +60,15 @@ def manifest(raw, channel, key):
 
 
 def fetch(folder, channel, name, limit):
-    if PRIVATE:
-        path = folder / "inbox" / name
-        if not path.exists() and name == "manifest.json":
+    require(channel in CHANNELS)
+    require(name == "manifest.json" or re.fullmatch("[0-9a-f]{64}\\.zip", name))
+    url = f"https://github.com/eternitytx/EternityX/releases/download/etxm-{channel}/{name}"
+    try:
+        source = urllib.request.urlopen(url, timeout=20)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404 and name == "manifest.json":
             return None
-        require(path.is_file() and not path.is_symlink())
-        source = path.open("rb")
-    else:
-        url = f"https://github.com/eternitytx/EternityX/releases/download/etxm-{channel}/{name}"
-        try:
-            source = urllib.request.urlopen(url, timeout=12)
-        except urllib.error.HTTPError as exc:
-            if exc.code == 404 and name == "manifest.json":
-                return None
-            raise
+        raise
     with source:
         raw = source.read(limit + 1)
         require(len(raw) <= limit)
@@ -222,8 +217,6 @@ class Supervisor:
         require(channel in CHANNELS)
         state = read(self.status, {})
         forced = (f/"check").exists()
-        if PRIVATE and cfg["mode"] != "off" and (f/"inbox/manifest.json").is_file():
-            forced |= (f/"inbox/manifest.json").stat().st_mtime > state.get("checked", 0) + 1
         if (not forced and cfg["mode"] == "idle" and state.get("state") == "available"
                 and now - state.get("checked", 0) < 86400 and not quiet(self.root, now)):
             return
