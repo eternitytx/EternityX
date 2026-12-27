@@ -209,6 +209,7 @@ def app_for(store, port, network=None, *, agent_providers=None):
         return JSONResponse({"detail": "请检查字段名称、类型、内容长度和取值范围"}, 422)
 
     import sync_policy
+    import service_notices
 
     def authenticated(request: Request, authorization: HTTPAuthorizationCredentials | None = Depends(bearer)):
         if request.scope.get("eternityx_network") or request.scope.get("eternityx_web"):
@@ -298,7 +299,8 @@ def app_for(store, port, network=None, *, agent_providers=None):
 
     @app.get("/v1/capabilities")
     def capabilities(request: Request, c=Depends(actor)):
-        return sync_policy.response(request, store.capabilities(c))
+        result = sync_policy.response(request, store.capabilities(c))
+        return service_notices.http(store, c, request, result)
 
     @app.post("/v1/studio/logout")
     def logout(request: Request, c=Depends(admin)):
@@ -330,8 +332,9 @@ def app_for(store, port, network=None, *, agent_providers=None):
         return dossier.timeline(store, c, p)
 
     @app.post("/v1/search")
-    def search(p: MemoryQuery, c=Depends(actor)):
-        return {"items": store.search(c, p.query, p.limit, branch=p.branch)}
+    def search(p: MemoryQuery, request: Request, c=Depends(actor)):
+        result = {"items": store.search(c, p.query, p.limit, branch=p.branch)}
+        return service_notices.http(store, c, request, result, search=True)
 
     @app.post("/v1/ask", response_model=ask_api.LocalAnswer)
     def local_answer(p: ask_api.LocalQuestion, c=Depends(actor)):
@@ -368,7 +371,7 @@ def app_for(store, port, network=None, *, agent_providers=None):
         result = store.context(c, p.query, min(4, p.limit), branch=p.branch, receipt=receipt)
         result = automatic_lookup.refine(queue, c, p.query, p.branch, min(4, p.limit), result, receipt, started)
         automation_api.observe(store, c, request, query=p.query, items=result['items'])
-        return sync_policy.response(request, result)
+        return service_notices.http(store, c, request, sync_policy.response(request, result))
 
     @app.post("/v1/classify")
     def classify(p: Note, c=Depends(actor)):

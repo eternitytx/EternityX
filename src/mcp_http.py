@@ -99,11 +99,12 @@ class McpEndpoint:
         return self.store.capabilities(actor)["features"]
 
     def backend(self, context):
+        import service_notices
         actor = context.request_context.request.scope["eternityx_actor"]
 
         def route(path, body=None):
             if path == "capabilities":
-                return self.store.capabilities(actor)
+                return service_notices.deliver(self.store, actor, self.store.capabilities(actor))
             if path == "ask":
                 return ask_api.collect(self.store, actor, body)
             if path == "handoff":
@@ -117,7 +118,8 @@ class McpEndpoint:
                     raise HandoffError("handoff_unavailable") from None
                 return handoff.collect(self.store, actor, handoff.Request(**body))
             if path == "search":
-                return {"items": self.store.search(actor, **body)}
+                result = {"items": self.store.search(actor, **body)}
+                return service_notices.deliver(self.store, actor, result)
             if path == "drafts/search":
                 return pending_drafts.search(self.store, actor, **body)
             if path.startswith("drafts/") and path.endswith("/status"):

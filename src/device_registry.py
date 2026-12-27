@@ -1,6 +1,7 @@
 """Device bootstrap credentials. Caller owns the write transaction and Studio ACL."""
 import base64
 import sync_policy
+import service_notices
 import hmac
 import json
 import re
@@ -15,7 +16,7 @@ from memory import digest, new_id, stamp
 
 # Store connections do not require PRAGMA foreign_keys. Delete actual client
 # rows so existing network, learning and policy revocation hooks also run.
-SCHEMA = sync_policy.SCHEMA + """
+SCHEMA = sync_policy.SCHEMA + service_notices.SCHEMA + """
 CREATE TABLE IF NOT EXISTS device_keys(
     id TEXT PRIMARY KEY, project TEXT NOT NULL, owner TEXT NOT NULL, label TEXT NOT NULL,
     installation TEXT NOT NULL DEFAULT '', computer TEXT NOT NULL DEFAULT '',
