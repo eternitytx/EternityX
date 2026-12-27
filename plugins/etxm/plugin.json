@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "eternityx",
-  "version": "1.0.0-beta.3",
+  "version": "1.0.0-beta.4",
   "description": "EternityX Memory Sync for Codex. Connect to EternityX Memory with scoped recall and optional learning.",
   "repository": "https://github.com/eternitytx/EternityX",
   "extensions": {

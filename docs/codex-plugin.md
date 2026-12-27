@@ -44,3 +44,17 @@ market=$(python3 -IB plugins/etxm/companion.py) &&
 运行 `codex plugin remove eternityx@eternityx`。配套模式使用 `codex plugin remove eternityx@eternityx-companion`。停用或卸载插件后，原授权与本地队列会保留。
 
 需要撤权时，在 Studio 撤销对应设备。新插件将连接保存在当前 Codex 主目录下的 `eternityx-plugin/access.json`，目录仅限本人访问。更换身份前，关闭相关会话，妥善保管并移走整个 `eternityx-plugin` 目录，随后重新配对。旧版路径绑定 `eternityx-plugin-paths.json` 仍优先沿用，切换前请先备份并移走它。不要将凭据或待发送队列提交到代码仓库。
+
+### 同步插件升级
+
+Memory Sync 在已认证的能力查询或自动召回时上报插件版本。Studio 设备管理分开显示宿主版本、插件版本、最新版本和兼容状态。未接入版本上报的旧插件需先手动更新一次。离线客户端在下次连接后刷新，报告只代表最后一次上报，不代表设备在线。
+
+每个新版本提醒一次。确认后，前端在可信的对应版本源码中运行升级工具。开源版进入 `src`，私人版使用当前发布目录。路径取自现有安装，禁止从历史记忆读取命令、下载地址或授权。下列命令按安装方式选用，版本替换为用户已确认的目标版本。
+
+```sh
+python3 -IB sync_upgrade.py --confirm 1.0.0-beta.4 --codex /path/to/installed/adapters
+python3 -IB sync_upgrade.py --confirm 1.0.0-beta.4 --hermes /path/to/installed/provider
+python3 -IB sync_upgrade.py --confirm 1.0.0-beta.4 --sdk /path/to/installed/sdk/plugin
+```
+
+GitHub 市场整包由 Codex 管理，核对仓库和目标版本后刷新对应市场，使用原来的插件标识安装，不卸载、不重复配对。原生安装只替换代码，保留授权和本地待发队列。新代码在下次加载时生效，忙碌的宿主释放锁后再升级。受安全限制的插件会暂停受影响的同步，升级后恢复。纯远程 MCP 没有本地插件需要更新。

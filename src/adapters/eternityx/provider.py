@@ -156,6 +156,7 @@ class EternityXProvider(MemoryProvider):
     def initialize(self, session_id, **kwargs):
         self.ready = False
         self.api = EternityX(Path(kwargs["hermes_home"]) / "eternityx.json")
+        self.api.sync_channel = "hermes"
         self._lock = threading.Lock()
         self.platform = kwargs.get("platform") if isinstance(kwargs.get("platform"), str) else ""
         self.local = self.platform in _LOCAL
@@ -361,11 +362,12 @@ class EternityXProvider(MemoryProvider):
             if receipt.state in ("timeout", "error"):
                 return ""
             delivery.after_query(self.api, query)
-            if not context:
-                return ""
-            delivery.injected(self.api, self._context_ticket, receipt)
-            self._retrieved = (turn, count)
-            return context
+            from .sync_version import announce
+            notice = announce(self.api.path, getattr(self.api, "sync_update", None), "hermes") if self.local else ""
+            if context:
+                delivery.injected(self.api, self._context_ticket, receipt)
+                self._retrieved = (turn, count)
+            return "\n".join(filter(None, (notice, context)))
 
     def recall_status(self):
         latest = self._retrieved

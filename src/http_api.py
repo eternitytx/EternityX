@@ -306,6 +306,7 @@ class NetworkAPI:
             b"mcp-session-id",
             b"x-eternityx-consult", b"x-etxm-namespace",
             b"mcp-protocol-version",
+            b"x-eternityx-sync",
             b"last-event-id",
         }
         if path in ("/v1/learning", "/v1/learning/status", "/v1/learning/device"):

@@ -54,7 +54,8 @@ def recall_header(grant, session, turn, payload):
 
 
 def request(services, url, route, token, payload=None, *, proof=None, timeout=3, signed=None):
-    headers = {"Authorization": "Bearer " + token, "Accept": "application/json"}
+    from .sync_version import HEADER, VERSION
+    headers = {"Authorization": "Bearer " + token, "Accept": "application/json", HEADER: "hermes/" + VERSION}
     if proof:
         headers["X-EternityX-Learning-Proof"] = proof
     if signed and route == "context":

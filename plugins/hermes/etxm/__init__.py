@@ -155,6 +155,7 @@ def eternityx_feedback(ctx: ToolCall, event: str, reason: str) -> dict:
 
 @plugin.on(turn.before_start)
 def recall(ctx: HookContext, event: TurnInput) -> AddContext | None:
+    update = None
     try:
         started = time.time()
         clock = time.monotonic()
@@ -203,6 +204,7 @@ def recall(ctx: HookContext, event: TurnInput) -> AddContext | None:
                 timeout = 3 if signed and direct else 1.8
                 reply = request(ctx.services, grant.server, "context", grant.token, data,
                                 timeout=timeout, signed=signed)
+                update = reply.pop("sync_update", None)
                 items = reply.get("items")
                 returned = len(items) if isinstance(items, list) else None
                 state = "empty" if reply == {"items": [], "text": ""} else "filtered"
@@ -225,6 +227,9 @@ def recall(ctx: HookContext, event: TurnInput) -> AddContext | None:
                 return
             session.history.record(state, (time.monotonic() - clock) * 1000, returned, prepared, len(text))
             session.ready = True
+            from .sync_version import announce
+            notice = announce(grant.path, update, "hermes") if state not in ("error", "timeout") else ""
+            text = "\n".join(filter(None, (notice, text)))
             return AddContext(text) if text else None
     except Exception:
         return None  # A missing identity, SDK service or server must never break the user's chat.

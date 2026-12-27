@@ -412,6 +412,12 @@ class EternityX:
 
     def request(self, path, body=None, timeout=3, *, turn=None):
         headers = {"Authorization": "Bearer " + self.token, "Content-Type": "application/json"}
+        channel = getattr(self, "sync_channel", None)
+        if path == "learning" and isinstance(body, dict):
+            channel = body.get("channel", channel)
+        if channel in ("codex", "hermes"):
+            from .sync_version import HEADER, VERSION
+            headers[HEADER] = channel + "/" + VERSION
         if self.learning and self.learning_proof and path in ("learning", "learning/status"):
             headers["X-EternityX-Learning-Proof"] = self.learning_proof
         if self.learning and self.learning_proof and path in ("context", "learning/status"):
@@ -623,6 +629,7 @@ class EternityX:
 
     def automatic_context(self, query, *, receipt=None, branch="", turn=None):
         """Return transient, counted context only for safe interactive turns."""
+        self.sync_update = None
         if not automatic_query(query):
             return "", 0
         if self.learning:
@@ -667,6 +674,7 @@ class EternityX:
             payload = self.request("context", dict(query=query, limit=4), timeout=remaining)
         if not isinstance(payload, dict):
             return "", 0
+        self.sync_update = payload.pop("sync_update", None)
         text, items = payload.get("text"), payload.get("items", [])
         # Only the Hermes receipt requests counters; never change signed receipt fields.
         if hasattr(receipt, "returned"):

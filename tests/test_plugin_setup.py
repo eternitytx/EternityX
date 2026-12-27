@@ -94,7 +94,13 @@ class PluginSetup(TestCase):
         question = dict(hook_event_name="UserPromptSubmit", prompt="青枫排期的验收日是什么时候？",
                         session_id=session, turn_id=str(uuid4()), cwd=str(project))
         self.assertEqual(json.loads(run("hook", dict(question, cwd=str(self.home)))), {})
-        self.assertIn("周五", json.loads(run("hook", question))["hookSpecificOutput"]["additionalContext"])
+        from unittest.mock import patch
+        with patch("sync_policy.VERSION", "1.0.0-beta.9"):
+            notice = json.loads(run("hook", question))
+            self.assertIn("周五", notice["hookSpecificOutput"]["additionalContext"])
+            self.assertIn("1.0.0-beta.9", notice["systemMessage"])
+            again = json.loads(run("hook", dict(question, turn_id=str(uuid4()))))
+            self.assertNotIn("systemMessage", again)
         turn = dict(question, turn_id=str(uuid4()), prompt="记住：青枫排期的验收代号为海星九号")
         run("hook", turn)
         run("hook", dict(turn, hook_event_name="Stop", last_assistant_message="好的。", stop_hook_active=False))

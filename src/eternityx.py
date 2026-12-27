@@ -208,13 +208,19 @@ def app_for(store, port, network=None, *, agent_providers=None):
         # Default validation messages include input values. Do not echo credentials or notes.
         return JSONResponse({"detail": "请检查字段名称、类型、内容长度和取值范围"}, 422)
 
-    def actor(request: Request, authorization: HTTPAuthorizationCredentials | None = Depends(bearer)):
+    import sync_policy
+
+    def authenticated(request: Request, authorization: HTTPAuthorizationCredentials | None = Depends(bearer)):
         if request.scope.get("eternityx_network") or request.scope.get("eternityx_web"):
             return request.scope["eternityx_actor"]
         if not authorization or authorization.scheme.lower() != "bearer":
             raise HTTPException(401, "需要凭证", headers={"WWW-Authenticate": "Bearer"})
         with studio_timing.phase("auth"):
             return store.auth(authorization.credentials)
+
+    def actor(request: Request, c=Depends(authenticated)):
+        sync_policy.report(store, c, request)
+        return c
 
     def admin(c=Depends(actor)):
         if c["access"] != "studio":
@@ -291,8 +297,8 @@ def app_for(store, port, network=None, *, agent_providers=None):
         raise denied
 
     @app.get("/v1/capabilities")
-    def capabilities(c=Depends(actor)):
-        return store.capabilities(c)
+    def capabilities(request: Request, c=Depends(actor)):
+        return sync_policy.response(request, store.capabilities(c))
 
     @app.post("/v1/studio/logout")
     def logout(request: Request, c=Depends(admin)):
@@ -354,13 +360,15 @@ def app_for(store, port, network=None, *, agent_providers=None):
         import automatic_lookup
         import time
 
+        if getattr(request.state, "sync_update", {}).get("state") == "blocked":
+            return sync_policy.response(request, dict(items=[], text=""))
         started = time.monotonic()
         headers = request.headers.getlist("x-eternityx-turn")
         receipt = {"signed": headers[0]} if len(headers) == 1 and len(headers[0]) <= 240 else None
         result = store.context(c, p.query, min(4, p.limit), branch=p.branch, receipt=receipt)
         result = automatic_lookup.refine(queue, c, p.query, p.branch, min(4, p.limit), result, receipt, started)
         automation_api.observe(store, c, request, query=p.query, items=result['items'])
-        return result
+        return sync_policy.response(request, result)
 
     @app.post("/v1/classify")
     def classify(p: Note, c=Depends(actor)):

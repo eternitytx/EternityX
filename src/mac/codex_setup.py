@@ -20,7 +20,7 @@ EVENTS = {
 FILES = (
     "adapters/__init__.py", "adapters/codex_hook.py", "adapters/eternityx/__init__.py",
     "adapters/eternityx/client.py", "adapters/eternityx/delivery.py", "adapters/eternityx/learning.py",
-    "adapters/eternityx/turn_consent.py", "adapters/eternityx/evidence.py", "adapters/eternityx/activity.py",
+    "adapters/eternityx/turn_consent.py", "adapters/eternityx/evidence.py", "adapters/eternityx/activity.py", "adapters/eternityx/sync_version.py",
     "adapters/eternityx/checkout.py",
 )
 

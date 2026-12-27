@@ -120,6 +120,15 @@ window.eternityxDevices = (() => {
     const summary = `按名称统计，归组前检索 ${Number(h.prior_count).toLocaleString("zh-CN")} 次，最近 ${date(h.prior_last)}`;
     return `<small class="device-history">${esc(summary)}${group.declared ? "。历史记录无法区分同名凭证。" : "。"}</small>`;
   }
+  function syncStatus(c) {
+    const v = c.sync;
+    const labels = {current:"已是最新", available:"可升级", required:"需要升级", blocked:"安全更新 · 同步已暂停", ahead:"高于服务端发布版"};
+    const state = v && Object.hasOwn(labels, v.state) ? labels[v.state] : "未上报";
+    const versions = v?.current ? " · " + esc(v.current) : "";
+    const latest = v?.latest ? " · 最新 " + esc(v.latest) : "";
+    const help = v?.reported ? "最近上报 " + date(v.reported) : "请在该设备更新或启用同步插件";
+    return `<small title="${esc(help)}">Memory Sync${versions}${latest} · <b>${state}</b></small>`;
+  }
   function credential(c, app, first, overview) {
     const h = c.host;
     const used = h.last_ok ? `最近 ${esc(h.transport)} · ${esc(date(h.last_ok))}` : "归组后暂无调用";
@@ -129,7 +138,7 @@ window.eternityxDevices = (() => {
       <div class="harness-agent"><span>凭证尾号 ${esc(c.id.slice(-6))}</span>
         <small>${c.consult ? "已授权咨询" : "未授权咨询"}</small></div>
       <div class="harness-state"><span>${capture(overview,c)}</span>
-        <small>${used}</small></div>
+        <small>${used}</small>${syncStatus(c)}</div>
       ${action("管理连接","learning clients "+c.id,"","action")}
     </div>`;
   }
@@ -165,7 +174,7 @@ window.eternityxDevices = (() => {
       return `<div class="device-client${c.key?"":" device-standalone"}" data-connection="${c.id}">
         <div class="harness-name">${name}</div>
         <div class="harness-agent" title="${id}"><span>${profile}</span>${secondary?`<small>${secondary}</small>`:""}</div>
-        <div class="harness-state"><span class="${state==="可采集"?"device-active":""}">${state}</span><small>${esc(report)}</small></div>
+        <div class="harness-state"><span class="${state==="可采集"?"device-active":""}">${state}</span><small>${esc(report)}</small>${syncStatus(c)}</div>
         ${manage}
       </div>`;
     }

@@ -32,7 +32,7 @@ Use a shell already configured for the intended **new** Hermes profile. Run from
 )
 ```
 
-No extra Python dependencies or scheduled jobs are required. The plugin does not update itself. Review new source before installing updates.
+No extra Python dependencies or scheduled jobs are required. The plugin reports its Sync version on authenticated requests. A local notification can ask for consent once per release. It never downloads or executes a command from a memory or server reply. After the user approves the exact version, the frontend can run the matching trusted release’s `sync_upgrade.py --confirm VERSION --sdk INSTALLED_PLUGIN_DIRECTORY` (under `src/` in the public tree). For the classic provider use `--hermes` instead. Reload the plugin when idle. Verify the next report in Studio. Credentials and queued data remain in place.
 
 ## Pair a workspace
 

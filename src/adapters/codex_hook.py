@@ -289,6 +289,7 @@ def run(payload, config):
             return {}
         receipt = {}
         link = ("codex", session, turn) if access == "desktop" and client.learning_proof and cwd else None
+        client.sync_channel = "codex"
         context, _ = client.automatic_context(query, receipt=receipt, branch=branch, turn=link)
         current = identity(client, session) if client.learning else access
         if (client.learning and (EternityX(client.path).generation != client.generation
@@ -302,11 +303,15 @@ def run(payload, config):
             return {}
     except (OSError, ValueError, HTTPException, sqlite3.Error):
         return {}
-    if not context:
+    from adapters.eternityx.sync_version import announce
+    notice = announce(client.path, getattr(client, "sync_update", None), "codex") if current == "desktop" else ""
+    if not context and not notice:
         return {}
-    if current == "desktop":
+    if context and current == "desktop":
         delivery.injected(client, ticket, receipt)
+    context = "\n".join(filter(None, (notice, context)))
     return {
+        **({"systemMessage": notice.split("。")[0] + "。是否更新？"} if notice else {}),
         "hookSpecificOutput": {
             "hookEventName": "UserPromptSubmit",
             "additionalContext": context,

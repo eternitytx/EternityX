@@ -1,5 +1,6 @@
 """Device bootstrap credentials. Caller owns the write transaction and Studio ACL."""
 import base64
+import sync_policy
 import hmac
 import json
 import re
@@ -14,7 +15,7 @@ from memory import digest, new_id, stamp
 
 # Store connections do not require PRAGMA foreign_keys. Delete actual client
 # rows so existing network, learning and policy revocation hooks also run.
-SCHEMA = """
+SCHEMA = sync_policy.SCHEMA + """
 CREATE TABLE IF NOT EXISTS device_keys(
     id TEXT PRIMARY KEY, project TEXT NOT NULL, owner TEXT NOT NULL, label TEXT NOT NULL,
     installation TEXT NOT NULL DEFAULT '', computer TEXT NOT NULL DEFAULT '',
@@ -284,6 +285,7 @@ def with_hosts(db, who, clients):
     """Attach only visible membership-local metadata, preserving client IDs and order."""
     if not clients or not installed(db):
         return clients
+    sync_policy.attach(db, who, clients)
     hosts = {}
     if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='device_labels'").fetchone():
         for row in _rows(db, """SELECT l.client,l.bucket AS id,l.kind AS origin,l.computer,l.harness,
@@ -326,6 +328,7 @@ def listing(db, who):
             d.channel,d.first_seen,d.last_seen FROM device_clients d JOIN clients c ON c.id=d.client
             WHERE d.device=? AND c.project=? AND c.user=? ORDER BY d.first_seen,d.client""",
             (device["id"], *who)))
+    sync_policy.attach(db, who, [c for d in devices for c in d["clients"]])
     return devices
 
 
