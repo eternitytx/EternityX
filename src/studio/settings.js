@@ -330,6 +330,10 @@ window.eternityxSettings = (() => {
         <div class="settings-line"><div><small>本人账号</small><strong>${esc(store.user)}</strong></div>${password}</div>
         <div class="settings-line"><div><small>当前空间</small><strong>${esc(store.project)}</strong></div>
           ${action("空间与权限", "route spaces", "", "action")}</div>
+        ${!store.guideAllowed || store.sharedOnly ? "" : `<div class="settings-line">
+          <div><strong>使用引导</strong><small>外观、模型、记忆策略与 Agent 配对</small></div>
+          ${action(["active","later"].includes(store.guide?.state) ? "继续引导" : "重新开始", "route guide", "ArrowRight", "action")}
+        </div>`}
         <h2 class="account-heading">界面偏好</h2>
         <form id="settings">
           <fieldset><legend>布局</legend>${choices("theme", styles, theme)}</fieldset>

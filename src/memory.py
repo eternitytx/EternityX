@@ -3,6 +3,7 @@
 import datetime as dt
 import hashlib
 import json
+import studio_guide
 import re
 import secrets
 import sqlite3
@@ -234,10 +235,14 @@ class Store:
                 if not register:
                     raise PermissionError("未获该项目授权")
                 other = db.execute("SELECT 1 FROM members WHERE project=?", (project,)).fetchone()
+                created = stamp()
+                first = not other and not db.execute("SELECT 1 FROM members WHERE user=?", (user,)).fetchone()
                 db.execute(
                     "INSERT INTO members VALUES(?,?,?,?)",
-                    (project, user, "member" if other else "owner", stamp()),
+                    (project, user, "member" if other else "owner", created),
                 )
+                if first:
+                    studio_guide.enroll(self.root, project, user, created)
             db.execute("DELETE FROM clients WHERE expires>0 AND expires<?", (time.time(),))
             db.execute(
                 "INSERT INTO clients VALUES(?,?,?,?,?,?,?,?,?,?)",
@@ -1058,6 +1063,8 @@ class Store:
                 calls=calls,
                 clients=clients,
                 prefs=json.loads(pref[0]) if pref else {},
+                guideAllowed=bool(c["private"]),
+                guide=studio_guide.status(db, self, c) if c["private"] else None,
                 model=self.encoder.name,
                 dimensions=self.encoder.dims,
             )

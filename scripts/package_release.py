@@ -93,6 +93,7 @@ EXTENSIONS = {
     "docs": {".md"}, "scripts": {".py", ".sh"},
 }
 REQUIRED = {
+    "src/studio/guide.js", "src/studio/guide.css", "src/studio_guide.py",
     *PLUGIN, "src/studio_graph.py", "src/studio_timing.py", "docs/install.html",
     *BRAND_ART, "README.en.md",
     "LICENSE", "THIRD_PARTY_NOTICES.md", "scripts/docker.sh",

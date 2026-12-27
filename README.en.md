@@ -46,13 +46,19 @@ sh scripts/docker.sh
 
 Both launchers default to loopback at `127.0.0.1:19745` and use separate storage. [Change the port, prepare the model offline or stop the container](docs/quickstart.md).
 
+### First run
+
+The first owner of a new workspace can check their identity, preview appearance, configure AI models and memory permissions, pair an agent, and try saving and searching a private note. Existing users can open the guide under **Settings → Account & appearance**. Reloading resumes the saved step. Choose **Later** to continue from Settings or **Skip guide** to finish without changing existing permissions. The checkpoint stores no form contents.
+
+With the macOS server running, use `./bin/etxm setup` to resume or `./bin/etxm setup --step models` for model setup. Docker users can use Studio. Run `./bin/etxm setup --json` for static agent instructions without account data. With the corresponding plugin installed, run `etxm setup --agent codex` or `etxm setup --agent hermes` from the target project. Use the absolute path to `bin/etxm` if needed. Keep existing connections. Enter secrets only in Studio or the pairing UI, never in chat or command arguments.
+
 To try it, save a private note in Studio with the review scheduled for Thursday. Edit it to Friday, search for the review and compare the result with the previous revision.
 
 ## Connect your tools
 
 [Install the Codex plugin](https://eternitytx.github.io/EternityX/) on macOS or Linux with Python 3.9+. Add the GitHub marketplace `eternitytx/EternityX` once, then select EternityX. The plugin bundles MCP and hooks. No pip packages or server checkout are needed.
 
-In a new project chat, ask Codex to connect EternityX. In Studio, open Devices and Keys and choose one-time pairing. Enter the server address and one-time code on the local pairing page only. Review the directory and opt into learning if desired. Within 10 minutes, return to the same Studio window, verify the account, space and device, and enter the six-digit code shown on the new device. Review and trust the hooks in `/hooks` and start a new chat. For the stable Hermes integration, use a separate Studio prompt. Keep pairing codes and keys out of chat. For manual setup, follow `/connect.md` on your EternityX server and enter the device key in a local terminal. The manual installer requires Python 3.11 or later.
+In a new project chat, ask Codex to connect EternityX. In Studio, open Devices and Keys and choose Pair Agent (配对 Agent). Enter the server address and one-time code on the local pairing page only. Review the directory and opt into learning if desired. Within 10 minutes, return to the same Studio window, verify the account, space and device, and enter the six-digit code shown on the new device. Review and trust the hooks in `/hooks` and start a new chat. For the stable Hermes integration, use a separate Studio prompt. Keep pairing codes and keys out of chat. For manual setup, follow `/connect.md` on your EternityX server and enter the device key in a local terminal. The manual installer requires Python 3.11 or later.
 
 **[Hermes Python SDK preview](plugins/hermes/etxm/README.md)** · Pair from the terminal with your server address and a single-use Studio code. Hermes manages the grant. Local interactive chats can recall project context and optionally submit short excerpts for review. Use a fresh profile with an SDK-enabled development build and a public HTTPS origin. On Hermes 1.0.8 and earlier, keep the native integration below.
 

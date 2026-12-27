@@ -1105,8 +1105,12 @@ function selectEntry(cmd, id, fromLookup = false) {
 // History carries only the surface name. Filters and the current selection
 // belong to the live document and are dropped on revocation or sign-out.
 const searchVisits = new WeakMap();
-function lookupBoundary() {
-  return JSON.stringify([store.user, store.project, store.version, store.protection_epoch,
+function lookupBoundary(inFlight = false) {
+  // Search writes its own call, advancing the activity clock. For this response
+  // compare the scoped content clock and grants after a fresh authorized read.
+  // Restoring history still requires an exact workspace version match.
+  const check = inFlight && store.graph_version ? store.clients : store.version;
+  return JSON.stringify([store.user, store.project, check, store.protection_epoch,
     store.sharedOnly, store.personal_login, store.inspections, store.graph_version]);
 }
 function lookupFocus() {
@@ -3878,7 +3882,7 @@ function searchDialog(initial = "", visit) {
   task("#lookup", async values => {
     searchVisits.delete(store);
     delete form.result;
-    const boundary = lookupBoundary();
+    const boundary = lookupBoundary(true);
     list.replaceChildren();
     const {project, user} = store, session = token;
     const live = () => modal.open && form.isConnected && session === token &&
@@ -3887,7 +3891,7 @@ function searchDialog(initial = "", visit) {
     if (!live()) return;
     await refresh(false, false, live, true);
     if (!live()) return;
-    if (boundary !== lookupBoundary()) {
+    if (boundary !== lookupBoundary(true)) {
       modal.close();
       modal.replaceChildren();
       leaveViewLayer("lookup");

@@ -44,6 +44,12 @@ async function check(browser, theme) {
     }
     if (uri === "/studio/status") return json({mode:"login"});
     if (uri === "/studio/state") return json(state);
+    if (uri === "/studio/guide") {
+      const next = req.postDataJSON();
+      assert.equal(next.revision, state.guide?.revision ?? 0);
+      state.guide = {...next, revision:next.revision+1};
+      return json(state.guide);
+    }
     if (uri === "/studio/version") return json({version:state.version});
     if (uri === "/studio/preferences") {
       state.prefs = req.postDataJSON();
@@ -112,6 +118,27 @@ async function check(browser, theme) {
     await loc("#member-name").waitFor();
     assert.deepEqual((await modules()).sort(), ["/app.js","/branches.js","/settings.js","/workspace.js"]);
     signedIn = true;
+    state.guideAllowed = true;
+    if (theme === "a") {
+      state.guide = {step:1, state:"active", revision:1};
+      await page.goto(origin);
+      await loc('#firstRun[data-step="welcome"] [data-guide="next"]').click();
+      await loc('#firstRun[data-step="identity"]').waitFor();
+      await page.reload();
+      await loc('#firstRun[data-step="identity"] [data-guide="later"]').click();
+      await loc("#wsLookup").waitFor();
+      assert.equal(state.guide.state, "later");
+      await page.goto(origin+"#account");
+      await loc('#settingsAccount [data-cmd="route guide"]').click();
+      page.once("dialog", dialog => dialog.accept());
+      await loc('#firstRun[data-step="identity"] [data-guide="exit"]').click();
+      await loc("#wsLookup").waitFor();
+      assert.equal(state.guide.state, "skipped");
+    }
+    await page.goto(origin);
+    await loc("#wsLookup").waitFor();
+    assert(!(await modules()).includes("/guide.js"));
+    assert.deepEqual(writes, []);
     await page.goto(origin + "#assistant");
     await loc("#ac-query").waitFor();
     assert(!(await modules()).some(path => ["/desk.js","/agent.js","/images.js"].includes(path)));

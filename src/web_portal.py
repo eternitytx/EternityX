@@ -41,7 +41,8 @@ LOGIN_ROUTES = {
 }
 MAX_AGE = 12 * 3600
 WEB_PREFIX = "Studio Web "
-STATIC = {"/day.png": "day.png", "/night.png": "night.png",
+STATIC = {"/guide.js": "guide.js", "/guide.css": "guide.css",
+          "/day.png": "day.png", "/night.png": "night.png",
           "/": "index.html", "/app.js": "app.js", "/base.css": "base.css", "/app.css": "app.css",
           "/branches.js": "branches.js", "/network.js": "network.js",
           "/workspace.js": "workspace.js", "/workspace.css": "workspace.css",
@@ -59,7 +60,7 @@ ROUTES = {
         r"/studio/(?:chatgpt-helper|status|session|state|spaces|version|dossier|(?:provenance|history|record-history|context-preview|library)/[0-9a-f]{32}|library/[0-9a-f]{32}/attachment)"
     ),
     "POST": re.compile(
-        r"/studio/(?:setup-code|verify-setup|setup|cancel-setup|login|member|password|logout|timeline|discovery|search|ask|classify|memories|library|switch|members|preferences|clients|devices|server-update|chatgpt|refine|agent|caretaker|images|startup|learning|automation|model-gateway)"
+        r"/studio/(?:setup-code|verify-setup|setup|cancel-setup|login|member|password|logout|timeline|discovery|search|ask|classify|memories|library|switch|members|preferences|guide|clients|devices|server-update|chatgpt|refine|agent|caretaker|images|startup|learning|automation|model-gateway)"
     ),
     "DELETE": re.compile(r"/studio/clients/[0-9a-f]{32}"),
 }

@@ -7,4 +7,15 @@ if [ -z "${ETXM_PYTHON:-}" ]; then
     if [ -x "$py" ]; then python=$py; break; fi
   done
 fi
+# Use the same macOS profile and pinned environment as Start EternityX.
+if [ "${1:-}" = setup ] && [ "${2:-}" != --json ] && [ "${2:-}" != --agent ] && [ "$(uname -s)" = Darwin ]; then
+  [ -n "${ETXM_PORT:-}" ] || export ETERNITYX_PORT="${ETERNITYX_PORT:-${ETERNITYX_BETA_PORT:-19745}}"
+  profile="${ETERNITYX_PROFILE:-$HOME/Library/Application Support/EternityX}"
+  if [ "$python" = python3 ] && [ -z "${ETXM_PYTHON:-}" ] && [ ! -L "$profile" ] &&
+     [ "$(stat -f '%u:%Lp' "$profile" 2>/dev/null || :)" = "$(id -u):700" ] && [ -f "$root/requirements.lock" ]; then
+    lock=$(shasum -a 256 "$root/requirements.lock" | cut -c 1-16)
+    runtime="$profile/runtime/3.11.15-$lock-$(uname -m)"
+    if [ -f "$runtime/.installed" ] && [ -x "$runtime/bin/python" ]; then python="$runtime/bin/python"; fi
+  fi
+fi
 exec "$python" -IB "$root/src/etxm/__main__.py" "$@"

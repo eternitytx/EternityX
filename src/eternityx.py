@@ -565,6 +565,9 @@ def app_for(store, port, network=None, *, agent_providers=None):
             return dict(user=record["user"], recovery=code)
     studio_images.mount(app, queue, actor, admin)
 
+    import studio_guide
+    studio_guide.mount(app, store, admin)
+
     @app.post("/v1/studio/preferences")
     def prefs(p: Pref, c=Depends(admin)):
         with store.db(True) as db:
@@ -614,7 +617,7 @@ def app_for(store, port, network=None, *, agent_providers=None):
     return app
 
 
-def open_studio(store, user, project, port, launch=True):
+def open_studio(store, user, project, port, launch=True, guide=None):
     from contextlib import closing
     from http.client import HTTPConnection
 
@@ -632,8 +635,10 @@ def open_studio(store, user, project, port, launch=True):
     expected = os.environ.get("ETERNITYX_INSTANCE")
     if expected and health.get("instance") != expected:
         raise RuntimeError("本机 EternityX 实例已变化，请重新打开")
-    ticket = store.issue(user, project, "Studio", "ticket", True, False, 120)
+    ticket = store.issue(user, project, "Studio", "ticket", True, False, 120, register=guide is None)
     if launch:
+        if guide:
+            url += "?guide=" + guide
         webbrowser.open(url + "#" + ticket)
     else:
         print(ticket)
@@ -644,7 +649,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument(
         "command",
-        choices=["serve", "open", "ticket", "issue", "backup", "export", "restore", "reindex"],
+        choices=["serve", "open", "setup", "ticket", "issue", "backup", "export", "restore", "reindex"],
     )
     operator = os.environ.get("ETERNITYX_OPERATOR")
     user = os.getenv("ETERNITYX_OWNER") or "owner"
@@ -662,6 +667,8 @@ def main():
     p.add_argument("--write", action="store_true")
     p.add_argument("--out", type=Path)
     p.add_argument("--snapshot", type=Path)
+    from studio_guide import STEPS
+    p.add_argument("--step", choices=("resume", *STEPS), default="resume")
     a = p.parse_args()
     if a.command == "restore":
         if not a.out or not a.snapshot:
@@ -691,8 +698,22 @@ def main():
     if a.command == "reindex":
         Store(HOME, Encoder(MODEL)).reindex(True)
         return
+    if a.command == "setup" and not (HOME / "eternityx.sqlite").is_file():
+        p.error("请先启动本机服务并用原有方式首次登录 Studio。")
+    if a.command == "setup" and HOME == runtime_config.root() / "data":
+        lock = runtime_config.profile() / "startup.lock"
+        if lock.is_file() and "ETERNITYX_INSTANCE" not in os.environ:
+            instance = lock.read_text().strip()
+            if not instance:
+                p.error("请先启动本机 Studio。")
+            os.environ["ETERNITYX_INSTANCE"] = instance
     store = Store(HOME, None)
-    if a.command in ("open", "ticket"):
+    if a.command == "setup":
+        try:
+            open_studio(store, a.user, a.project, PORT, guide=a.step)
+        except (OSError, RuntimeError, ValueError, PermissionError):
+            p.error("无法连接当前空间。请先通过原启动器打开 Studio，核对身份、资料目录和端口。")
+    elif a.command in ("open", "ticket"):
         open_studio(store, a.user, a.project, PORT, a.command == "open")
     elif not a.out:
         p.error("--out 必填，请使用新路径")

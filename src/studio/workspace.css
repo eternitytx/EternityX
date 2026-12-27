@@ -1572,3 +1572,9 @@ body.login-page .signin-panel .primary { border-radius:28px; }
   #shell .ws-home #wsLookup { transition:box-shadow .16s; }
   #shell .ws-home #wsLookup:focus-within { box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 12%,transparent); }
 }
+
+#shell .guide-return { background:var(--container); color:var(--on-container); min-height:40px; padding-inline:14px; border-radius:30px; white-space:nowrap; }
+@media(max-width:630px) {
+  #shell > header:has(.guide-return) :is(.ws-label,.crumb-project,.ws-return,.new) { display:none; }
+  #shell > header:has(.guide-return) .guide-return { margin-inline-end:auto; }
+}

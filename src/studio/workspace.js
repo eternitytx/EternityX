@@ -5,6 +5,7 @@ const workspace = (() => {
   // Keep every deep link addressable, but give each exactly one sidebar parent.
   const entries = [
     ["home", "首页", "House"],
+    ["guide", "开始使用"],
     ["list", "记忆", "List"],
     ["projects", "项目", "FolderOpen"],
     ["library", "资料库", "Files"],
@@ -58,6 +59,17 @@ const workspace = (() => {
   const modules = document.getElementById("studioModules").content;
   const loads = new Map();
   let navigation = 0;
+  let requested = new URLSearchParams(location.search).get("guide");
+  let guideStyle;
+  function loadGuide() {
+    if (!guideStyle) guideStyle = new Promise((resolve, reject) => {
+      const link = modules.querySelector("link").cloneNode();
+      link.onload = resolve;
+      link.onerror = () => { link.remove(); guideStyle = null; reject(new Error("无法载入样式")); };
+      document.head.append(link);
+    });
+    return Promise.all([guideStyle, loadPart("guide")]);
+  }
   function loadPart(name) {
     if (loads.has(name)) return loads.get(name);
     const loading = new Promise((resolve, reject) => {
@@ -82,7 +94,7 @@ const workspace = (() => {
   // Keep the synchronous page APIs after the first visit. A stale download
   // must never reopen an editor over a new route, session or project.
   for (const [name, entryPoint] of Object.entries({
-    desk:"eternityxDesk", images:"eternityxImages", control:"agentConsole", agent:"openCurator",
+    guide:"eternityxGuide", desk:"eternityxDesk", images:"eternityxImages", control:"agentConsole", agent:"openCurator",
   })) {
     const open = async (...args) => {
       if (!store || !token) return;
@@ -91,7 +103,7 @@ const workspace = (() => {
       const live = () => request === navigation && session === token &&
         store?.project === project && store?.user === user;
       try {
-        await loadPart(name);
+        await (name === "guide" ? loadGuide() : loadPart(name));
         if (window[entryPoint] === open) throw new Error("无法打开组件");
       } catch {
         if (!live()) return;
@@ -127,11 +139,14 @@ const workspace = (() => {
     // An explicit link always wins. New accounts have no saved memory view.
     const preferred = store.prefs.view;
     lastView = preferred === 0 ? "map" : "list";
-    const start = pending || (Number.isInteger(preferred) && memory[preferred]) || "home";
+    const explicit = requested;
+    requested = null;
+    const offer = !store.sharedOnly && store.guideAllowed && (explicit || (!pending && store.guide?.state === "active"));
+    const start = offer ? "guide" : pending || (Number.isInteger(preferred) && memory[preferred]) || "home";
     pending = "";
     current = "";
-    history.replaceState(null, "", "#" + start);
-    navigate(start);
+    history.replaceState(null, "", location.pathname + "#" + start);
+    navigate(start, explicit);
   }
   function menu(open = !$("#shell")?.classList.contains("expanded")) {
     const shell = $("#shell");
@@ -228,6 +243,17 @@ const workspace = (() => {
         $("#mdPalette").hidden = true;
       }
     }
+    const resume = current !== "guide" && !store.sharedOnly && store.guide?.state === "active";
+    let guide = header.querySelector(".guide-return");
+    if (resume && !guide) {
+      guide = document.createElement("button");
+      guide.type = "button";
+      guide.className = "guide-return";
+      guide.dataset.cmd = "route guide";
+      header.querySelector(".fill").after(guide);
+    }
+    if (resume) guide.textContent = "继续引导 " + store.guide.step + "/7";
+    else guide?.remove();
     if (header.routeId !== id) {
       header.routeId = id;
       document.title = (window.eternityxSettings.category(current) || label) + " · EternityX Studio";
@@ -271,7 +297,8 @@ const workspace = (() => {
       current = key;
       $("#mdPalette")?.hidePopover?.();
       if (location.hash !== "#" + key) {
-        if (history.state?.studioLayer) history.replaceState(null, "", "#" + key);
+        if (history.state?.studioLayer || (location.hash === "#guide" && store.guide?.state !== "active"))
+          history.replaceState(null, "", "#" + key);
         else history.pushState(null, "", "#" + key);
       }
     }
@@ -304,7 +331,7 @@ const workspace = (() => {
     page().hidden = true;
     $("#memory").hidden = false;
   }
-  function navigate(key) {
+  function navigate(key, guideStep) {
     ++navigation;
     if (!store || !entry(key)) return;
     if (modal.open) modal.close();
@@ -316,6 +343,7 @@ const workspace = (() => {
     if (key === "images") return window.eternityxImages();
     if (key === "projects") return dossierDialog();
     if (key === "clients") return clients();
+    if (key === "guide") return !store.guideAllowed || store.sharedOnly ? dashboard() : window.eternityxGuide(guideStep);
     if (key === "spaces") return window.eternityxSettings.spaces();
     if (key === "account") return window.eternityxSettings.account();
     if (key === "curator") return openCurator();
@@ -328,6 +356,7 @@ const workspace = (() => {
   function escape() {
     if ("showPopover" in HTMLElement.prototype && $("#mdPalette")?.matches(":popover-open")) return;
     if ($("#shell")?.classList.contains("expanded")) menu(false);
+    else if (current === "guide") document.querySelector("#firstRun [data-guide=later]")?.click();
     else if (opened || lookupDetail()) dismiss();
     else if (current === "private" || (privacyDetail && current === privacyDetail)) navigate("privacy");
     else if (spacePages.includes(current)) navigate("spaces");
@@ -727,6 +756,7 @@ const workspace = (() => {
   }
   return {
     clientDetails,
+    palettes, usePalette,
     prepare,
     init,
     initial,

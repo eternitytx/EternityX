@@ -13,7 +13,7 @@ async function exercise(browser, width) {
     kind:"fact", status:"active", revision:1, scope:"private", owner:"demo",
     client:"Studio", updated:"2026-04-02T12:00:00Z", related:[],
   }));
-  const state = {user:"demo", project:"synthetic", version:"v1", protection_epoch:"a".repeat(64),
+  const state = {user:"demo", project:"synthetic", version:"v1", graph_version:"content1", protection_epoch:"a".repeat(64),
     prefs:{theme:"a", mode:"dark", view:1}, clients:[], calls:[], notes};
   let searches = 0;
   await page.route("**/*", r => {
@@ -27,6 +27,7 @@ async function exercise(browser, width) {
       return r.fulfill({json:{version:state.version,protection_epoch:state.protection_epoch}});
     if (p === "/studio/search") {
       searches++;
+      state.version = "call-" + searches; // The call itself advances activity.
       return r.fulfill({json:{items:[notes[0], {...notes[1],authorized:false}, {...notes[2],revision:0}]}});
     }
     return r.fulfill({json:{}});

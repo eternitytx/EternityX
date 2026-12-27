@@ -1,0 +1,118 @@
+/* The Studio shell keeps the same focus and session boundaries while the
+   full-page guide is open. Dialogs remain in the browser's top layer. */
+#shell:has(#firstRun) > :not(#page) { display:none; }
+#shell #page:has(#firstRun) { position:fixed; inset:0; width:auto; height:auto; margin:0; padding:0; overflow:auto; background:var(--bg); }
+#firstRun { grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere; min-height:100%; display:grid; align-items:center; color:var(--text); }
+#firstRun .fg-wrap { width:min(1120px,96%); margin:auto; padding:clamp(12px,3vw,38px); min-width:0; }
+#firstRun :is(.fg-top,.fg-top>div,.fg-meter,.fg-line,.fg-steps,.fg-intro,.fg-cli,.fg-switch,.fg-colors) { display:flex; align-items:center; gap:10px; }
+#firstRun .fg-top { justify-content:space-between; padding:0 6px 20px; }
+#firstRun .brand { display:flex; width:auto; min-width:0; margin:0; padding:0; }
+#firstRun .brand .mark { width:48px; }
+#firstRun button { min-height:44px; border-radius:32px; padding:9px 16px; line-height:1.4; font-size:15px; gap:6px; color:var(--accent); }
+#firstRun button:hover { background:var(--container); color:var(--on-container); }
+#firstRun :is(button,input):focus-visible,#firstRun label:has(input:focus-visible) { outline:3px solid var(--accent); outline-offset:3px; }
+#firstRun .fg-stage { display:grid; grid-template-columns: minmax(0, .86fr) minmax(0,1.14fr); background:var(--panel); padding:12px; border-radius:44px; }
+#firstRun .fg-poster {
+  --ink:var(--accent);
+  position:relative; min-height:480px; isolation:isolate; display:grid; align-content:center;
+  background:color-mix(in srgb,var(--ink) 14%,var(--panel)); border-radius:34px; overflow:hidden; color:var(--ink);
+}
+#firstRun .fg-orbit { width:80%; aspect-ratio:1; margin:auto; position:relative; display:grid; place-items:center; }
+#firstRun .fg-orbit i { position:absolute; width:106%; height:49%; border:2px solid currentColor; opacity:.58; border-radius:50%; transform:rotate(var(--angle)); }
+#firstRun .fg-orbit i:nth-child(1) { --angle:28deg; }
+#firstRun .fg-orbit i:nth-child(2) { --angle:-28deg; }
+#firstRun .fg-orbit i:nth-child(3) { --angle:90deg; opacity:.26; }
+#firstRun .fg-orbit i::before { content:""; position:absolute; background:currentColor; width:18px; aspect-ratio:1; border-radius:50%; top:7.5%; left:18%; }
+#firstRun .fg-orbit i:nth-child(2)::before { background:#dd8a25; width:26px; inset:auto 18% 6% auto; }
+#firstRun .fg-orbit strong { position:relative; width:48%; aspect-ratio:1; background:var(--ink); display:grid; place-items:center; border-radius:50% 50% 25% 50%; color:var(--panel); }
+#firstRun .fg-orbit .ic { width:57%; height:57%; stroke-width:1.45; }
+#firstRun[data-step=appearance] .fg-orbit strong,#firstRun[data-step=agent] .fg-orbit strong { border-radius:30%; }
+#firstRun[data-step=identity] .fg-orbit strong,#firstRun[data-step=policy] .fg-orbit strong { border-radius:24% 24% 50% 50%; }
+#firstRun[data-step=memory] .fg-orbit strong { border-radius:50%; }
+#firstRun .fg-sequence { position:absolute; inset:auto 10px 28px; display:flex; justify-content:center; align-items:center; gap:7px; }
+#firstRun .fg-sequence span { font-size:0; background:currentColor; opacity:.35; width:7px; height:7px; border-radius:99px; }
+#firstRun .fg-sequence .current { opacity:1; font-size:15px; width:auto; height:auto; background:none; font-weight:640; margin-inline:6px; }
+#firstRun .fg-main { padding:clamp(22px,4vw,56px); display:flex; flex-direction:column; justify-content:center; min-width:0; overflow-wrap:anywhere; }
+#firstRun .fg-main h1 { margin:28px 0 10px; font-size:clamp(27px,3.2vw,40px); letter-spacing:-.04em; font-weight:620; line-height:1.25; outline:none; }
+#firstRun .fg-main p,#firstRun .fg-intro { color:var(--sub); margin:0; line-height:1.7; font-size:16px; }
+#firstRun .fg-meter { color:var(--accent); gap:18px; font-size:14px; font-weight:580; }
+#firstRun progress { appearance:none; flex:1; min-width:0; height:7px; border:none; background:var(--container); border-radius:10px; accent-color:var(--accent); }
+#firstRun progress::-webkit-progress-bar { border-radius:10px; background:var(--container); }
+#firstRun progress::-webkit-progress-value { border-radius:10px; background:var(--accent); }
+#firstRun .fg-options { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; margin-block:24px 10px; }
+#firstRun .fg-intro .ic { color:var(--accent); width:25px; height:25px; flex:none; }
+#firstRun .fg-line { justify-content:space-between; border-bottom:1px solid var(--line); padding:6px 0 10px; }
+#firstRun .fg-line > span { color:var(--sub); flex:none; }
+#firstRun .fg-line strong { font-size:16px; text-align:end; }
+#firstRun .fg-link { background:var(--soft); display:flex; gap:12px; align-items:center; justify-content:flex-start; text-align:left; border-radius:18px; padding:16px; width:100%; white-space:normal; }
+#firstRun .fg-link > span { min-width:0; flex:1; }
+#firstRun .fg-link strong { display:block; font-size:16px; color:var(--text); }
+#firstRun .fg-link small,#firstRun .fg-connect small { color:var(--sub); display:block; margin-top:3px; font-size:14px; line-height:1.55; }
+#firstRun .fg-link .ic { flex:none; }
+#firstRun .fg-steps { margin-top:auto; padding-top:20px; gap:5px; flex-wrap:wrap; }
+#firstRun .fg-steps > div { flex:1; }
+#firstRun .fg-steps .primary { color:var(--panel); background:var(--accent); display:flex; flex-direction:row-reverse; justify-content:center; min-height:52px; padding-inline:23px; }
+#firstRun .fg-alert:not(:empty) { margin-top:10px; color:var(--text); }
+#firstRun fieldset { min-width:0; padding:0; margin:0 0 16px; border:0; }
+#firstRun legend { color:var(--sub); margin-bottom:9px; font-size:15px; }
+#firstRun .fg-colors { justify-content:space-between; gap:6px; flex-wrap:wrap; }
+@media(max-width:370px) {
+  #firstRun .fg-colors { display:grid; grid-template-columns:repeat(3,1fr); }
+}
+#firstRun .fg-colors label { min-width:44px; position:relative; cursor:pointer; font-size:13px; display:grid; justify-items:center; gap:5px; }
+#firstRun .fg-colors input { position:absolute; opacity:0; inset:0; width:100%; height:100%; cursor:pointer; }
+#firstRun .fg-colors span { width:38px; height:38px; border-radius:50%; background:var(--day,var(--accent)); display:grid; place-items:center; }
+#firstRun .fg-colors .ic { opacity:0; color:white; }
+#firstRun .fg-colors input:checked+span { outline:2px solid var(--text); outline-offset:2px; }
+#firstRun .fg-colors input:checked+span .ic { opacity:1; }
+#firstRun .fg-poster[data-preview=light] { --ink:var(--day,#245bb1); --panel:#fcfcff; }
+#firstRun .fg-poster[data-preview=dark] { --ink:var(--night,#adcaff); --panel:#16151d; }
+#firstRun .fg-poster[data-layout=b] .fg-orbit strong { border-radius:12%; }
+#firstRun .fg-switch { gap:4px; }
+#firstRun .fg-switch button { flex:1; background:var(--soft); }
+#firstRun .fg-switch [aria-pressed=true] { background:var(--container); color:var(--on-container); font-weight:650; }
+#firstRun .fg-connect ol { margin:10px 0; padding-left:22px; font-size:15px; line-height:1.6; }
+#firstRun .fg-connect li { margin-block:7px; }
+#firstRun .fg-cli { border-radius:16px; padding:4px 8px 4px 15px; background:var(--soft); justify-content:space-between; }
+#firstRun .fg-cli code { min-width:0; white-space:normal; overflow-wrap:anywhere; font-size:14px; }
+#firstRun .fg-cli button { flex:none; }
+@media (prefers-reduced-motion:no-preference) {
+  #firstRun .fg-main { animation:fg-show .34s cubic-bezier(.2,0,0,1); }
+  #firstRun .fg-orbit strong { animation:fg-arrive .6s cubic-bezier(.2,1.4,.4,1); }
+  #firstRun .fg-orbit i { animation:fg-spin .74s cubic-bezier(.18,.95,.3,1); }
+  #firstRun :is(button,.fg-poster,.fg-orbit strong) { transition:background .25s,border-radius .28s,transform .2s; }
+  #firstRun button:active { transform:scale(.96); }
+}
+@keyframes fg-show { from { opacity:0; transform:translateY(12px); } }
+@keyframes fg-spin { from { opacity:0; transform:rotate(calc(var(--angle) - 35deg)) scale(.72); } }
+@keyframes fg-arrive { from { opacity:0; transform:scale(.6) rotate(-12deg); } }
+@media(min-width:781px) and (max-height:880px) {
+  #firstRun .fg-wrap { padding-block:14px; }
+  #firstRun .fg-main { padding-block:26px; }
+  #firstRun .fg-main h1 { margin-top:18px; }
+  #firstRun .fg-options { margin-top:16px; }
+  #firstRun .fg-steps { padding-top:12px; }
+  #firstRun .fg-top { padding-bottom:12px; }
+}
+@media(max-width:780px) {
+  #firstRun .fg-wrap { width:100%; padding:14px; }
+  #firstRun .fg-top { gap:4px; padding:0 0 12px; }
+  #firstRun .fg-top button { font-size:14px; padding-inline:8px; }
+  #firstRun .fg-top>div { gap:0; }
+  #firstRun .fg-stage { grid-template-columns:minmax(0,1fr); padding:7px; border-radius:30px; }
+  #firstRun .fg-poster { min-height:0; height:clamp(105px,19vh,170px); border-radius:24px; }
+  #firstRun .fg-orbit { width:min(70%,clamp(155px,26vh,215px)); height:auto; }
+  #firstRun .fg-sequence { display:none; }
+  #firstRun .fg-main { padding:20px 14px 12px; }
+  #firstRun .fg-main h1 { margin-top:18px; }
+  #firstRun .fg-options { margin-top:15px; }
+  #firstRun .fg-steps { padding-top:10px; }
+  #firstRun .fg-switch button { white-space:nowrap; padding-inline:4px; font-size:14px; }
+  #firstRun .fg-steps button { padding-inline:9px; font-size:14px; }
+  #firstRun .fg-steps .primary { padding-inline:15px; min-height:46px; }
+  #firstRun .fg-steps button:not(.primary) .ic { display:none; }
+}
+@media(max-width:500px) {
+  #firstRun .brand > :not(.mark) { display:none; }
+  #firstRun .brand .mark { width:42px; }
+}
