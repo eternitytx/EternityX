@@ -37,9 +37,9 @@ eternityx_https_probe() {
   print -r -- "$label  $code"
 }
 eternityx_https_probe / 200
-grep -q 'EternityX Studio' "$dir/result" || { print "登录页不匹配"; exit 1; }
+grep -q 'EternityX Memory' "$dir/result" || { print "登录页不匹配"; exit 1; }
 eternityx_https_probe / 200 bare-host
-grep -q 'EternityX Studio' "$dir/result" || { print "请检查代理传给 EternityX 的域名和端口"; exit 1; }
+grep -q 'EternityX Memory' "$dir/result" || { print "请检查代理传给 EternityX 的域名和端口"; exit 1; }
 eternityx_https_probe /day.png 200
 eternityx_https_probe /night.png 200
 eternityx_https_probe /app.js 200

@@ -124,7 +124,7 @@ const workspace = (() => {
     ++homeRequest;
     lastView = "list";
     current = pending = previousMemory = privacyDetail = "";
-    document.title = "EternityX Studio · 永恒记忆";
+    document.title = "EternityX Memory · 永恒记忆";
     $("#app").replaceChildren();
   }
   function initial(fragment) {
@@ -256,7 +256,7 @@ const workspace = (() => {
     else guide?.remove();
     if (header.routeId !== id) {
       header.routeId = id;
-      document.title = (window.eternityxSettings.category(current) || label) + " · EternityX Studio";
+      document.title = (window.eternityxSettings.category(current) || label) + " · EternityX Memory";
       header.querySelector(".ws-label").lastChild.textContent = label;
     }
     const identity = JSON.stringify([store.user, store.project, !!store.sharedOnly]);

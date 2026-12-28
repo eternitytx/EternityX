@@ -192,7 +192,7 @@ def _pair(url, key, payload, show_pin=None):
     if show_pin is not None:
         show_pin(pin)
     else:
-        print(f"请在原 EternityX Studio 核对账号、空间和设备，输入确认码 {pin}。", file=sys.stderr, flush=True)
+        print(f"请在原 EternityX Memory 核对账号、空间和设备，输入确认码 {pin}。", file=sys.stderr, flush=True)
     deadline = time.monotonic() + 600
     while time.monotonic() < deadline:
         time.sleep(2)

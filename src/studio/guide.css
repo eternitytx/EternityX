@@ -33,6 +33,7 @@
 #firstRun .fg-sequence span { font-size:0; background:currentColor; opacity:.35; width:7px; height:7px; border-radius:99px; }
 #firstRun .fg-sequence .current { opacity:1; font-size:15px; width:auto; height:auto; background:none; font-weight:640; margin-inline:6px; }
 #firstRun .fg-main { padding:clamp(22px,4vw,56px); display:flex; flex-direction:column; justify-content:center; min-width:0; overflow-wrap:anywhere; }
+#firstRun .fg-main h1 span { display:block; margin-top:5px; font-size:clamp(23px,4.4vw,40px); }
 #firstRun .fg-main h1 { margin:28px 0 10px; font-size:clamp(27px,3.2vw,40px); letter-spacing:-.04em; font-weight:620; line-height:1.25; outline:none; }
 #firstRun .fg-main p,#firstRun .fg-intro { color:var(--sub); margin:0; line-height:1.7; font-size:16px; }
 #firstRun .fg-meter { color:var(--accent); gap:18px; font-size:14px; font-weight:580; }
@@ -105,6 +106,7 @@
   #firstRun .fg-sequence { display:none; }
   #firstRun .fg-main { padding:20px 14px 12px; }
   #firstRun .fg-main h1 { margin-top:18px; }
+  #firstRun .fg-main h1 span { font-size:clamp(23px,6.7vw,36px); }
   #firstRun .fg-options { margin-top:15px; }
   #firstRun .fg-steps { padding-top:10px; }
   #firstRun .fg-switch button { white-space:nowrap; padding-inline:4px; font-size:14px; }

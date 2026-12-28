@@ -13,7 +13,7 @@ def setup(args):
     import shutil
 
     parser = argparse.ArgumentParser(prog="etxm setup", allow_abbrev=False,
-        description="继续本机 Studio 使用引导。不会自动开启采集、共享或模型外发。")
+        description="继续本机 EternityX Memory 使用引导。不会自动开启采集、共享或模型外发。")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--step", choices=("resume", *STEPS), default="resume", help="直接进入指定步骤")
     group.add_argument("--json", action="store_true", help="输出给 AI / 脚本的静态配置说明，不涉及账号和凭据")
@@ -26,7 +26,7 @@ def setup(args):
                        "permissions": "etxm setup --step policy"},
             "pair": {name: "etxm setup --agent " + name for name in ("codex", "hermes")},
             "requires_user_confirmation": ["pair", "capture", "sharing", "external_models"],
-            "secrets": "Enter only in Studio or the client pairing UI. Never use chat or command arguments.",
+            "secrets": "Enter only in EternityX Memory or the client pairing UI. Never use chat or command arguments.",
         }))
         return
     if options.agent == "codex":

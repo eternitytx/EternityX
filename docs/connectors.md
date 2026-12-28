@@ -306,7 +306,7 @@ Node 示例使用 `await client.search(query, "library")` 和 `await client.read
 
 ## etxm
 
-EternityX Memory（永恒记忆）使用 `EternityX` 作为目录名，管理界面为 EternityX Studio。同步插件为 EternityX Memory Sync。
+EternityX Memory（永恒记忆）的默认目录名为 `EternityX`，同步插件为 EternityX Memory Sync。
 
 - 新设备默认使用 `~/.etxm/`。已有 `~/.eternityx/` 时沿用原目录。两个目录同时存在时停止配对，避免混用身份。
 - 新安装使用 `bin/etxm`、`bin/etxm-server` 和 `bin/etxm-sync`。在已安装依赖的环境中运行，必要时通过 `ETXM_PYTHON` 指定解释器。

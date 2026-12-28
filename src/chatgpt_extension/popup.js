@@ -36,7 +36,7 @@ function changed() {
   if (blocked) return;
   edited = true;
   consent.checked = false;
-  status("请核对 Studio 地址，再确认开启。");
+  status("请核对 EternityX Memory 地址，再确认开启。");
 }
 address.oninput = () => { code.value = ""; changed(); };
 code.oninput = changed;
@@ -62,7 +62,7 @@ document.addEventListener("paste", event => {
     code.focus();
   } else {
     code.value = "";
-    status("请从 Studio 复制一组配对信息，或分别粘贴 HTTPS 地址和同步码。");
+    status("请从 EternityX Memory 复制一组配对信息，或分别粘贴 HTTPS 地址和同步码。");
   }
 });
 

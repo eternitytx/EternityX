@@ -121,7 +121,7 @@ private func openPage(_ code: String? = nil) throws {
         address?.fragment = "setup=" + code
     }
     guard let url = address?.url, NSWorkspace.shared.open(url) else { throw Failure.invalid }
-    print("已向浏览器发送 EternityX Studio 地址。请核对域名后继续。")
+    print("已向浏览器发送 EternityX Memory 地址。请核对域名后继续。")
 }
 
 @MainActor
@@ -130,7 +130,7 @@ private func showCode(_ code: String) {
     app.setActivationPolicy(.accessory)
     app.activate(ignoringOtherApps: true)
     let box = NSAlert()
-    box.messageText = "EternityX Studio 首次设置码"
+    box.messageText = "EternityX Memory 首次设置码"
     box.informativeText = "请在 \(origin) 输入下方数字。仅限本人设置口令，10 分钟内有效，只能使用一次。"
     let text = stride(from: 0, to: 12, by: 4).map { String(code.dropFirst($0).prefix(4)) }.joined(separator: " ")
     let label = NSTextField(labelWithString: text)

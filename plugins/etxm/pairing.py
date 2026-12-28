@@ -231,7 +231,7 @@ def setup_server(profile, *, short=False):
                     msg = "已配对。请打开新对话加载记忆工具。"
                 else:
                     launch(profile, Path(args["workspace"]))
-                    msg = "请在本机浏览器完成配对，返回原 Studio 核对设备并确认。不要在对话中发送任何码。完成后打开新对话。"
+                    msg = "请在本机浏览器完成配对，返回原 EternityX Memory 核对设备并确认。不要在对话中发送任何码。完成后打开新对话。"
                 result = dict(content=[dict(type="text", text=msg)])
             else:
                 wire._send(dict(jsonrpc="2.0", id=uid, error=dict(code=-32601, message="Method not found")))

@@ -2155,7 +2155,7 @@ window.eternityxAutomation = (() => {
     if (!readable) return '<p>原文已更改或暂不可见，请刷新核对。</p>';
     const row = d.learning.items.find(r => r.id === ref.source_event && r.note === ref.note);
     const origin = row ? source(row) :
-      text({ writer: "客户端写入", studio: "Studio 录入", system: "系统记录", historical: "历史记录",
+      text({ writer: "客户端写入", studio: "网页录入", system: "系统记录", historical: "历史记录",
         learning: "自动学习" }, ref.source, "未知来源");
     return `<div class="au-evidence">
       <div class="dk-row"><strong>${esc(entry.title)} · v${count(ref.revision)}</strong>

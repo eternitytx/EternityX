@@ -1,6 +1,8 @@
 "use strict";
 const $ = (s) => document.querySelector(s);
 const modal = $("#modal");
+// Retain the original source ID for audit, authentication and legacy searches.
+const sourceLabel = client => client === "Studio" ? "EternityX Memory" : client;
 const esc = (x) =>
   String(x ?? "").replace(
     /[&<>"']/g,
@@ -305,7 +307,7 @@ function memberReceipt(result) {
     e.currentTarget.textContent = reveal ? "隐藏" : "显示";
   };
   $("#copy-recovery").onclick = () => copyApi(
-    "EternityX Studio\n账号：" + result.user + "\n恢复码：" + result.recovery, $(".entry-footnote"),
+    "EternityX Memory\n账号：" + result.user + "\n恢复码：" + result.recovery, $(".entry-footnote"),
     "已复制，请保存到私人密码管理器。");
   $("#member-ready").onclick = () => {
     history.replaceState(null, "", "/#clients");
@@ -392,7 +394,7 @@ function showEntry(mode, info = "") {
       ? "请设置一组不易猜到的口令，所有设备通用。"
       : "登录后管理自己的记忆、设备和密钥。";
     contents =
-      (setup ? `<input class="account-name" name="username" autocomplete="username" aria-label="账户" readonly tabindex="-1" value="EternityX Studio">` : memberName()) +
+      (setup ? `<input class="account-name" name="username" autocomplete="username" aria-label="账户" readonly tabindex="-1" value="EternityX Memory">` : memberName()) +
       passwordField(
         "password",
         setup ? "新管理口令" : "登录口令",
@@ -941,7 +943,7 @@ function setTheme(t) {
 function matchesFilter(n, text) {
   const term = text.trim().toLowerCase();
   if (!term) return true;
-  if (!searchText.has(n)) searchText.set(n, [n.title, n.client, n.owner, n.body].join(" ").toLowerCase());
+  if (!searchText.has(n)) searchText.set(n, [n.title, n.client, sourceLabel(n.client), n.owner, n.body].join(" ").toLowerCase());
   return searchText.get(n).includes(term);
 }
 function viewAs(v) {
@@ -1266,7 +1268,7 @@ function selectCategory(kind, key=kind) {
 function categoryRows() {
   const term = categoryQuery.trim().toLowerCase();
   return (branches.selected()?.cards || active()).filter((n) => n.kind === category &&
-    [n.title, n.body, n.client, n.owner].join(" ").toLowerCase().includes(term))
+    [n.title, n.body, n.client, sourceLabel(n.client), n.owner].join(" ").toLowerCase().includes(term))
     .map((n) => item(n, fmt(n.updated))).join("") || '<p class="muted">没有匹配的记忆</p>';
 }
 function eternityxTrace(trace, props) {
@@ -1471,7 +1473,7 @@ function details() {
      ["决定依据", decisionEvidence(n) || n.record?.evidence || "未记录依据"],
      ["决定日期", decisionDate(n)],
    ] : []),
-   ["记录来源", n.client],
+   ["记录来源", sourceLabel(n.client)],
    ["归属", n.owner],
    ["可见范围", scopeName(n)],
    ["更新", fmt(n.updated)],
@@ -1536,7 +1538,7 @@ function updateRows() {
   // Keep matching buttons in place as the query narrows. Newly matching
   // rows are drawn from the same snapshot and inserted in source order.
   if (!feed._entries || !notes.every(n => feed._entries.has(n))) {
-    feed.innerHTML = notes.map(n => `<button class="entry ${n.id === idx ? "on" : ""}" data-cmd="jump ${n.id}">${ico(kindsIcon[n.kind], visualKey(n))}<div><strong>${esc(n.title)}</strong><small>${esc(n.body)}</small><small>${esc(n.client)} · ${scopeName(n)} · ${esc(n.owner)}</small></div><time>${fmt(n.updated)}</time>${I("ChevronRight")}</button>`).join("");
+    feed.innerHTML = notes.map(n => `<button class="entry ${n.id === idx ? "on" : ""}" data-cmd="jump ${n.id}">${ico(kindsIcon[n.kind], visualKey(n))}<div><strong>${esc(n.title)}</strong><small>${esc(n.body)}</small><small>${esc(sourceLabel(n.client))} · ${scopeName(n)} · ${esc(n.owner)}</small></div><time>${fmt(n.updated)}</time>${I("ChevronRight")}</button>`).join("");
     feed._entries = new Map(notes.map((n, i) => [n, feed.children[i]]));
     return;
   }
@@ -1565,7 +1567,7 @@ function audit() {
   return `<div class="feed">${store.calls.map((c) => `<button class="entry ${log === c.id ? "on" : ""}" data-cmd="showCall ${c.id}">${ico(clientIcon(c.client), "c")}<div><strong>${esc(c.client)}</strong><small>${fmt(c.at)} · ${c.trace ? (c.trace.automatic ? "自动" : "检索") + "返回 " + esc(c.trace.returned) + " 条" : c.hits.length + " 条可回看"}</small></div><time>${esc(c.query)}</time>${I("ChevronRight")}</button>`).join("") || empty("还没有检索记录", "从这里搜索一次，或为客户端开通读取权限。", action("检索记忆", "searchDialog", "Search", "action"))}</div>`;
 }
 
-const brand = `<div class="brand">
+const brand = `<div class="brand" role="img" aria-label="EternityX Memory">
   <div class="mark"><svg aria-hidden="true" viewBox="0 0 300 300">
     <g transform="translate(150 150) scale(1)">
     <path d="M44 -40 C77 -91 111 -109 130 -74 C153 -31 106 18 35 14 L34 2 C104 6 133 -37 118 -65 C106 -88 77 -63 44 -40Z" fill="var(--brand-blue)"/>
@@ -1588,7 +1590,7 @@ const brand = `<div class="brand">
     </g>
     </g>
   </svg></div>
-  <div><svg class="wordmark" viewBox="0 0 532 160" role="img" aria-label="EternityX">
+  <div><svg class="wordmark" viewBox="0 0 532 160" aria-hidden="true">
     <title>EternityX</title>
     <g transform="translate(-220 -10) scale(1 1) skewX(0)">
     <g transform="translate(236 35) scale(1 1) skewX(0)">
@@ -1625,14 +1627,14 @@ const brand = `<div class="brand">
     </g>
     </g>
   </svg>
-  <svg class="studio-script" viewBox="0 0 298 125" role="img" aria-label="Studio" fill="var(--brand-ink)">
-    <title>Studio</title>
-    <path d="M68 40 C95 8 53 5 39 24 C23 47 90 54 68 88 C51 115 -7 110 6 81 Q11 70 25 72 C-4 83 19 111 48 95 C83 75 6 61 29 27 C46 1 103 4 81 36 Q73 45 68 40Z"/>
-    <path d="M80 48 H94 L104 26 L117 22 L105 48 H125 L123 52 H103 L87 89 Q83 102 111 77 L114 80 C88 109 66 107 77 84 L92 52 H78Z"/>
-    <path d="M107 81 L122 49 L134 46 L115 88 Q111 104 143 70 L153 49 L165 46 L146 88 Q142 101 168 78 L171 81 Q138 117 134 93 L136 87 C111 114 95 102 107 81Z"/>
-    <path fill-rule="evenodd" d="M204 53 L221 14 L234 10 L200 88 Q196 102 222 78 L225 81 Q194 116 188 94 L189 89 C168 115 151 100 164 72 C174 51 195 40 204 53Z M201 59 C191 41 164 89 176 94 Q188 96 201 59Z"/>
-    <path d="M215 84 L231 49 L243 46 L225 87 Q220 103 246 78 L249 81 C227 108 204 109 215 84Z M237 33 Q239 24 247 26 Q254 29 247 36 Q236 43 237 33Z"/>
-    <path fill-rule="evenodd" d="M282 68 C274 98 237 116 238 87 C239 60 276 33 283 56 L284 64 Q289 65 297 57 Q293 70 282 68Z M276 68 Q266 65 274 55 C259 48 239 102 256 94 Q269 88 276 68Z"/>
+  <svg class="memory-script" viewBox="-4 -18 410 160" aria-hidden="true" fill="var(--brand-ink)">
+    <title>Memory</title>
+    <path d="M8 36 C-1 7 50 -2 65 8 L51 74 L105 7 L120 5 L91 77 Q84 97 111 69 L114 72 C91 101 68 97 79 71 L103 16 L44 91 L38 92 L49 20 Q31 77 18 89 C9 98 -6 93 4 83 C17 90 32 55 47 12 Q21 9 14 25 Q12 31 18 34 C26 30 22 46 8 36Z"/>
+    <path fill-rule="evenodd" transform="translate(11 0)" d="M105 70 C97 92 119 89 137 68 L139 71 C113 106 79 94 96 61 C111 32 145 34 131 55 Q124 66 105 70Z M106 66 C129 60 135 34 120 47 Q112 53 106 66Z"/>
+    <path d="M147 57 C165 31 179 38 169 60 C191 30 211 36 199 60 C222 29 242 36 230 60 L221 80 C218 88 228 85 240 70 L242 73 C225 97 200 98 209 77 L220 52 C225 39 202 54 193 77 L188 90 H175 L190 52 C195 39 172 54 163 77 L158 90 H145 L162 49 Q163 43 149 59Z"/>
+    <path fill-rule="evenodd" transform="translate(-6 -7)" d="M282 68 C274 98 237 116 238 87 C239 60 276 33 283 56 L284 64 Q289 65 297 57 Q293 70 282 68Z M276 68 Q266 65 274 55 C259 48 239 102 256 94 Q269 88 276 68Z"/>
+    <path transform="translate(151 0)" d="M133 55 C152 31 164 39 154 59 C169 33 185 36 180 50 C175 60 165 54 170 47 C159 53 151 75 145 90 H132 L148 49 Q148 43 135 57Z"/>
+    <path transform="translate(25 0)" d="M300 73 C312 58 317 39 330 40 Q342 40 334 57 L324 79 C318 96 344 79 359 43 L372 40 L349 95 C336 130 284 127 299 103 Q304 96 321 95 Q298 109 311 115 Q325 121 340 89 L346 76 C326 103 304 97 311 78 L322 53 Q325 42 304 76Z"/>
   </svg></div>
 </div>`;
 function btn(icon, title, act) {
@@ -1842,7 +1844,7 @@ function evidenceCard(n, label, basis = "", status = statuses[n.status]) {
       <dt>阶段</dt><dd>${esc(recordLabel(n.record))}</dd>
       <dt>证据</dt><dd>${esc(n.record.evidence || "未提供")}</dd>
       ${basis}
-      <dt>来源</dt><dd>${esc(n.client)}</dd>
+      <dt>来源</dt><dd>${esc(sourceLabel(n.client))}</dd>
       <dt>记录时间</dt><dd>${dossierTime(n.updated)}</dd>
     </dl></article>`;
 }
@@ -2111,7 +2113,7 @@ function reviewInbox() {
       <h3>${esc(n.title)}</h3>
       ${reason ? `<div class="ri-why"><strong>${check.model ? esc(check.model) : "本地检查"} · ${esc(labels[check.state] || "待复核")}</strong>${Number.isInteger(check.count)?" · "+esc(check.count)+" 条来源":""}${check.contextual?" · 已核对原始上下文":""}<p>${esc(reason)}</p></div>` : ""}
       ${steps ? `<p class="ri-muted">${esc(steps)}</p>` : ""}
-      <small>${esc(n.client)} · ${esc(n.owner)} · ${dossierTime(n.updated)} · v${esc(n.revision)}</small>
+      <small>${esc(sourceLabel(n.client))} · ${esc(n.owner)} · ${dossierTime(n.updated)} · v${esc(n.revision)}</small>
       <p class="bodycopy">${esc(n.body)}</p>
       ${privateRecord(n) ? `<p>主题 · ${esc(n.record.topic)}　分支 · ${esc(n.record.branch || "未指定")}</p><p>证据 · ${esc(n.record.evidence || "未提供")}</p>` : ""}
       <h4>已有记忆</h4>
@@ -2417,7 +2419,7 @@ async function reviews(id, message = "") {
       await refresh();
       if (visible()) reviews(undefined, done);
     } catch {
-      if (visible()) problem(done + "记忆列表刷新失败，请刷新 Studio。");
+      if (visible()) problem(done + "记忆列表刷新失败，请刷新页面。");
     }
   }
 }
@@ -2456,7 +2458,7 @@ function milestoneList(rows, branch, asOf) {
           <dl>
             <dt>证据</dt><dd>${esc(n.record.evidence || "未提供")}</dd>
             <dt>分支</dt><dd>${esc(n.record.branch || "未指定")}</dd>
-            <dt>来源</dt><dd>${esc(n.client)} · v${esc(n.revision)}</dd>
+            <dt>来源</dt><dd>${esc(sourceLabel(n.client))} · v${esc(n.revision)}</dd>
           </dl>
           ${asOf ? "" : action("打开记忆", "openRecord " + n.id, "ChevronRight", "action")}
         </article>`,
@@ -2618,7 +2620,7 @@ function projectHandover(group,branch) {
   const at = (id, revision) => !excluded.has(id) && projectNote(id,revision,group.topic,branch);
   const history = n => action(n.title + " · v" + n.revision, "historyFor " + n.id, "History", "action");
   const when = t => Number.isSafeInteger(t) ? " · " + dossierTime(t * 1000) : "";
-  const source = {learning:"自动学习", writer:"客户端写入", studio:"Studio", system:"系统", historical:"存量记录"};
+  const source = {learning:"自动学习", writer:"客户端写入", studio:"管理界面", system:"系统", historical:"存量记录"};
   function entry(item) {
     if (!item || item.branch !== branch || !at(item.id, item.revision) || !item.text || !Array.isArray(item.sources)) return "";
     const refs = item.sources.map(r => (r.branch == null || r.branch === branch) && at(r.id, r.revision));
@@ -2715,7 +2717,7 @@ function linkEvidence(group, link, visibleIds) {
   if (notes.some(n => !n)) return unavailable;
   const html = !visibleIds && notes.length ? `<div class="pd-anchors"><small>关联依据 · ${notes.length} 条</small>
     ${notes.map(n => `<div class="pd-ref">${action(n.title+" · v"+n.revision, "historyFor "+n.id, "History", "action")}
-      <small>${esc(n.client)} · ${dossierTime(n.updated)}</small></div>`).join("")}</div>` : "";
+      <small>${esc(sourceLabel(n.client))} · ${dossierTime(n.updated)}</small></div>`).join("")}</div>` : "";
   return {own, valid:!!own, html};
 }
 
@@ -3072,7 +3074,7 @@ function discoveryPanel(root, onSelect, preferred) {
           <div class="pj-heading"><b>${esc(n.title)}</b><span>${r.changed ? change+" · " : ""}${esc(label(r))}</span></div>
           <p class="bodycopy">${esc(copy.length>220 ? copy.slice(0,220)+"…" : copy)}</p>
           ${children ? `<small class="pj-origin">来源项目 · ${esc([...r.sources].join("、"))}</small>` : ""}
-          <small>${esc(r.reason)} · ${proof ? proof.count+" 条用户消息 · 来源" : "记录"}于 ${date(r)} · ${esc(n.client)}</small>
+          <small>${esc(r.reason)} · ${proof ? proof.count+" 条用户消息 · 来源" : "记录"}于 ${date(r)} · ${esc(sourceLabel(n.client))}</small>
           <div class="pj-source">${history(n,"查看依据")}${r.copies.map(m=>history(m,"同文来源")).join("")}</div></li>`;
       }).join("")}</ol>
       ${rows.length>journeyLimit ? '<button data-more>更多变化 · 余 '+(rows.length-journeyLimit)+' 条</button>' : ""}
@@ -3112,7 +3114,7 @@ function discoveryPanel(root, onSelect, preferred) {
   function handoffPanel(g) {
     if (filter || !Array.isArray(g.handoffs)) return "";
     const key = s => typeof s === "string" ? s.normalize("NFKC").trim().toLowerCase() : "";
-    const sources = {learning:"自动学习", writer:"客户端写入", studio:"Studio 编辑", system:"系统记录"};
+    const sources = {learning:"自动学习", writer:"客户端写入", studio:"网页编辑", system:"系统记录"};
     const rows = g.handoffs.map(h => {
       if (!key(h?.topic) || key(h.topic) !== key(g.topic) || typeof h.branch !== "string" ||
           !["audit", "progress"].includes(h.task) || h.needs_review !== true ||
@@ -3726,7 +3728,7 @@ function edit(id, topic, candidate) {
     }
     if (!visible()) return;
     reviews(id, "草稿已保存。");
-    refresh().catch(() => notice("记忆列表刷新失败，请刷新 Studio。"));
+    refresh().catch(() => notice("记忆列表刷新失败，请刷新页面。"));
   });
 }
 async function persist(payload) {

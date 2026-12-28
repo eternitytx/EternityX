@@ -28,11 +28,11 @@ async function update(path = "/status", data = {}) {
     }
     if (s.state === "failed") {
       el("title").textContent = "未完成配对";
-      el("message").textContent = (s.issued ? "已签发授权，连接校验或本机保存失败。请在 Studio 撤销刚才的设备授权。" :
+      el("message").textContent = (s.issued ? "已签发授权，连接校验或本机保存失败。请在 EternityX Memory 撤销刚才的设备授权。" :
         "请检查服务器地址、网络和配对码有效期。") + "请重新生成配对码，稍后从 Codex 重新连接。";
       return;
     }
-    el("title").textContent = s.pin ? "在原 Studio 输入确认码" : "正在连接";
+    el("title").textContent = s.pin ? "在原 EternityX Memory 输入确认码" : "正在连接";
     el("message").textContent = s.pin ? "请先核对账号、空间和新设备。确认后本页会自动更新。" :
       s.state === "checking" ? "正在核对记忆工具…" : "正在等待服务器响应…";
     setTimeout(() => update(), 1200);

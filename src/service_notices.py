@@ -29,7 +29,7 @@ def _candidates(db, actor, now):
         return
     expires = row[0]
     if expires and expires <= now + 7 * DAY:
-        yield "expiry", str(expires), "当前连接授权将在 7 天内到期，请在 Studio 核对。"
+        yield "expiry", str(expires), "当前连接授权将在 7 天内到期，请在 EternityX Memory 核对。"
     if automation_policy.paired(db, who, uid) and automation_policy.mode(db, who) != "paused":
         latest = sync_policy.VERSION
         report = db.execute("SELECT version FROM sync_versions WHERE client=? AND project=? AND owner=?",

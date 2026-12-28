@@ -18,9 +18,9 @@ from .diagnostics import History
 from .connection import Grant, SECRET, owner, pair, recall_header, request
 
 plugin = Plugin()
-plugin.cli_command("eternityx pair", "Pair this profile with EternityX Studio.",
+plugin.cli_command("eternityx pair", "Pair this profile with EternityX Memory.",
                    arguments=(CliArgument("--workspace", help="Absolute project directory"),))(pair)
-plugin.cli_command("etxm pair", "Pair this profile with EternityX Studio.",
+plugin.cli_command("etxm pair", "Pair this profile with EternityX Memory.",
                    arguments=(CliArgument("--workspace", help="Absolute project directory"),))(pair)
 
 
@@ -35,7 +35,7 @@ def status(ctx, args):
         mode = "off" if not grant.proof else ("allowed" if policy(ctx.services, grant) else "paused by server")
         return CliResult(f"Connected to {grant.project} as {grant.member}. Automatic learning: {mode}.")
     except Exception:
-        return CliResult("Cannot verify the connection. Check the profile, directory and Studio permissions.", 1)
+        return CliResult("Cannot verify the connection. Check the profile, directory and EternityX Memory permissions.", 1)
 
 
 @plugin.cli_command("etxm disconnect", "Remove the local EternityX grant from this profile.")
@@ -46,8 +46,8 @@ def disconnect(ctx, args):
     try:
         ctx.services.secrets.delete(SECRET)
     except Exception:
-        return CliResult("Could not remove the grant. Revoke the device in Studio.", 1)
-    return CliResult("Restart Hermes and revoke the device in Studio to end access on all running sessions.")
+        return CliResult("Could not remove the grant. Revoke the device in EternityX Memory.", 1)
+    return CliResult("Restart Hermes and revoke the device in EternityX Memory to end access on all running sessions.")
 
 
 # One-use permissions, no text or credentials. The key includes the exact grant,

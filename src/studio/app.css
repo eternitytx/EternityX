@@ -2117,12 +2117,12 @@ body.login-page .signin-panel {
 .brand .mark svg { width: 100%; height: auto; }
 .brand .mark + div { display: flex; gap: 3px; align-items: center; }
 .brand .wordmark { width: 101px; }
-.brand .studio-script { width: 54px; }
+.brand .memory-script { width: 78px; }
 #rail .brand { gap: 4px; }
 #rail .brand .mark { width: 50px; height: 50px; }
 #rail .brand .mark + div { flex-direction: column; gap: 0; }
 #rail .brand .wordmark { width: 96px; }
-#rail .brand .studio-script { width: 44px; align-self: flex-end; margin: -4px 4px 0 0; }
+#rail .brand .memory-script { width: 63px; align-self: flex-end; margin: -4px 4px 0 0; }
 @media (forced-colors: active) {
   body .brand, body.dark .brand {
     --brand-ink: CanvasText;

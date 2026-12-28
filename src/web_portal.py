@@ -95,12 +95,12 @@ class WebAccess:
     @classmethod
     def load(cls, settings, root):
         if not isinstance(settings, dict) or set(settings) != {"origin", "proxy"}:
-            raise ValueError("请核对 Studio 反代来源")
+            raise ValueError("请核对 EternityX Memory 反代来源")
         origin = settings["origin"]
         if not isinstance(origin, str) or not re.fullmatch(
             r"https://[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::[0-9]{1,5})?", origin
         ):
-            raise ValueError("Studio 仅接受明确的 HTTPS 域名和端口")
+            raise ValueError("EternityX Memory 仅接受明确的 HTTPS 域名和端口")
         if urlsplit(origin).port == 0:
             raise ValueError("无效端口")
         addr = str(IPv4Address(settings["proxy"]))
@@ -311,7 +311,7 @@ async def browser(gateway, scope, receive, send, peer, headers):
     if "authorization" in headers or "x-api-key" in headers:
         return await reply(401, "请使用独立的管理登录")
     if path not in LOGIN_ROUTES and "cookie" not in headers:
-        return await reply(401, "请先登录 EternityX Studio。")
+        return await reply(401, "请先登录 EternityX Memory。")
     origins = headers.getlist("origin")
     if (
         (origins != [access.origin] and not (method == "GET" and not origins))
@@ -374,7 +374,7 @@ async def browser(gateway, scope, receive, send, peer, headers):
         session = request.cookies.get(COOKIE)
         actor = await run_in_threadpool(access.authenticate, gateway.store, session)
     except PermissionError:
-        return await reply(401, "请先登录 EternityX Studio。")
+        return await reply(401, "请先登录 EternityX Memory。")
     if path == "/studio/session":
         return await JSONResponse({"session": actor["id"]}, headers=WEB_HEADERS)(scope, receive, send)
     if headers.getlist("x-eternityx-session") != [actor["id"]]:

@@ -53,7 +53,7 @@ def launcher(url, folder):
     parsed = urlsplit(url)
     need(parsed.scheme == "https" and parsed.hostname and not parsed.username and not parsed.password
          and parsed.path in ("", "/") and not parsed.query and not parsed.fragment,
-         "请提供不含凭据的 Studio HTTPS 根地址。")
+         "请提供不含凭据的 EternityX Memory HTTPS 根地址。")
     contents = folder / "Contents"
     (contents / "MacOS").mkdir(parents=True)
     info = dict(CFBundleName="EternityX", CFBundleExecutable="EternityX", CFBundlePackageType="APPL",
@@ -107,7 +107,7 @@ def migrate(url, hooks):
         exe = runtime(dest, Path(args[0]).parent)
         if url:
             need(not os.path.lexists(app) and not os.path.lexists(root / "Applications/EternityX.app"),
-                 "已有 Studio 启动器，请保留原应用并省略 --studio。")
+                 "已有 EternityX Memory 启动器，请保留原应用并省略 --studio。")
             launcher(url, dest / "EternityX.app")
         server.update(command=exe, args=["-I", "-B", str(dest / "adapters/mcp_stdio.py"), *args[1:]])
         pattern = rf'(?ms)^\[mcp_servers\.{name}\][ \t]*\n.*?(?=^\[|\Z)'
@@ -142,7 +142,7 @@ def migrate(url, hooks):
 if __name__ == "__main__":
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--studio", help="Optional Studio HTTPS origin for a browser launcher")
+    parser.add_argument("--studio", help="Optional EternityX Memory HTTPS origin for a browser launcher")
     parser.add_argument("--hooks", type=Path, required=True, help="Existing trusted EternityX hooks directory")
     options = parser.parse_args()
     migrate(options.studio, options.hooks)

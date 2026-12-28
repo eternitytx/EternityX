@@ -36,7 +36,7 @@ BRAND_ART = {
     "docs/install-codex.svg": "b832284d482de08ac858224f1b24bfe4bd5ef690d6ef14b7b7a135b8c178467f",
     "docs/eternityx.svg": "bb99a65d2e8add8ebe089ca2d3913ba1a2e70dc4f64948acfa83b6fb0a95769e",
     "docs/eternityx-dark.svg": "22cf190d018d0d5e466449960e8263d438eefdec9fbb5b4b4577624bd5cd3436",
-    "docs/eternityx-studio.png": "2d84d797ddf6c7b246c2559967729672289808e024b812dc847f8d16f4551ce4",
+    "docs/eternityx-studio.png": "dc9e52be71e7edcc3a32da092be48a5788809001a3f4a7183e69134a763eb450",
     "src/studio/day.png": "74da5e85b88c93c277bc7fac70032bf63d5d744dd199ace5802d775ecc89c17e",
     "src/studio/night.png": "f5d17c1456200479cf8d7a8576075f3414ca47b839b1f78aff7fda1c354afaaf",
 }

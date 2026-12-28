@@ -3,7 +3,7 @@
 window.eternityxGuide = function (request) {
   if (!store || !token || !store.guideAllowed || store.sharedOnly) return;
   const steps = [
-    ["welcome","欢迎","Orbit","欢迎使用 EternityX","让常用的 AI 助手记住你的偏好和项目决定。你可以先在本机使用，之后再连接 Agent。"],
+    ["welcome","欢迎","Orbit","欢迎使用 <span>EternityX Memory</span>","让常用的 AI 助手记住你的偏好和项目决定。你可以先在本机使用，之后再连接 Agent。"],
     ["identity","身份","Fingerprint","确认你的记忆空间","这是当前已验证的身份。私人记忆只归这个账号，项目共享需要单独授权。"],
     ["appearance","外观","Shapes","选一个喜欢的样子","布局和明暗模式跟随账号，主题色保存在当前浏览器。"],
     ["models","模型","BrainCircuit","选择 AI 的工作方式","本地向量检索已经可以使用。需要语义审核或更复杂的判断时，再连接模型。"],
@@ -15,7 +15,7 @@ window.eternityxGuide = function (request) {
   let checkpoint = store.guide || {revision:0}, busy = false, agent = "codex";
   const wanted = steps.findIndex(item => item[0] === request);
   let step = wanted >= 0 ? wanted+1 : ["active","later"].includes(checkpoint.state) ? checkpoint.step : 1;
-  workspace.mount("guide", "使用引导", '<section id="firstRun" aria-label="Studio 使用引导"></section>', true);
+  workspace.mount("guide", "使用引导", '<section id="firstRun" aria-label="EternityX Memory 使用引导"></section>', true);
   const root = $("#firstRun");
   const live = () => root.isConnected && workspace.current === "guide" && token === session &&
     store?.project === project && store.user === user && store.guideAllowed && !store.sharedOnly;
@@ -51,10 +51,10 @@ window.eternityxGuide = function (request) {
     return `<div class="fg-connect"><ol>
       <li>${codex ? '在 Codex 从 GitHub 添加 <code>eternitytx/EternityX</code>，安装 EternityX Memory Sync。' :
         '在支持 SDK 的新 Hermes 配置中安装并启用插件，使用可达的公网 HTTPS 服务。已有原生接入请保持原配置。'}</li>
-      <li>打开设备页，点「配对 Agent」。在客户端输入地址和一次性配对码，10 分钟内回 Studio 核对设备和六位确认码。</li>
+      <li>打开设备页，点「配对 Agent」。在客户端输入地址和一次性配对码，10 分钟内回 EternityX Memory 核对设备和六位确认码。</li>
       <li>${codex ? '在 /hooks 中检查并信任需要的钩子，打开新对话验证召回。' : '运行 hermes etxm status 检查连接，新会话中验证召回。'}</li>
       </ol><div class="fg-cli"><code>${command}</code>${button("copy","复制命令")}</div>
-      <small>${codex ? '在已安装 etxm 的终端运行，或在插件里说「连接我的 EternityX」。' : '命令在要接入的项目目录执行。'}</small></div>`;
+      <small>${codex ? '在已安装 etxm 的终端运行，或在插件里说「连接我的 EternityX Memory」。' : '命令在要接入的项目目录执行。'}</small></div>`;
   }
   function body() {
     switch(step) {
@@ -130,7 +130,7 @@ window.eternityxGuide = function (request) {
           <div class="fg-options">${body()}</div><div class="fg-alert" role="status"></div>
           <div class="fg-steps">${step>1?button("back","上一步","ArrowLeft"):""}<div></div>
           ${step>=3 && !last?button("skip","跳过"):""}
-          ${button("next",last?"进入 Studio":step===1?"开始设置":step===3?"应用并继续":step===2?"确认并继续":"下一步",last?"Check":"ArrowRight","primary")}</div>
+          ${button("next",last?"进入工作区":step===1?"开始设置":step===3?"应用并继续":step===2?"确认并继续":"下一步",last?"Check":"ArrowRight","primary")}</div>
         </div>
       </div></div>`;
     markAgent();

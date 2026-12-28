@@ -699,20 +699,20 @@ def main():
         Store(HOME, Encoder(MODEL)).reindex(True)
         return
     if a.command == "setup" and not (HOME / "eternityx.sqlite").is_file():
-        p.error("请先启动本机服务并用原有方式首次登录 Studio。")
+        p.error("请先启动本机服务并用原有方式首次登录 EternityX Memory。")
     if a.command == "setup" and HOME == runtime_config.root() / "data":
         lock = runtime_config.profile() / "startup.lock"
         if lock.is_file() and "ETERNITYX_INSTANCE" not in os.environ:
             instance = lock.read_text().strip()
             if not instance:
-                p.error("请先启动本机 Studio。")
+                p.error("请先启动本机 EternityX Memory。")
             os.environ["ETERNITYX_INSTANCE"] = instance
     store = Store(HOME, None)
     if a.command == "setup":
         try:
             open_studio(store, a.user, a.project, PORT, guide=a.step)
         except (OSError, RuntimeError, ValueError, PermissionError):
-            p.error("无法连接当前空间。请先通过原启动器打开 Studio，核对身份、资料目录和端口。")
+            p.error("无法连接当前空间。请先通过原启动器打开 EternityX Memory，核对身份、资料目录和端口。")
     elif a.command in ("open", "ticket"):
         open_studio(store, a.user, a.project, PORT, a.command == "open")
     elif not a.out:

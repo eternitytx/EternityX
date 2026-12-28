@@ -1,4 +1,4 @@
-"""Interactive local setup for a dedicated credential downloaded from Studio."""
+"""Interactive local setup for a dedicated credential downloaded from EternityX Memory."""
 
 import asyncio
 import os
@@ -16,7 +16,7 @@ CLIENTS = Path.home() / "Library/Application Support/EternityX Clients"
 
 def select_path(folder=False):
     prompt = (
-        "选择此 Codex 连接器唯一适用的项目目录" if folder else "选择从 EternityX Studio 下载的 eternityx.json"
+        "选择此 Codex 连接器唯一适用的项目目录" if folder else "选择从 EternityX Memory 下载的 eternityx.json"
     )
     script = (
         "POSIX path of (choose " + ("folder" if folder else "file") + ' with prompt "' + prompt + '")'
@@ -57,7 +57,7 @@ def configuration(file, app_url):
     ):
         raise RuntimeError("文件不是当前服务签发的客户端配置")
     if set(data) - {"url", "token", "capture"} or data.get("capture", "off") != "off":
-        raise RuntimeError("请选择 Studio 下载的原始凭证")
+        raise RuntimeError("请选择 EternityX Memory 下载的原始凭证")
     file.chmod(0o600)
     return EternityX(file)
 
@@ -66,14 +66,14 @@ def guided():
     """Never edit a default client, shell profile, trust database, or existing profile."""
     from preview import URL
 
-    print("请先在 Studio 的「接入客户端」中生成并下载专用凭证。")
+    print("请先在 EternityX Memory 的「接入客户端」中生成并下载专用凭证。")
     file = select_path()
     configuration(file, URL)
     print("正在检查 REST、MCP 本地进程和 Streamable HTTP 连接…")
     try:
         rights = asyncio.run(doctor(file))["rest"]
     except Exception:
-        raise RuntimeError("凭证无效或连接检查未通过，请检查 Studio 中的授权") from None
+        raise RuntimeError("凭证无效或连接检查未通过，请检查 EternityX Memory 中的授权") from None
     label = "读写" if rights["access"] == "write" else "只读"
     scope = "含本人记忆" if rights["private"] else "仅项目共享"
     print(f"项目「{rights['project']}」 · {rights['member']} · {rights['client']} · {label} · {scope}")

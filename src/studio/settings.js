@@ -112,7 +112,7 @@ window.eternityxSettings = (() => {
         <details><summary>手动填写</summary><code></code></details>
         <small>5 分钟有效。请勿发到对话中。收起只清除本页显示，未使用的码到期前仍可使用。</small>`;
       const address = server;
-      const text = `Studio 地址：${address}\n一次性同步码：${value}`;
+      const text = `EternityX Memory 地址：${address}\n一次性同步码：${value}`;
       container.querySelector("code").textContent = text;
       const timer = setTimeout(() => {
         clearPin("同步码已过期，请重新生成。");
@@ -153,7 +153,7 @@ window.eternityxSettings = (() => {
         if (!current()) return;
         if (!data.enabled) {
           reset();
-          state.textContent = "请先配置 Studio HTTPS 访问，再刷新授权。";
+          state.textContent = "请先配置 EternityX Memory HTTPS 访问，再刷新授权。";
           return;
         }
         if (!find(".chat-method") || server !== data.origin) {

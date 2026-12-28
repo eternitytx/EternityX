@@ -7,7 +7,7 @@ async function stop(tab) {
   await chrome.storage.session.remove(id(tab));
   if(prior) await chrome.tabs.sendMessage(tab,{op:"disable",session:prior.session},{documentId:prior.doc}).catch(()=>{});
   await chrome.action.setBadgeText({tabId:tab,text:""}).catch(()=>{});
-  return "已停止本机采集，可在 Studio 撤销关联授权。";
+  return "已停止本机采集，可在 EternityX Memory 撤销关联授权。";
 }
 chrome.tabs.onRemoved.addListener(tab=>stop(tab));
 chrome.tabs.onUpdated.addListener((tab,info)=>{
