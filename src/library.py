@@ -4,7 +4,7 @@ import runtime_config
 import json
 import re
 from pathlib import Path
-from ranking import terms
+from ranking import require_reader, terms
 import library_topics
 
 
@@ -113,6 +113,7 @@ def search(
         sort_values = (query, query)
     with store.db() as db:
         db.execute("BEGIN")
+        require_reader(db, c)
         if admin:
             # Order the whole authorized set before grouping and paging. Fetch
             # bodies only for this page, in the same SQLite snapshot.
@@ -189,6 +190,8 @@ def read(store, c, uid, admin=False):
     if admin:
         fields += ",uri,hosts,flags"
     with store.db() as db:
+        db.execute("BEGIN")
+        require_reader(db, c)
         r = db.execute(
             "SELECT " + fields + " FROM sources WHERE id=? AND " + sql, (uid, *args)
         ).fetchone()
@@ -200,6 +203,8 @@ def read(store, c, uid, admin=False):
 def asset(store, c, uid):
     sql, args = eligibility(c, True)
     with store.db() as db:
+        db.execute("BEGIN")
+        require_reader(db, c)
         row = db.execute(
             "SELECT mime,data FROM source_blobs WHERE id=? AND id IN (SELECT id FROM sources WHERE lane='asset' AND "
             + sql
@@ -215,6 +220,8 @@ def provenance(store, c, uid):
     if c["access"] != "studio":
         raise PermissionError("仅作者可查看来源")
     with store.db() as db:
+        db.execute("BEGIN")
+        require_reader(db, c)
         rows = db.execute(
             "SELECT "
             + FIELDS

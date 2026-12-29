@@ -98,6 +98,13 @@ def _local(queue, item):
         if not _live(db, item):
             return
         result, reason = cycle.decision(db, store, item, vector)
+        # A high score for the wording is not evidence of lasting intent.
+        # Keep explicit owner actions and nondelegated installations intact.
+        if result == "apply" and item["op"] in ("confirm", "repeat"):
+            import astra_decisions
+            if (db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='astra_delegation'").fetchone()
+                    and astra_decisions.enabled(db, who)):
+                result, reason = "pending", "已交由授权终审核对本人意图、适用范围和时效"
         if reference and (not records.correction(db, who, reference, item["evidence"], branch=branch)
                           or (item.get("note"), item.get("previous_revision")) !=
                              (reference["note"], reference["revision"])):

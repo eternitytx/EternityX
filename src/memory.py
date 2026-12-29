@@ -639,6 +639,22 @@ class Store:
                     raise ValueError("关联目标不可用")
             existing = None
             idem = p.get("event_id") or None
+            if (not idem and not studio and not meta and not links and not p.get("session")
+                    and c.get("id") and p.get("status") == "draft" and scope == "private"):
+                # Older MCP clients can omit the event ID. Only collapse an
+                # identical, still-pending first revision from the very same
+                # credential. A label, an archive or a former grant cannot match.
+                existing = db.execute("""SELECT n.* FROM notes n
+                    JOIN memory_events e ON e.note=n.id AND e.revision=n.revision
+                    WHERE n.project=? AND n.owner=? AND n.scope='private' AND n.status='draft'
+                      AND n.revision=1 AND n.idem IS NULL AND n.origin='' AND n.related='[]'
+                      AND n.title=? AND n.body=? AND n.kind=? AND e.source='writer' AND e.client=?
+                      AND n.project=e.project AND n.owner=e.owner
+                      AND NOT EXISTS(SELECT 1 FROM project_records WHERE note=n.id)
+                    ORDER BY n.created DESC LIMIT 1""",
+                    (c["project"], c["user"], title, body, kind, c["id"])).fetchone()
+                if existing:
+                    return self.public(existing, c)
             if idem and not old:
                 idem = digest(idem)
                 existing = self._existing_event(db, c, idem, title, body, meta)
@@ -737,6 +753,16 @@ class Store:
 
         return render_context(self.search(c, query, limit, automatic=True, branch=branch, receipt=receipt))
 
+    @contextmanager
+    def _search_transaction(self, trace):
+        queued = time.perf_counter_ns()
+        with self.search_gate:
+            acquired = time.perf_counter_ns()
+            with self.db(True) as db:
+                trace["gate_wait_us"] = (acquired - queued) // 1000
+                trace["db_begin_us"] = (time.perf_counter_ns() - acquired) // 1000
+                yield db
+
     def search(self, c, query, limit=5, automatic=False, *, branch="", receipt=None):
         query = query.strip()
         if not query or len(query) > 2000 or secret(query):
@@ -751,6 +777,8 @@ class Store:
             q = task.embedding[1]
         else:
             q = self.encoder.encode(query)
+        import project_alias
+        alias = project_alias.search_name(self.root, c, query, self.encoder)
         probes = []
         if task and receipt["state"] == "expanded":
             try:
@@ -763,8 +791,9 @@ class Store:
         where, args = self.permission(c)
         # SQLite busy retries can starve another search. Queue locally before
         # BEGIN IMMEDIATE so the ACL snapshot and audit remain atomic.
-        with self.search_gate, self.db(True) as db, local_scan() if automatic else nullcontext():
+        with self._search_transaction(trace) as db, local_scan() if automatic else nullcontext():
             from ranking import bind_reader
+            scope_start = time.perf_counter_ns()
 
             bind_reader(db, c, self.features, self.vectors, self.checked_context)
             if task:
@@ -787,6 +816,7 @@ class Store:
                     allowed[0] + " AND n.id NOT IN (SELECT value FROM json_each(?))",
                     (*allowed[1], json.dumps(hidden)),
                 )
+            trace["scope_us"] = (time.perf_counter_ns() - scope_start) // 1000
             gate = None
             if automatic:
                 from automatic import ContextGate
@@ -829,7 +859,7 @@ class Store:
                 trace["semantic_weight"] = weight
             ranked = rank(
                 db, allowed, query, q, limit, self.encoder.key, self.features, self.vectors,
-                trace=trace, admit=directory or gate, probes=probes, semantic_weight=weight,
+                trace=trace, admit=directory or gate, probes=probes, semantic_weight=weight, alias=alias,
             )
             if optimization:
                 import retrieval_paths
@@ -842,7 +872,7 @@ class Store:
                     check = ContextGate(db, query, standard, checked=self.checked_context)
                     scope = check.plan(base_scope, c, self.encoder, branch=branch)
                     prior = rank(db, scope, query, q, limit, self.encoder.key, self.features, self.vectors,
-                                 trace=standard, admit=check)
+                                 trace=standard, admit=check, alias=alias)
                     if not retrieval_paths.needs_flash(
                             query, standard, [{"similarity": round(r[2], 3)} for r in prior]):
                         gate, ranked, trace = check, prior, standard
@@ -877,7 +907,13 @@ class Store:
             # Store hit references only. Never log raw prompts or tokens.
             audit = [{k: n[k] for k in ("id", "revision", "keyword", "similarity")} for n in hits]
             if automatic:
+                trace["signed_turn"] = bool(task or (receipt and receipt.get("call") == call_id))
                 trace["weak_match"] = bool(len(hits) == 1 and hits[0]["similarity"] < .55)
+                if trace["signed_turn"]:
+                    from lookup_plan import lan_screen
+                    trace["lan_screen"] = lan_screen(query, branch, trace)
+                else:
+                    trace["lan_screen"] = "unverified"
             if task and receipt.get("preflight") and optimization:
                 optimization["ms"] = int((time.monotonic() - receipt["preflight"]) * 1000)
                 optimization["error"] = receipt["state"] in ("timeout", "error")

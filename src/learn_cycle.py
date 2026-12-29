@@ -201,9 +201,26 @@ def _same_branch(item, *rows):
     return branch is not None and all(row and records.branch_of(row) == branch for row in rows)
 
 
-def can_change(db, who, item, current):
+def _late_change(db, who, item, current):
+    # Bind time to the very same revision as the compare-and-swap. An older
+    # observation can arrive after a newer turn without racing a single write.
+    times = db.execute("""SELECT """ + _TIMING + """,
+        CAST(strftime('%s', n.updated) AS INTEGER) AS saved_at
+        FROM notes n LEFT JOIN learn_events e ON e.note=n.id AND e.revision=n.revision
+          AND e.project=n.project AND e.owner=n.owner
+          AND e.status IN ('added','merged','updated','restored','undone')
+        LEFT JOIN learn_history h ON h.note=n.id AND h.revision=n.revision
+        WHERE n.project=? AND n.owner=? AND n.id=? AND n.revision=?""",
+        (*who, current["id"], current["revision"])).fetchall()
+    return not times or any(_earlier(item, row) or
+        (row["learned_at"] is None and (row["saved_at"] is None or item["occurred"] < row["saved_at"]))
+        for row in times)
+
+
+def can_change(db, who, item, current, *, reviewed=False):
     if (not current or current["status"] != "active" or not _same_branch(item, current)
-            or current["revision"] != item["previous_revision"]):
+            or current["revision"] != item["previous_revision"]
+            or (not reviewed and _late_change(db, who, item, current))):
         return False
     return item["action"] == "retire" or (
         item["action"] in ("merge", "update")
@@ -298,6 +315,25 @@ def _repeated(db, who, item):
     return False
 
 
+def refusal(db, who, *fingerprints, origin=None):
+    """Only suppress prior refusals without a verified internal disposition.
+
+    A restore or legacy store may lack provenance. Preserve that protection
+    without attributing an unknown decision to the owner.
+    """
+    for row in db.execute("""SELECT id FROM learn_events WHERE project=? AND owner=?
+            AND status='rejected' AND fingerprint<>''
+            AND fingerprint IN (SELECT value FROM json_each(?)) AND (? IS NULL OR origin=?)""",
+            (*who, json.dumps(fingerprints), origin, origin)):
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='astra_dispositions'").fetchone():
+            return True
+        if not db.execute("""SELECT 1 FROM astra_dispositions WHERE project=? AND owner=?
+                AND lane='learn' AND target=? AND outcome IN ('duplicate','temporary','unsupported','conflict')
+                AND model<>'' AND job<>''""", (*who, row["id"])).fetchone():
+            return True
+    return False
+
+
 def decision(db, store, item, embedding):
     """A proposed change carries an exact revision lock for later review or commit."""
     actor = records.as_actor(item)
@@ -305,18 +341,14 @@ def decision(db, store, item, embedding):
     pref = records.settings(db, who)
     op = item["op"]
     trusted = item["origin"] == "user" and item["channel"] in ("codex", "hermes")
-    # Rejection scrubs the text but retains the scoped fingerprint. Only
-    # deliberate owner actions can reopen an identical rejected inference.
-    if op not in ("remember", "forget", "correct") and db.execute("""
-            SELECT 1 FROM learn_events WHERE project=? AND owner=? AND fingerprint=?
-            AND origin=? AND status='rejected' LIMIT 1""",
-            (*who, item["fingerprint"], item["origin"])).fetchone():
-        return "ignored", "本人已拒绝相同内容"
-    duplicate = db.execute("""SELECT 1 FROM learn_events WHERE project=? AND owner=? AND id<>?
+    if op not in ("remember", "forget", "correct") and refusal(
+            db, who, item["fingerprint"], origin=item["origin"]):
+        return "ignored", "此内容曾被拒绝，如需重新记忆请本人明确说明"
+    duplicates = db.execute("""SELECT * FROM learn_events WHERE project=? AND owner=? AND id<>?
         AND status='pending' AND fingerprint=? AND op=? AND origin=?
-        AND (?=0 OR channel IN ('codex','hermes')) LIMIT 1""",
-        (*who, item["id"], item["fingerprint"], op, item["origin"], trusted)).fetchone()
-    if duplicate:
+        AND (?=0 OR channel IN ('codex','hermes'))""",
+        (*who, item["id"], item["fingerprint"], op, item["origin"], trusted))
+    if any(records.candidate_authorized(db, who, row) for row in duplicates):
         return "ignored", "相同内容已记录"
     # Text can veto a checkout, but cannot confer a branch or select a scope.
     branch = records.branch_of(item)
@@ -464,7 +496,7 @@ def apply(db, store, item, *, reviewed=False):
     if action != "add":
         if not reviewed and evolution.auto_locked(db, who, item["note"], item["previous_revision"]):
             stale("原记忆需要本人核对。")
-        if (not can_change(db, who, item, before)
+        if (not can_change(db, who, item, before, reviewed=reviewed)
                 or evolution.hints(db, records.as_actor(item)).get(before["id"], 1) <= 0):
             stale()
     elif not can_create(db, who, item):

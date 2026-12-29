@@ -86,3 +86,80 @@ def live(db, actor, reference):
         return False
     match = resolve(db, actor, pair[1])
     return bool(match and match[1] == tuple(reference))
+
+
+class SearchName:
+    """Owner-configured spelling change for local ranking only.
+
+    No inferred identity, branch anchor, new history permission or prompt
+    rewrite. A current name stays searchable after a rename.
+    """
+    def __init__(self, actor, name, former, phrase, vector):
+        self.scope = (actor["project"], actor["user"])
+        self.name = normalize(name)
+        self.former = normalize(former)
+        self.old = self._token(self.former)
+        self.new = self._token(self.name)
+        self.phrase, self.vector = phrase, vector
+
+    @staticmethod
+    def _token(label):
+        return re.compile(r"(?<![a-z0-9_])" + re.escape(label) + r"(?![a-z0-9_])", re.I)
+
+    def historical(self, text):
+        return self.old.search(text) and not self.new.search(text)
+
+    def matches(self, row, text):
+        return (row["scope"] == "private" and (row["project"], row["owner"]) == self.scope
+                and self.historical(text))
+
+
+def search_name(root, actor, query, encoder):
+    """Read a bounded local owner manifest. No entries ship with the server."""
+    import json
+    import os
+    import stat
+    if not actor["private"] or "/" in query or len(query) > 512:
+        return None
+    path = root.parent / "config" / "search-names.json"
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as src:
+            meta = os.fstat(fd)
+            if (not stat.S_ISREG(meta.st_mode) or meta.st_uid != os.getuid()
+                    or meta.st_mode & 0o077 or meta.st_size > 16384):
+                return None
+            data = json.loads(src.read(16385))
+    except (OSError, ValueError, RecursionError):
+        return None
+    if not isinstance(data, list) or len(data) > 64:
+        return None
+    matches = set()
+    text = query
+    for record in data:
+        if (not isinstance(record, dict) or record.get("owner") != actor["user"]
+                or record.get("project") != actor["project"]):
+            continue
+        name, old = record.get("name"), record.get("former")
+        if not all(isinstance(x, str) and re.fullmatch(r"[A-Za-z\u3400-\u9fff][A-Za-z0-9 \u3400-\u9fff._-]{1,47}", x)
+                   and x == x.strip() for x in (name, old)):
+            continue
+        token = SearchName._token(normalize(name))
+        found = token.search(text)
+        if found:
+            if SearchName._token(normalize(old)).search(text) or token.search(text, found.end()):
+                return None
+            matches.add((found.start(), found.end(), name, old))
+    if not matches:
+        return None
+    # Prefer a multi-word spelling over its prefix. Disallow conflicting
+    # mappings and any query that spans more than one historical project.
+    start, end, name, old = max(matches, key=lambda x: x[1] - x[0])
+    if any(a != start or b > end or prior != old for a, b, _, prior in matches):
+        return None
+    phrase = text[:start] + old + text[end:]
+    # This is a local alternative only. Never use it as a signed turn.
+    from memory import secret
+    if secret(phrase):
+        return None
+    return SearchName(actor, name, old, phrase, encoder.encode(phrase))

@@ -567,6 +567,7 @@ class ContextGate:
         self.deferred = []
         self.refilling = False
         self.names = ask_routes.named_terms(query, self.words)
+        self.search_alias = None
         trace.update(screen_us=0, low_score=0, restricted=0, unrelated=0, repeated=0)
         trace.update(char_limit=CHAR_LIMIT, token_estimate_limit=TOKEN_ESTIMATE_LIMIT,
                      context_chars=0, context_bytes=0, estimated_tokens=0, over_budget=0,
@@ -1530,6 +1531,15 @@ class ContextGate:
             return "unrelated"
         if self.words and not match:
             common = self.words & ask_routes.signals(quote)
+            alias = self.search_alias
+            if alias and row["scope"] == "private" and (row["project"], row["owner"]) == alias.scope:
+                label = ask_routes.signals(alias.name)
+                if alias.historical(quote):
+                    common.update(label & self.words)
+                # The brand alone is insufficient evidence for a detailed question.
+                if (self.words - label and not common - label and len(self.words - label) >= 4
+                        and not self.priority and similarity < .72):
+                    return "unrelated"
             if self.names - common:
                 return "unrelated"
             if not common and (self.named_resume or similarity < .64):

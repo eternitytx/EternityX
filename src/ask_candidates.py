@@ -11,6 +11,7 @@ import ask_routes as routes
 import agent_tools as tools
 import file_guard
 import ranking
+import project_alias
 
 
 _MAX_REFS = 8
@@ -200,6 +201,8 @@ def candidate_refs(store, actor, question, local_sources, *, limit=8, scoped_rer
             vectors.append(store.encoder.encode(plan.focus))
         extra = [store.encoder.encode(v) for v in variants]
 
+    alias = (project_alias.search_name(store.root, actor, plan.query, store.encoder)
+             if vectors and not p.topic else None)
     with store.search_gate, store.db() as db:
         db.execute("PRAGMA query_only=ON")
         db.execute("BEGIN")
@@ -235,9 +238,9 @@ def candidate_refs(store, actor, question, local_sources, *, limit=8, scoped_rer
             vectors, extra = [], []
         # Retain the original shortlist even if a reformulation is a poor fit.
         minimum = -1. if p.topic and lan else .45
-        passages = routes.semantic(db, store, allowed, vectors, policy, _POOL, minimum=minimum)
-        mixed = routes.mixed(db, store, allowed, plan.query, vectors, policy, _POOL)
-        added = [routes.semantic(db, store, allowed, [v], policy, _POOL) for v in extra]
+        passages, mixed, added = routes.combined(
+            db, store, allowed, plan.query, vectors, policy, _POOL, _POOL,
+            minimum=minimum, extra=extra, alias=alias)
         ids = set(passages).union(mixed, *added)
         overlap = routes.probes(store, words, routes.signals)
         rows = routes.rows(db, allowed, words, ids, topic=bool(p.topic) or len(words) > 64)

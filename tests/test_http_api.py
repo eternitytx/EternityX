@@ -53,6 +53,19 @@ class TestNetwork(unittest.TestCase):
         self.bearer = {"Authorization": "Bearer " + self.private}
         self.api = {"X-API-Key": self.private}
 
+    def test_mcp_core_header_stays_restricted_through_the_gateway(self):
+        from starlette.responses import JSONResponse
+        async def echo(scope, receive, send):
+            values = [v.decode() for k, v in scope["headers"] if k.lower() == b"x-eternityx-toolset"]
+            await JSONResponse(values)(scope, receive, send)
+        self.gateway.app = echo
+        for values, code in ((["core"], 200), (["wide"], 400), (["core", "core"], 400), ([], 200)):
+            headers = list(self.bearer.items()) + [("X-EternityX-Toolset", v) for v in values]
+            response = self.http.post("/mcp", headers=headers, json={})
+            self.assertEqual(response.status_code, code)
+            if code == 200:
+                self.assertEqual(response.json(), values)
+
     def test_startup_context_requires_private_read_grant_and_separates_admin_surface(self):
         for key, code in ((self.read, 200), (self.private, 403), (self.shared, 403), (self.local, 401)):
             r = self.http.post("/v1/context/start", json={}, headers={"X-API-Key": key})

@@ -19,6 +19,7 @@ FIELDS = ("started", "finished", "skipped", "blocked", "identity", "waiting", "q
           "replayed", "accepted", "duplicate", "filtered", "disabled", "expired", "error", "pending")
 _GAUGES = ("waiting", "pending")
 _DETAILS = {
+    "candidate_overflow": None,  # Local count only. Never retain extra snippets.
     # Detail labels stay local. Only fixed aggregates may leave the host.
     "missing_session": "identity", "missing_turn": "identity", "invalid_identifier": "identity",
     "profile_mismatch": "identity", "metadata_absent": "identity", "metadata_unsafe": "identity",

@@ -340,6 +340,24 @@ class LearningTests(TestCase):
         self.assertEqual(self.turn(ACTIVE, occurred_at=int(time.time()) - 4 * 86400)["status"], "ignored")
         self.assertEqual(self.overview()["total"], 0)
 
+    def test_delegated_vote_cannot_override_a_later_observation(self):
+        import learn_cycle
+        self.enable()
+        now = int(time.time())
+        live = self.turn(ACTIVE, occurred_at=now+4)
+        stale = self.turn(UPDATE, self.hermes, occurred_at=now)
+        self.assertEqual(stale["status"], "pending")
+        with self.store.db(True) as db:
+            raw = db.execute("SELECT * FROM learn_events WHERE id=?", (stale["id"],)).fetchone()
+            item = learn_store.open_candidate(db, ("test", "a"), raw) if hasattr(learn_store, "open_candidate") else dict(raw)
+            before = learn_cycle.source(db, ("test", "a"), live["note"])
+            self.assertFalse(learn_cycle.can_change(db, ("test", "a"), item, before))
+            with self.assertRaises(learn_store.Stale):
+                learn_cycle.apply(db, self.store, dict(item))
+        self.assertEqual(self.store.read(self.codex, live["note"])["revision"], 1)
+        self.change("approve", ids=[stale["id"]])
+        self.assertEqual(self.store.read(self.codex, live["note"])["revision"], 2)
+
     def test_out_of_order_cross_host_correction_never_resurrects_the_old_value(self):
         self.enable()
         now = int(time.time())

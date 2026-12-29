@@ -124,6 +124,26 @@ class BridgeActivity(TestCase):
             self.assertIsNone(activity.decode_activity(candidate, verifier))
         self.assertIsNone(activity.decode_activity(report, verifier, now=(int(minute) - 6) * 60))
 
+    def test_candidate_budget_counts_overflow_without_extra_content(self):
+        from adapters.eternityx import learning
+        stats = {}
+        rows = learning.extract("记住，简报默认用中文。记住，目录按日期归档。记住，活动按季度分组。记住，图片保留原稿。", stats=stats)
+        self.assertEqual((len(rows), stats), (3, {"truncated": 1}))
+
+    def test_rate_limit_and_out_of_order_diagnostics(self):
+        from urllib.error import HTTPError
+        from automation_api import _activity_advances
+        initial = dict.fromkeys(activity.FIELDS, 0)
+        earlier = dict(initial, queued=2, pending=2)
+        later = dict(initial, queued=2, accepted=2)
+        self.assertTrue(_activity_advances(earlier, later))
+        self.assertFalse(_activity_advances(later, earlier))
+        self.assertFalse(_activity_advances(later, dict(later, pending=2)))
+        error = HTTPError("http://localhost", 429, "wait", {"Retry-After": "90"}, None)
+        with patch.object(self.api, "request", side_effect=error):
+            retry = delivery._send(self.api, {})
+        self.assertEqual((retry, retry.delay), ("retry", 90))
+
     def test_reconnect_without_a_new_turn_and_recheck_every_upload(self):
         api, calls, delays = self.api, [], []
         now = time.time()

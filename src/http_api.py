@@ -319,6 +319,11 @@ class NetworkAPI:
             keep.add(b"x-eternityx-activity")
         if path == "/v1/context":
             keep.add(b"x-eternityx-turn")
+        if path.rstrip("/") == "/mcp":
+            requested = headers.getlist("x-eternityx-toolset")
+            if requested and requested != ["core"]:
+                return await error(400, "不支持的工具集")
+            keep.add(b"x-eternityx-toolset")
         clean = [(k, v) for k, v in scope["headers"] if k.lower() in keep]
         clean.extend([(b"host", self.host), (b"authorization", b"Bearer " + key.encode())])
         inner = {**scope, "headers": clean, "eternityx_network": True, "eternityx_actor": actor}

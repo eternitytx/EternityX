@@ -297,6 +297,23 @@ def change(db, queue, actor, who, cmd):
     return dict(status="ok")
 
 
+def _activity_advances(before, after):
+    """Order same-minute reports using the signed cumulative counters.
+
+    Pending and waiting are gauges. Their values can fall. An older client
+    without buckets may still report progress, but not undo a newer report.
+    """
+    from adapters.eternityx.activity import FIELDS
+    totals = [key for key in FIELDS if key not in ("pending", "waiting")]
+    if any(after[key] < before.get(key, 0) for key in totals):
+        return False
+    if any(after[key] > before.get(key, 0) for key in totals):
+        return True
+    details, previous = after.get("reasons", {}), before.get("reasons", {})
+    return (all(details.get(k, 0) >= v for k, v in previous.items())
+            and any(v > previous.get(k, 0) for k, v in details.items()))
+
+
 def observe(store, actor, request, *, query=None, items=()):
     """Optional signed host counters. Never fail a normal request or persist the header."""
     values = request.headers.getlist("x-eternityx-activity")
@@ -329,6 +346,9 @@ def observe(store, actor, request, *, query=None, items=()):
                 return
             if query:
                 records.offer_context(db, who, uid, query, items)
+            previous = db.execute("SELECT minute,counts FROM automation_activity WHERE client=?", (uid,)).fetchone()
+            if previous and previous[0] == minute and not _activity_advances(json.loads(previous[1]), counts):
+                return
             db.execute(
                 """INSERT INTO automation_activity VALUES(?,?,?,?)
                 ON CONFLICT(client) DO UPDATE SET minute=excluded.minute,counts=excluded.counts,

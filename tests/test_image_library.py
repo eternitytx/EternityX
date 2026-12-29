@@ -504,11 +504,19 @@ class Gallery(Signals, unittest.TestCase):
         other = self.request("upload", image=features.encode(png(244, 141)))["item"]["id"]
         with self.store.db(True) as db:
             db.execute("UPDATE pictures SET job=? WHERE id=?", (new_id(), other))
+            db.execute("INSERT INTO chatgpt_links(client,purpose,until,generation) VALUES('local','test',1,1)")
+            db.execute("INSERT INTO chatgpt_review_grants VALUES('local','bound')")
+            db.execute("INSERT INTO sync_versions VALUES('local','a','b','test','v1',1)")
+            db.execute("INSERT INTO service_notice_receipts VALUES('local','test','v1',1)")
         snapshots.backup(self.store, self.home / "snap")
         result = snapshots.restore(self.home / "snap", self.home / "restore", Stub())
         self.assertEqual(result["counts"]["pictures"], 2)
         restored = Store(self.home / "restore", Stub())
+        with self.store.db() as db:
+            self.assertIsNotNone(db.execute("SELECT 1 FROM chatgpt_review_grants").fetchone())
         with restored.db() as db:
+            for table in ("chatgpt_links", "chatgpt_review_grants", "sync_versions", "service_notice_receipts"):
+                self.assertIsNone(db.execute("SELECT 1 FROM " + table).fetchone())
             self.assertFalse(
                 db.execute("SELECT 1 FROM pictures WHERE enabled OR job IS NOT NULL").fetchall()
             )

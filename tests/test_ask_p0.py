@@ -68,7 +68,7 @@ class LocalRetrieval(TestCase):
         self.assertFalse(self.run_query("滤镜校验 lens-98 lens-99", **opt)["sources"])
         self.assertFalse(self.run_query("滤镜校验 lens-97", **opt)["sources"])
 
-    def test_zero_weight_excluded_before_both_vector_scans(self):
+    def test_zero_weight_excluded_before_shared_vector_scan(self):
         keep = self.save("温室材料", "使用中空板。")
         hide = self.save("温室材料", "已撤回。")
         extension = SimpleNamespace(hints=lambda *_: {hide["id"]: 0.})
@@ -84,4 +84,4 @@ class LocalRetrieval(TestCase):
                 patch.object(self.store.vectors, "batches", side_effect=inspect):
             result = self.run_query("温室材料")
             self.assertEqual([row["id"] for row in result["sources"]], [keep["id"]])
-            self.assertEqual(vector_keys, [[keep["id"]], [keep["id"]]])
+            self.assertEqual(vector_keys, [[keep["id"]]])

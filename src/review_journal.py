@@ -20,6 +20,8 @@ END;
 """
 
 WAIT = {
+    "out_of_order": "事件早于当前决定，已保留新版本。如需替换请本人明确确认。",
+    "local_conflict": "当前资料与生效版本冲突，未调用模型。需要新依据或明确更正。",
     "web_scope": "单条网页证据无法裁决，未向其他模型转交，请核对。",
     "evidence": "等待原设备提供经核验的本人表达，未按摘要作出结论。",
     "protected": "当前资料受隐私、用途或来源限制，保持原状且不外发。",
@@ -214,7 +216,7 @@ def finish(db, job, code, *, model="", result=None, ground="", reason=""):
         # A later grant check may resume this job. Do not repeatedly charge
         # the routine model while its independent reviewer is unavailable.
         state, reason, ready = "waiting", WAIT[code], 0
-    elif code in ("protected", "revoked", "web_scope"):
+    elif code in ("protected", "revoked", "web_scope", "out_of_order", "local_conflict"):
         state, reason, ready = "blocked", WAIT[code], 0
     elif code in ("uncertain", "interrupted"):
         state, reason, ready = "reconcile", WAIT[code], 0

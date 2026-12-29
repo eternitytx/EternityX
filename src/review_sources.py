@@ -68,9 +68,11 @@ def requested(db, who, queue, wanted, seeds):
         if not draft_review.valid_receipt(seed) or seed["id"] not in wanted:
             continue
         job = review_journal.last(db, who, seed["id"])
-        if job and job["revision"] > 1:
-            key = "continuation" if review_journal.partial(db, who, seed["id"], job["revision"]) else "archive"
-            seed = dict(seed, **{key:job["revision"]})
+        if job:
+            version = job["result_revision"] if job["outcome"] == "partial" else job["revision"]
+            if version > 1:
+                key = "continuation" if review_journal.partial(db, who, seed["id"], version) else "archive"
+                seed = dict(seed, **{key: version})
         source = draft_review.current(db, who, seed)
         if source:
             bound = routine and not {"archive", "continuation"}.intersection(seed)

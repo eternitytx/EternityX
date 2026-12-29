@@ -30,6 +30,15 @@ class TopicTest(unittest.TestCase):
             library.index(db, dict(id=uid, lane=lane, title=title, body=body))
         return uid
 
+    def test_revoked_identity_is_rechecked_in_each_read_snapshot(self):
+        uid = self.add("行程图册")
+        with self.store.db(True) as db:
+            db.execute("DELETE FROM clients WHERE id IN (?,?)", (self.reader["id"], self.admin["id"]))
+        for fn, actor, arg in ((library.search, self.reader, "图册"), (library.read, self.reader, uid),
+                               (library.asset, self.admin, uid), (library.provenance, self.admin, uid)):
+            with self.subTest(fn=fn.__name__), self.assertRaises(PermissionError):
+                fn(self.store, actor, arg)
+
     def search(self, **kwargs):
         return library.search(self.store, self.admin, admin=True, **kwargs)
 

@@ -41,6 +41,24 @@ class Context(unittest.TestCase):
                     kind="decision", title="收藏", body="只显示收藏分类"))
         self.ledger.write_text(json.dumps(dict(owner="test",events=dict(entry=item))))
 
+    def test_scope_is_pinned_to_the_open_turn_after_checkout_change(self):
+        messages = self.log.read_text()
+        for source_row in self.sources:
+            source_row["project"] = source.digest("/original")[:16]
+        data = json.loads(self.ledger.read_text())
+        data["events"]["entry"]["sources"] = self.sources
+        self.ledger.write_text(json.dumps(data))
+        with sqlite3.connect(self.home / "state_5.sqlite") as db:
+            db.execute("UPDATE threads SET cwd='/later'")
+        for tid, turn, cwd, ok in (("one","a","/original",True), ("other","a","/original",False),
+                                  ("one","b","/original",False), ("one","a","/later",False)):
+            meta = [dict(type="session_meta", payload=dict(id=tid)),
+                    dict(type="event_msg", payload=dict(type="task_started", turn_id="a")),
+                    dict(type="turn_context", payload=dict(turn_id=turn, cwd=cwd))]
+            self.log.write_text("".join(json.dumps(x)+"\n" for x in meta)+messages)
+            _, replies = source.collect(self.ledger, {}, wanted_ids={"draft"}, home=self.home, delegated=True)
+            self.assertEqual(bool(replies), ok)
+
     def read(self):
         batch, turns = source.collect(self.ledger, {}, home=self.home)
         return batch["proofs"][0], turns.get("draft")

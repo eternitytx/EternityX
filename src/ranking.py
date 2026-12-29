@@ -225,7 +225,7 @@ class VectorIndex:
 
 
 def rank(db, candidates, query, embedding, limit, model, features, vectors, *, trace=None, admit=None, reader=None,
-         probes=(), semantic_weight=1.):
+         probes=(), semantic_weight=1., alias=None, scorer=None):
     """Eligibility has already been restricted in SQL. Never rank private rows outside that set."""
     start = time.perf_counter_ns()
     qset = terms(query)
@@ -241,30 +241,43 @@ def rank(db, candidates, query, embedding, limit, model, features, vectors, *, t
                 db, candidates, phrase, vector, 12, model, features, vectors, reader=reader):
             if lex and sim >= .52 and sim > expansions.get(uid, (0,))[0]:
                 expansions[uid] = (sim, chunk, overlap)
-    boolean = " OR ".join('"' + term + '"' for term in sorted(qset)[:64])
+    historical = set()
+    alternate = terms(alias.phrase) if alias else set()
+    keys = set(sorted(qset)[:64])
+    if alias:
+        keys.update(terms(alias.former))
+        if admit is not None:
+            admit.search_alias = alias
+    boolean = " OR ".join('"' + term + '"' for term in sorted(keys))
     lexical = {}
     if boolean:
         sql, args = candidates
+        fields = "n.id,n.title,n.body" + (",n.owner,n.scope,n.project" if alias else "")
         sql = (
-            "SELECT n.id,n.title,n.body FROM notes AS n WHERE "
+            f"SELECT {fields} FROM notes AS n WHERE "
             + sql
             + " AND n.id IN (SELECT id FROM keywords WHERE keywords MATCH ?)"
         )
         # Only the default Store cache opts in. Ask's custom feature function
         # and large queries keep their original behavior.
-        can_probe = len(qset) <= 64 and getattr(features, "long_probe", None) is _long_probe
+        can_probe = not alias and len(qset) <= 64 and getattr(features, "long_probe", None) is _long_probe
         probe = None
-        for uid, title, body in db.execute(sql, (*args, boolean)):
+        for entry in db.execute(sql, (*args, boolean)):
+            uid, title, body = entry[:3]
             extract = features
             if can_probe and len(title) + len(body) > _CACHE_ITEM_LIMIT:
                 if probe is None:
                     probe = _long_probe(qset)
                 extract = probe
             heading, content, title_terms, all_terms = extract(title, body)
-            exact = normalized in heading
-            literal = normalized in content
-            coverage = len(qset & all_terms) / len(qset)
-            title_match = len(qset & title_terms) / len(qset)
+            wanted, phrase = qset, normalized
+            if alias and alias.matches(entry, heading + " " + content):
+                historical.add(uid)
+                wanted, phrase = alternate, normalize(alias.phrase)
+            exact = phrase in heading
+            literal = phrase in content
+            coverage = len(wanted & all_terms) / max(len(wanted), 1)
+            title_match = len(wanted & title_terms) / max(len(wanted), 1)
             lexical[uid] = (
                 0.12 + 0.18 * coverage + 0.14 * title_match + 0.34 * exact + 0.19 * literal
             )
@@ -278,9 +291,16 @@ def rank(db, candidates, query, embedding, limit, model, features, vectors, *, t
         reader = getattr(features, "reader", None)
     for spans, matrix in vectors.batches(db, candidates, model, len(embedding), reader=reader):
         scanned += len(spans)
-        similarity = np.einsum("ij,j->i", matrix, embedding, optimize=False)
+        original = (scorer(spans, matrix) if scorer is not None
+                    else np.einsum("ij,j->i", matrix, embedding, optimize=False))
+        alternate_scores = None
         offset = 0
         for uid, size in spans:
+            similarity = original
+            if uid in historical:
+                if alternate_scores is None:
+                    alternate_scores = np.einsum("ij,j->i", matrix, alias.vector, optimize=False)
+                similarity = alternate_scores
             title_sim = float(similarity[offset])
             matches = similarity[offset + 1 : offset + size]
             chunk = int(np.argmax(matches)) if size > 2 else 0

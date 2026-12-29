@@ -143,9 +143,8 @@ def version(db, who, queue):
     audit = None
     if db.execute("SELECT 1 FROM sqlite_master WHERE name='r02_audit'").fetchone():
         audit = db.execute("SELECT max(seq) FROM r02_audit WHERE project=? AND owner=?", who).fetchone()[0]
-    windows = ()
-    if db.execute("SELECT 1 FROM sqlite_master WHERE name='r02_fields'").fetchone():
-        windows = queue.graph.validity(db, who, row[0] if row else "")
+    fields = bool(db.execute("SELECT 1 FROM sqlite_master WHERE name='r02_fields'").fetchone())
+    windows = queue.graph.validity(db, who, row[0] if row else "", fields=fields)
     # The Astra register may finish after the transaction which enqueued it.
     return (row[0] if row else "", current[0].hex() if current else "", writers, windows,
             datetime.now(evolution.ZONE).date().isoformat(), audit,
@@ -306,19 +305,35 @@ class Snapshots:
         self.summaries = {}
         self.boundaries = {}
 
-    def validity(self, db, who, stamp):
-        # Keep only transition times, never a cached eligibility decision.
-        # Lazily created optional tables without triggers use a live read.
+    def validity(self, db, who, stamp, *, fields):
+        # A policy can start or expire at any time of day, without another
+        # write. Retain only transition times. Readers still authenticate live.
+        key = stamp, fields
         cached = self.boundaries.get(who)
-        if cached is None or cached[0] != stamp:
-            rows = db.execute("""SELECT julianday(json_extract(f.payload,'$.valid_from')),
-                    julianday(json_extract(f.payload,'$.valid_until'))
-                FROM r02_fields f JOIN notes n ON n.id=f.note AND n.revision=f.revision
-                WHERE n.project=? AND n.owner=? AND json_valid(f.payload)""", who)
-            edges = tuple(sorted(t for row in rows for t in row if t is not None))
-            if db.in_transaction and db.execute("""SELECT 1 FROM sqlite_master WHERE type='trigger'
-                    AND name='studio_graph_r02_fields_INSERT_NEW'""").fetchone():
-                self.boundaries[who] = stamp, edges
+        if cached is None or cached[0] != key:
+            rows = db.execute("""SELECT julianday(json_extract(l.policy,'$.starts_at')),
+                    julianday(json_extract(l.policy,'$.expires_at'))
+                FROM evolution_life l JOIN notes n ON n.id=l.note AND n.revision=l.revision
+                WHERE l.project=? AND l.owner=? AND n.project=l.project AND n.owner=l.owner
+                  AND n.scope='private' AND n.status='active' AND json_valid(l.policy)
+                  AND NOT coalesce(json_extract(l.policy,'$.hold'),0)
+                  AND NOT coalesce(json_extract(l.policy,'$.protected'),0)""", who)
+            times = [t for row in rows for t in row if t is not None]
+            triggers = ["studio_graph_evolution_life_INSERT_NEW"]
+            if fields:
+                rows = db.execute("""SELECT julianday(json_extract(f.payload,'$.valid_from')),
+                        julianday(json_extract(f.payload,'$.valid_until'))
+                    FROM r02_fields f JOIN notes n ON n.id=f.note AND n.revision=f.revision
+                    WHERE n.project=? AND n.owner=? AND json_valid(f.payload)""", who)
+                times.extend(t for row in rows for t in row if t is not None)
+                triggers.append("studio_graph_r02_fields_INSERT_NEW")
+            edges = tuple(sorted(times))
+            if db.in_transaction and all(db.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='trigger' AND name=?", (name,)).fetchone()
+                    for name in triggers):
+                self.boundaries[who] = key, edges
+            else:
+                self.boundaries.pop(who, None)
         else:
             edges = cached[1]
         now = db.execute("SELECT julianday('now')").fetchone()[0]

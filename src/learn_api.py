@@ -116,6 +116,14 @@ def _item(db, who, row):
         "confidence", "reason", "created", "updated", "note", "revision", "previous_revision", "model",
         "failure", "attempts",
     )}
+    # Extraction and final adjudication can be performed by different
+    # components. Preserve legacy model attribution and never infer a model.
+    import review_journal
+    review = review_journal.last(db, who, row["id"], "learn")
+    out["extraction_model"] = row["model"]
+    out["review"] = ({key: review[key] for key in (
+        "state", "model", "outcome", "reason", "related_id", "related_revision", "result_revision"
+    )} if review else None)
     names = db.execute("SELECT computer,program,agent FROM learn_event_names WHERE event_id=?",
                        (row["id"],)).fetchone()
     if names:
@@ -137,7 +145,7 @@ def _item(db, who, row):
                    current_revision=current["revision"])
     if row["status"] == "pending":
         out["can_approve"] = (cycle.can_create(db, who, row) if row["action"] == "add"
-                              else cycle.can_change(db, who, row, current))
+                              else cycle.can_change(db, who, row, current, reviewed=True))
     elif current and current["revision"] == row["revision"]:
         out["can_undo"] = bool(cycle.reversal(db, who, row, current, False))
         out["can_restore"] = bool(cycle.reversal(db, who, row, current, True))

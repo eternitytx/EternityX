@@ -354,7 +354,10 @@ def _remember(api, channel, session, turn, *, user="", assistant="", workspace="
     permitted = stop or eligible_turn(user)
     if not permitted:
         activity.record(api, "no_candidate" if permitted_turn(user) else "refused")
-    items = extract(user, assistant) if permitted and not stop else []
+    stats = {}
+    items = extract(user, assistant, stats=stats) if permitted and not stop else []
+    if stats.get("truncated"):
+        activity.record(api, "candidate_overflow", count=stats["truncated"])
     if branch and permitted and not branch_compatible(user, branch):
         branch = None  # Also prevent an unqualified Stop from adopting the wrong branch.
     items = _scoped(api, channel, branch, items)
@@ -473,11 +476,32 @@ def finish(api, channel, session):
         wake(api)
 
 
+class _Backoff(str):
+    """Behaves like the existing retry outcome, with a bounded server minimum."""
+
+    def __new__(cls, response):
+        from email.utils import parsedate_to_datetime
+        from math import ceil
+        result = super().__new__(cls, "retry")
+        value = (response.headers or {}).get("Retry-After", "").strip()
+        try:
+            if value.isascii() and value.isdigit():
+                delay = int(value)
+            else:
+                delay = ceil(parsedate_to_datetime(value).timestamp() - time.time())
+        except (ValueError, TypeError, OverflowError, OSError, IndexError):
+            delay = 60
+        result.delay = max(0, min(TTL, delay))
+        return result
+
+
 def _send(api, payload):
     try:
         reply = api.request("learning", payload, timeout=3)
     except HTTPError as exc:
         exc.close()
+        if exc.code == 429:
+            return _Backoff(exc)
         if exc.code in (401, 403):
             return "disabled"
         return "discard" if 400 <= exc.code < 500 and exc.code not in (408, 429) else "retry"
@@ -501,6 +525,8 @@ def _authorization(api):
         state = api.request("learning/status", timeout=2)
     except HTTPError as exc:
         exc.close()
+        if exc.code == 429:
+            return _Backoff(exc)
         return "disabled" if exc.code in (401, 403) else "retry"
     except (OSError, ValueError, HTTPException):
         return "retry"
@@ -648,7 +674,7 @@ def flush(api):
                 db.execute("DELETE FROM jobs WHERE id=?", (uid,))
                 db.execute("DELETE FROM context_refs WHERE turn=? AND state='bound'", (turn,))
             else:
-                delay = _DELAYS[min(tries, len(_DELAYS) - 1)]
+                delay = max(_DELAYS[min(tries, len(_DELAYS) - 1)], getattr(outcome, "delay", 0))
                 # A SessionEnd callback may wake another worker milliseconds later.
                 # SQLite retains fractional deadlines even in the existing INTEGER column.
                 db.execute("UPDATE jobs SET due=?,tries=tries+1 WHERE id=?", (time.time() + delay, uid))

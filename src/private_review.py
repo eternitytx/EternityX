@@ -198,7 +198,26 @@ def request_recheck(db, who, queue, uid, previous):
     return True
 
 
-def eligible(db, who, n, *, enroll=False, route=None):
+def _fresh_peer(db, who, prior, uid, support=None):
+    """A continuation must have a genuinely new, independently allowed peer."""
+    import review_sources
+    row = db.execute("""SELECT n.*,d.proof FROM notes n JOIN draft_checks d
+        ON n.id=d.note AND n.project=d.project AND n.owner=d.owner
+        WHERE n.project=? AND n.owner=? AND n.id=? AND n.status='active'
+        AND n.revision=? AND d.state='partial' AND d.job=?""",
+        (*who, uid, prior["result_revision"], prior["job"])).fetchone()
+    if not row:
+        return False
+    for peer, proof in review_sources.peers(db, who, row, json.loads(row["proof"])):
+        changed = db.execute("""SELECT changed FROM draft_checks WHERE note=? AND project=?
+            AND owner=? AND state='approved'""", (peer["id"], *who)).fetchone()
+        if changed and changed[0] > prior["changed"] and (support is None or
+                review_sources.validate_peer(db, who, peer, proof, support.get(peer["id"]))):
+            return True
+    return False
+
+
+def eligible(db, who, n, *, enroll=False, route=None, rechecks=None):
     """A delivery cannot re-open an arbitrary prior review, privacy hold or manual archive."""
     import draft_review
     uid = n["id"]
@@ -212,6 +231,11 @@ def eligible(db, who, n, *, enroll=False, route=None):
     elif n["status"] == "active":
         if not prior or not journal.partial(db, who, uid, n["revision"]):
             return False
+        if (rechecks is not None and prior["state"] == "final" and prior["outcome"] == "partial"
+                and prior["result_revision"] == n["revision"] and prior["grant_hash"] == journal.epoch(db, who)
+                and _fresh_peer(db, who, prior, uid)):
+            rechecks[uid] = prior["job"]
+            return True
     elif n["status"] == "archived":
         appeal = _rejected(db, who, uid)
         if not prior or not (appeal or _original(db, who, uid)):
@@ -600,6 +624,12 @@ def plan(db, who, queue, row, turns):
     if not review_evidence.owner_context(db, who, queue, note, proof, turns, context):
         return "revoked"
     history, refs = related(db, who, queue, note, proof)
+    # A locked or otherwise undisclosable exact copy would fail commit.
+    # Do not spend a model request merely to rediscover a local conflict.
+    import private_review_apply
+    if any(pair not in refs.values() for pair in private_review_apply.same_copies(
+            db, who, note, None, note["id"])):
+        return "local_conflict"
     if routine and not lan_review.same_source(db, who, note["device"], refs):
         # Never share mixed, external or edited records under a single device's LAN grant.
         if not astra:
@@ -818,14 +848,33 @@ def dispatch(queue, who, row, turns, prepared):
     return True
 
 
-def deliver(queue, who, proof, turns):
+def deliver(queue, who, proof, turns, *, continuation=None):
     import draft_review
     with queue.store.db(True) as db:
         if not draft_review.valid_receipt(proof):
             return False
         if not journal.epoch(db, who):
             return False
+        if continuation is not None:
+            # Revalidate the operator request and the peer inside the claim
+            # transaction. A replay cannot create another charged attempt.
+            from adapters.eternityx import draft_context
+            prior = journal.last(db, who, proof["id"])
+            if (not prior or prior["job"] != continuation or prior["state"] != "final"
+                    or prior["outcome"] != "partial" or prior["evidence"] != _proof_key(proof)
+                    or not draft_context.validate(proof, turns, delegated=True)
+                    or not _fresh_peer(db, who, prior, proof["id"], getattr(queue, "review_support", {}) or {})):
+                return False
+            db.execute("SAVEPOINT resume_receipt")
+            if not request_recheck(db, who, queue, proof["id"], continuation):
+                db.execute("ROLLBACK TO resume_receipt")
+                db.execute("RELEASE resume_receipt")
+                return False
         row = attach(db, who, queue, proof)
+        if continuation is not None:
+            if not row:
+                db.execute("ROLLBACK TO resume_receipt")
+            db.execute("RELEASE resume_receipt")
         if not row:
             return False
         prepared = claim(db, who, queue, row, turns)

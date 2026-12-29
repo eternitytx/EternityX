@@ -96,15 +96,20 @@ def lan_safe(query, branch):
                 and branch_compatible(text, branch) and _safe_question(query))
 
 
-def lan_candidate(query, branch, trace):
-    """Admit direct recall questions, never arbitrary text from a signed callback."""
-    if (not trace.get("indexed") or trace.get("followup") or trace.get("ambiguous")
-            or trace.get("relation_matches")):
-        return False
-    # A verified, locally scoped question need not contain a stock memory
-    # keyword. A weak semantic similarity or a question mark alone is insufficient.
+def lan_screen(query, branch, trace):
+    """Local eligibility only. A positive screen never grants a model call."""
+    if not trace.get("indexed"):
+        return "empty_index"
+    if trace.get("followup") or trace.get("ambiguous") or trace.get("relation_matches"):
+        return "local_context"
     anchored = trace.get("project_matches") or trace.get("confirmed_alias")
-    return bool((deep_candidate(query) or (anchored and query.endswith(("?", "？")))) and lan_safe(query, branch))
+    if not (deep_candidate(query) or (anchored and query.endswith(("?", "？")))):
+        return "no_anchor"
+    return "eligible" if lan_safe(query, branch) else "guarded"
+
+
+def lan_candidate(query, branch, trace):
+    return lan_screen(query, branch, trace) == "eligible"
 
 
 def route(query, trace, items):

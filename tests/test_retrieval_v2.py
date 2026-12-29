@@ -39,6 +39,36 @@ class RetrievalFixture(unittest.TestCase):
 
 
 class ReaderSafety(RetrievalFixture):
+    def test_historical_name_is_private_and_does_not_rewrite_the_turn(self):
+        from pathlib import Path
+        import project_alias
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            (home / "config").mkdir()
+            cfg = home / "config/search-names.json"
+            cfg.write_text(json.dumps([dict(project="lab", owner="a", name="Mariner", former="Seabird")]))
+            cfg.chmod(0o600)
+            query = "Mariner 的版本，什么时候签收？"
+            def lookup(actor, phrase=query):
+                return project_alias.search_name(home / "data", actor, phrase, self.store.encoder)
+            alias = lookup(self.codex)
+            self.assertEqual(alias.phrase, "Seabird 的版本，什么时候签收？")
+            self.assertTrue(alias.matches(dict(scope="private", project="lab", owner="a"), "Seabird 签收"))
+            self.assertFalse(alias.matches(dict(scope="shared", project="lab", owner="a"), "Seabird 签收"))
+            self.assertIsNone(lookup(dict(self.codex, user="b")))
+            self.assertIsNone(lookup(dict(self.codex, project="other")))
+            self.assertIsNone(lookup(self.codex, "Mariner 和 Seabird 的区别"))
+            self.assertIsNone(lookup(self.codex, "MarinerX"))
+            cfg.chmod(0o644)
+            self.assertIsNone(lookup(self.codex))
+
+    def test_reported_date_and_request_filter_are_distinct(self):
+        from ask_routes import requested_window
+        self.assertIsNone(requested_window("仓管说今天也许能发车，这算承诺吗？"))
+        self.assertIsNone(requested_window("‘昨天就寄出了’有凭证吗？"))
+        self.assertIsNotNone(requested_window("请说说昨天提交的版本"))
+        self.assertEqual(requested_window("上周谁写了“今天到货”？"), requested_window("上周"))
+
     def test_context_budget_includes_json_notice_and_utf8_with_no_adoption_claim(self):
         for i in range(7):
             self.save("深海采样任务" + str(i), "深海采样任务" + str(i) + "海🌊" * 245)
@@ -52,6 +82,10 @@ class ReaderSafety(RetrievalFixture):
         self.assertEqual(trace["estimated_tokens"], automatic.estimated_tokens(context["text"]))
         self.assertLessEqual(trace["estimated_tokens"], trace["token_estimate_limit"])
         self.assertGreater(trace["over_budget"], 0)
+        for field in ("gate_wait_us", "db_begin_us", "scope_us"):
+            self.assertGreaterEqual(trace[field], 0)
+        self.assertFalse(trace["signed_turn"])
+        self.assertEqual(trace["lan_screen"], "unverified")
         self.assertEqual(trace["ranked"], trace["filtered"] + trace["returned"])
         self.assertEqual(trace["filtered"], sum(trace[k] for k in (
             "over_budget", "restricted", "unrelated", "low_score", "repeated")))

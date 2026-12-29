@@ -466,7 +466,10 @@ def tick(queue, *, delivery=None, previous=None):
         who, incoming, provided = delivery
         with queue.store.db() as db:
             entrusted = astra_decisions.enabled(db, who)
+            prior = private_review.journal.last(db, who, incoming["id"]) if entrusted and previous else None
         if entrusted:
+            if prior and prior["job"] == previous and prior["outcome"] == "partial":
+                return private_review.deliver(queue, who, incoming, provided, continuation=previous)
             if previous is not None:
                 # Legacy explicit reassessment must match the original job and receipt.
                 with queue.store.db(True) as db:
@@ -582,7 +585,7 @@ def tick(queue, *, delivery=None, previous=None):
     return True
 
 
-def wanted(db, who, queue, ids, *, enroll=False):
+def wanted(db, who, queue, ids, *, enroll=False, rechecks=None):
     """Only the operator may enroll an archive. Receipts can never nominate one."""
     import astra_decisions
     import daily_full
@@ -630,7 +633,8 @@ def wanted(db, who, queue, ids, *, enroll=False):
                 if (not devices[client] or (item["status"] == "draft" and not devices[client].covers(item))
                         or (item["status"] != "draft" and not astra)):
                     continue
-            if not private_review.eligible(db, who, item, enroll=enroll, route=devices[client] if routine else None):
+            if not private_review.eligible(db, who, item, enroll=enroll, route=devices[client] if routine else None,
+                                            rechecks=rechecks):
                 continue
         elif item["status"] != "draft" or db.execute(
                 "SELECT 1 FROM draft_checks WHERE note=?", (item["id"],)).fetchone():
@@ -685,8 +689,12 @@ def operator():
             queue = runtime()
             import review_sources
             from file_guard import local_scan
-            ids = wanted(db, who, queue, batch["ids"])
+            rechecks = {} if batch.get("reassess") is True else None
+            with local_scan():
+                ids = wanted(db, who, queue, batch["ids"], rechecks=rechecks)
             answer = dict(wanted=ids, delegated=delegated(db, who, queue))
+            if rechecks:
+                answer["previous"] = rechecks
             if answer["delegated"] and ids:
                 answer["supports_peers"] = True
                 if batch.get("seeds"):
@@ -706,13 +714,20 @@ def operator():
                               (store.encoder.key,)).fetchone() and db.execute(
                                   "SELECT 1 FROM indexdb.vectors LIMIT 1").fetchone():
                 raise RuntimeError("encoder mismatch")
-        processed = 0
+        from collections import Counter
+        import review_journal
+        processed, states = 0, Counter()
         for proof in batch["proofs"]:
             turns = batch["contexts"].get(proof["id"])
             with local_scan():
                 previous = batch["previous"][proof["id"]] if sys.argv[1:] == ["--reassess"] else None
-                processed += int(tick(runtime(), delivery=(who,proof,turns), previous=previous))
-        print(json.dumps(dict(processed=processed)))
+                handled = tick(runtime(), delivery=(who,proof,turns), previous=previous)
+                processed += int(handled)
+                with store.db() as db:
+                    entry = review_journal.last(db, who, proof["id"]) if handled else None
+                    states[(entry["outcome"] or entry["state"]) if entry else
+                           ("legacy" if handled else "unchanged")] += 1
+        print(json.dumps(dict(processed=processed, outcomes=states)))
         return
     if sys.argv[1:] not in ([], ["--enable"]):
         raise ValueError("invalid operation")

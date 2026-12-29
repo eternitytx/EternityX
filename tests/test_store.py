@@ -356,6 +356,14 @@ class MemoryTests(unittest.TestCase):
         self.put(id=original["id"], revision=1, status="archived")
         self.assertFalse(self.s.search(self.writer, "标记"))
 
+    def test_retry_without_event_key_is_limited_to_one_issued_credential(self):
+        args = dict(status="draft", title="巡检索引", body="巡检图按仓位归档。")
+        other = self.grant("A", "Harness", "write", True)
+        first = self.s.save(self.writer, args)
+        self.assertEqual(first["id"], self.s.save(self.writer, args)["id"])
+        self.assertNotEqual(first["id"], self.s.save(other, args)["id"])
+        self.assertNotEqual(first["id"], self.s.save(self.writer, dict(args, event_id="another"))["id"])
+
     def test_idempotency_concurrent(self):
         with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
             calls = list(pool.map(lambda i: self.put(self.writer, event_id="same"), range(14)))
@@ -425,6 +433,24 @@ class MemoryTests(unittest.TestCase):
             )
             invoke.assert_called_once_with("记忆片段")
             self.assertFalse(self.s.state(self.owner)["notes"])
+
+    def test_studio_version_expires_policy_without_a_structured_table(self):
+        from types import SimpleNamespace
+        import studio_graph
+
+        note = self.put()
+        q = SimpleNamespace(store=self.s)
+        q.graph = studio_graph.Snapshots(q)
+        with self.s.db(True) as db:
+            studio_graph.install(db)
+            db.execute("""INSERT INTO evolution_life(project,owner,note,revision,policy)
+                VALUES('project','A',?,1,?)""", (note["id"], '{"expires_at":"2031-04-21T10:30:00Z"}'))
+            edge = db.execute("SELECT julianday('2031-04-21T10:30:00Z')").fetchone()[0]
+            now = edge - .01
+            db.create_function("julianday", 1, lambda value: now if value == "now" else (edge if value else None))
+            before = studio_graph.version(db, ("project","A"), q)
+            now = edge
+            self.assertNotEqual(before, studio_graph.version(db, ("project","A"), q))
 
     def test_studio_version_crosses_validity_without_writes(self):
         from types import SimpleNamespace

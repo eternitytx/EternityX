@@ -68,6 +68,58 @@ class Delegation(unittest.TestCase):
             self.assertEqual((status["state"], status["outcome"]), ("failed", "protected"))
             self.assertFalse(status["retryable"])
 
+    def test_model_pass_is_not_invalidated_by_a_new_unrelated_draft(self):
+        self.delegate()
+        self.learn()
+
+        def insert_before(provider, model, message):
+            self.receipt(event="other-product", title="海岛项目排版", body="周报改用纵向排列。")
+            return agent_models.Reply({"decision": "accept"}, USAGE, model.model)
+
+        self.call.side_effect = insert_before
+        self.assertTrue(decisions.tick(self.queue))
+        with self.store.db() as db:
+            self.assertEqual(db.execute("SELECT status FROM learn_events").fetchone()[0], "added")
+            self.assertEqual(db.execute("SELECT count(*) FROM notes WHERE status='draft'").fetchone()[0], 1)
+
+    def test_model_temporary_is_not_owner_refusal(self):
+        import learn_cycle
+        self.delegate()
+        self.learn()
+        with self.store.db() as db:
+            fp = db.execute("SELECT fingerprint FROM learn_events").fetchone()[0]
+        self.call.side_effect = lambda p, model, msg: agent_models.Reply({"decision": "temporary"}, USAGE, model.model)
+        self.assertTrue(decisions.tick(self.queue))
+        with self.store.db(True) as db:
+            self.assertEqual(tuple(db.execute("SELECT body,evidence,fingerprint FROM learn_events").fetchone()),
+                             ("", "", ""))
+            self.assertFalse(learn_cycle.refusal(db, self.who, fp))
+            db.execute("UPDATE learn_events SET fingerprint=?", (fp,))  # pre-upgrade receipt
+            self.assertFalse(learn_cycle.refusal(db, self.who, fp))
+            db.execute("DELETE FROM astra_dispositions")
+            self.assertTrue(learn_cycle.refusal(db, self.who, fp))
+
+    def test_delegation_checks_inferred_intent_before_balanced_auto_apply(self):
+        self.delegate()
+        with self.store.db(True) as db:
+            db.execute("UPDATE learn_settings SET policy='balanced',threshold=.9")
+        event = learn_store.Delivery(
+            event_id=digest("new-briefing"), occurred_at=int(time.time()), channel="codex",
+            items=[{"origin": "user", "snippet": "默认用英文输出简报。"}])
+        learn_store.enqueue(self.queue, self.writer, event, self.proof)
+        self.assertTrue(learn_worker.batch(self.queue, False))
+        with self.store.db() as db:
+            row = db.execute("SELECT status,op,model FROM learn_events").fetchone()
+            self.assertEqual(tuple(row), ("pending", "confirm", "rules"))
+        self.assertTrue(decisions.tick(self.queue))
+        with self.store.db() as db:
+            import learn_api
+            row = db.execute("SELECT * FROM learn_events").fetchone()
+            view = learn_api._item(db, self.who, row)
+            self.assertEqual((view["status"], view["extraction_model"]), ("added", "rules"))
+            self.assertEqual(view["review"]["outcome"], "accept")
+            self.assertTrue(view["review"]["model"])
+
     def test_learning(self):
         self.delegate()
         self.learn()

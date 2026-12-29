@@ -16,6 +16,7 @@ import ask_safe
 from ask_facts import _claim, _event, _same_event, _timed, assess
 from ask_trace import Trace
 import ranking
+import project_alias
 
 
 class Request(BaseModel):
@@ -618,6 +619,8 @@ def collect(store, c, p: Request, *, observations=None):
         if mode in ("deep", "explore") and focus and focus != query:
             vectors.append(store.encoder.encode(focus))
 
+    alias = (project_alias.search_name(store.root, c, question, store.encoder)
+             if vectors and not p.topic else None)
     with store.search_gate, store.db() as db:
         db.execute("PRAGMA query_only=ON")
         db.execute("BEGIN")
@@ -628,8 +631,9 @@ def collect(store, c, p: Request, *, observations=None):
         if not policy.semantic:
             vectors = []
         trace.vectors = len(vectors)
-        passages = routes.semantic(db, store, allowed, vectors, policy, 96 if len(vectors) > 1 else 48)
-        mixed = routes.mixed(db, store, allowed, question, vectors, policy, _MAX_CANDIDATES)
+        passages, mixed, _ = routes.combined(
+            db, store, allowed, question, vectors, policy,
+            96 if len(vectors) > 1 else 48, _MAX_CANDIDATES, alias=alias)
         anchors = {"上线", "发布"} if plan and not words else words
         rows = routes.rows(db, allowed, anchors, passages.keys() | mixed.keys(), topic=bool(p.topic))
         tasks = categories.Tasks() if category == "todo" else None

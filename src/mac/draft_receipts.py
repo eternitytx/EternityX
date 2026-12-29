@@ -98,12 +98,43 @@ def _read(db, home, selected):
                 # A source host without the decoder must retry with a compatible runtime.
                 continue
             reader = zstd.open
+        # The thread's current checkout can change. An event-local scope is
+        # valid only inside the matching Codex session and the same open turn.
+        # Legacy transcripts without turn metadata retain the strict DB check.
+        session = turn = scope = None
+        structured = False
         with reader(path, "rb") as f:
             for line in f:
-                if not line.endswith(b"\n") or not re.search(rb'"role"\s*:\s*"user"', line):
+                if not line.endswith(b"\n") or not (
+                        b'"user"' in line or b'"turn_context"' in line or b'"session_meta"' in line
+                        or b'"task_started"' in line or b'"task_complete"' in line or b'"turn_aborted"' in line):
                     continue
                 event = json.loads(line)
                 m = event.get("payload", {})
+                if event.get("type") == "session_meta":
+                    session = m.get("id")
+                    if session != tid:
+                        # A reused or spliced rollout cannot attest any message.
+                        wanted.update(dict.fromkeys(wanted, False))
+                        break
+                    turn = scope = None
+                    continue
+                if event.get("type") == "event_msg" and m.get("type") in (
+                        "task_started", "task_complete", "turn_aborted"):
+                    structured = True
+                    turn = m.get("turn_id") if m["type"] == "task_started" else None
+                    scope = None
+                    continue
+                if event.get("type") == "turn_context":
+                    structured = True
+                    cwd = m.get("cwd")
+                    if (session == tid and isinstance(turn, str) and turn and m.get("turn_id") == turn
+                            and isinstance(cwd, str) and Path(cwd).is_absolute()
+                            and (scope is None or scope == cwd)):
+                        scope = cwd
+                    else:
+                        scope = False
+                    continue
                 if (
                     event.get("type") != "response_item"
                     or m.get("type") != "message"
@@ -116,6 +147,8 @@ def _read(db, home, selected):
                     wanted[m["id"]] = False
                     continue
                 wanted[m["id"]] = False
+                if structured and (not scope or m.get("turn_id", turn) != turn):
+                    continue
                 at = datetime.fromisoformat(event["timestamp"])
                 if at.tzinfo is None:
                     continue
@@ -145,7 +178,7 @@ def _read(db, home, selected):
                         re.IGNORECASE,
                     )
                 ):
-                    wanted[m["id"]] = (t, digest(record[1])[:16], norm(text), text)
+                    wanted[m["id"]] = (t, digest(scope if structured else record[1])[:16], norm(text), text)
 
 
 _REPLY = re.compile(r"<send_user_message_question_reply>(.*?)</send_user_message_question_reply>", re.S)
@@ -231,7 +264,7 @@ def _local_turn(turn, raw):
 
 
 def collect(ledger, topics, *, wanted_ids=None, home=None, delegated=False,
-            include_archived=False, expected_owner=None, support_only=False):
+            include_archived=False, expected_owner=None, support_only=False, continuing=()):
     """Archive input requires the server's exact, currently authorized selection."""
     data = json.loads(ledger.read_text())
     proofs, contexts = [], {}
@@ -245,9 +278,11 @@ def collect(ledger, topics, *, wanted_ids=None, home=None, delegated=False,
     home = (home or Path.home() / ".codex").resolve()
     if support_only and (not include_archived or expected_owner is None or not wanted_ids or len(wanted_ids) > 16):
         raise PermissionError("关联原话需要当前委托和限定清单")
+    if continuing and (not include_archived or expected_owner is None or not set(continuing) <= set(wanted_ids)):
+        raise PermissionError("继续补证需要明确的原设备和有效回执")
     selected, pending = {}, []
     for uid, v in candidates(data, include_archived=include_archived,
-                             support_ids=wanted_ids if support_only else ()).items():
+                             support_ids=wanted_ids if support_only else continuing).items():
         if wanted_ids is not None and uid not in wanted_ids:
             continue
         sources = _sources(v)
@@ -310,7 +345,7 @@ def collect(ledger, topics, *, wanted_ids=None, home=None, delegated=False,
 def remote(op, batch):
     import subprocess
     from deploy_config import ssh_host, remote_setup
-    if op not in ("--wanted", "--context"):
+    if op not in ("--wanted", "--context", "--reassess"):
         raise ValueError("Unsupported operation")
     command = [
         "/usr/bin/ssh", "-oBatchMode=yes", "-oStrictHostKeyChecking=yes", "-oConnectTimeout=8",
@@ -322,12 +357,12 @@ def remote(op, batch):
     return json.loads(result.stdout)
 
 
-def deliver(ledger, topics, *, reassess_ids=None):
+def deliver(ledger, topics, *, reassess_ids=None, outcomes=None):
     data = json.loads(ledger.read_text())
     owner = data["owner"]
     # Existing daily delivery can recover interrupted, already queued reviews.
     # The server, never a client's "archived" bit, selects eligible originals.
-    ids = [uid for uid in candidates(data, include_archived=True)
+    ids = [uid for uid in candidates(data, include_archived=True, support_ids=reassess_ids or ())
            if reassess_ids is None or uid in reassess_ids]
     if not ids:
         return 0
@@ -337,20 +372,36 @@ def deliver(ledger, topics, *, reassess_ids=None):
     delegated = reply.get("delegated") is True
     if not wanted or (flags and not delegated):
         return 0
+    previous = {uid: job for uid, job in reply.get("previous", {}).items()
+                if flags and uid in wanted and isinstance(job, str) and re.fullmatch("[a-f0-9]{32}", job)}
     batch, contexts = collect(ledger, topics, wanted_ids=wanted, delegated=delegated,
-                              include_archived=delegated, expected_owner=owner)
+                              include_archived=delegated, expected_owner=owner, continuing=previous)
     if batch["owner"] != owner or not batch["proofs"]:
         return 0
     if delegated and reply.get("supports_peers") is True and contexts:
         seeds = [p for p in batch["proofs"] if p["id"] in contexts]
-        permission = remote("--wanted", dict(owner=owner, ids=list(contexts), seeds=seeds))
+        permission = remote("--wanted", dict(owner=owner, ids=list(contexts), seeds=seeds, **flags))
         if permission.get("delegated") is True:
             peers = set(permission.get("peers", []))
             if peers and len(peers) <= 16:
                 _, support = collect(ledger, topics, wanted_ids=peers, delegated=True,
                                      include_archived=True, expected_owner=owner, support_only=True)
                 batch["support"] = support
-    return remote("--context", dict(batch, contexts=contexts, **flags))["processed"]
+    processed = 0
+    # Pin the operation to each receipt. Never forward unrelated originals.
+    for op in ("--context", "--reassess"):
+        proofs = [p for p in batch["proofs"] if (p["id"] in previous) == (op == "--reassess")]
+        if not proofs:
+            continue
+        subset = {p["id"] for p in proofs}
+        packet = dict(batch, proofs=proofs, contexts={k:v for k,v in contexts.items() if k in subset}, **flags)
+        if op == "--reassess":
+            packet["previous"] = previous
+        result = remote(op, packet)
+        processed += result["processed"]
+        if outcomes is not None:
+            outcomes.update(result.get("outcomes", {}))
+    return processed
 
 
 if __name__ == "__main__":
@@ -359,7 +410,9 @@ if __name__ == "__main__":
     ledger = Path(sys.argv[1])
     topics = json.loads(Path(sys.argv[2]).read_text())
     if sys.argv[3:] == ["--deliver"]:
-        print("processed", deliver(ledger, topics))
+        from collections import Counter
+        counts = Counter()
+        print("processed", deliver(ledger, topics, outcomes=counts), "outcomes", dict(counts))
     elif sys.argv[3:] == ["--reassess"]:
         requested = json.load(sys.stdin)
         if not isinstance(requested, list) or not all(

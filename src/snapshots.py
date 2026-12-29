@@ -135,6 +135,15 @@ def _agent_tables(db):
     return present
 
 
+# These tables represent installation-specific grants or receipts. Validate
+# the layout, then clear only in the portable copy, children before parents.
+_CLIENT_STATE = {
+    "chatgpt_review_grants": "client binding",
+    "chatgpt_links": "client purpose bearer refresh until cursor last_event accepted generation epoch",
+    "sync_versions": "client project owner channel version reported",
+    "service_notice_receipts": "client kind edition sent",
+}
+
 # These are local invalidation tokens and precomputed graph fragments.
 # Never copy viewer-specific caches into a portable backup.
 _STUDIO_CACHE = {
@@ -157,6 +166,15 @@ def _derived(db, *, clear=False):
             "SELECT 1 FROM pictures WHERE enabled OR job IS NOT NULL LIMIT 1"
         ).fetchone():
             raise ValueError("快照包含图片授权或未完成的识别")
+    for table, columns in _CLIENT_STATE.items():
+        if table not in tables:
+            continue
+        if [r[1] for r in db.execute("PRAGMA main.table_xinfo(" + table + ")")] != columns.split():
+            raise ValueError("客户端授权字段不匹配")
+        if clear:
+            db.execute("DELETE FROM " + table)
+        elif db.execute("SELECT 1 FROM " + table + " LIMIT 1").fetchone():
+            raise ValueError("快照包含客户端授权或本机回执")
     for table in ("studio_accounts", "project_briefs", "discovery_spaces", "discovery_index", "keeper_settings", "keeper_grants", "keeper_requests", "session_pins", "learn_settings",
                   "learn_source_names", "learn_clients", "learn_invites", "learn_installations", "learn_epochs", "atlas_state"):
         if table not in tables:

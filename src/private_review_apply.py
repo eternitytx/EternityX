@@ -174,7 +174,7 @@ def _same_scope(left, right):
     return left[1] == right[1] and (not left[0] or not right[0] or left[0] == right[0])
 
 
-def _available(db, who, note, record, exclude=""):
+def same_copies(db, who, note, record, exclude=""):
     # Serialize exact-copy protection with the write. Near matches, identical
     # titles and opposing decisions are not evidence of identical content.
     scope = _scope(db, who, note, record)
@@ -182,7 +182,12 @@ def _available(db, who, note, record, exclude=""):
             AND status='active' AND id<>? AND instr(char(10)||body||char(10),char(10)||?||char(10))>0""",
             (*who, exclude, note["body"])):
         other = dossier.lookup(db, row["id"], row["revision"])
-        _require(not _same_scope(scope, _scope(db, who, dict(row), other)))
+        if _same_scope(scope, _scope(db, who, dict(row), other)):
+            yield row["id"], row["revision"]
+
+
+def _available(db, who, note, record, exclude=""):
+    _require(not any(same_copies(db, who, note, record, exclude)))
 
 
 def _target(db, who, source, record, uid, revision, decision):

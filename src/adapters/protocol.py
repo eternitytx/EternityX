@@ -13,6 +13,8 @@ from .eternityx.client import HANDOFF_DESCRIPTION, HandoffError, handoff_body, h
 
 class EternityXMCP(FastMCP):
     draft_access = None
+    toolset = "compatible"
+    core = frozenset({"eternityx_capabilities", "eternityx_search", "eternityx_read"})
 
     short_names = False
 
@@ -26,8 +28,21 @@ class EternityXMCP(FastMCP):
     def public_name(name):
         return "etxm_" + name.removeprefix("eternityx_") if name.startswith("eternityx_") else name
 
+    def restricted(self):
+        # Never cache a request header on a shared HTTP server.
+        if self.settings.stateless_http:
+            headers = self.get_context().request_context.request.headers
+            values = headers.getlist("x-eternityx-toolset")
+            if values:
+                if values != ["core"]:
+                    raise ValueError("invalid_toolset")
+                return True
+        return self.toolset == "core"
+
     async def list_tools(self):
         tools = deepcopy(await super().list_tools())
+        if self.restricted():
+            tools = [tool for tool in tools if tool.name in self.core]
         features = await run_in_threadpool(self.draft_access, self.get_context()) if self.draft_access else ()
         for tool in tools:
             if tool.name in ("eternityx_search", "eternityx_read"):
@@ -72,6 +87,8 @@ class EternityXMCP(FastMCP):
     async def call_tool(self, name, arguments):
         if isinstance(name, str) and name.startswith("etxm_"):
             name = "eternityx_" + name[5:]
+        if self.restricted() and name not in self.core:
+            raise ValueError("tool_unavailable")
         if name in ("eternityx_search", "eternityx_read") and arguments.get("target") in ("drafts", "draft_status"):
             try:
                 if name == "eternityx_search":
@@ -122,6 +139,8 @@ INSTRUCTIONS = (
 
 
 def register_tools(server, access, backend, *, consult=None, draft_access=None):
+    if access == "write":
+        server.core = server.core | {"eternityx_propose"}
     server.draft_access = draft_access if access == "write" else None
     readonly = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
 
@@ -159,6 +178,8 @@ def register_tools(server, access, backend, *, consult=None, draft_access=None):
     async def eternityx_capabilities(ctx: Context) -> dict:
         """Show this client's project and effective grants."""
         rights = await run_in_threadpool(backend(ctx), "capabilities")
+        if server.restricted():
+            rights = dict(rights, tools=[name for name in rights.get("tools", ()) if name in server.core])
         if server.use_etxm():
             rights = dict(rights, tools=[server.public_name(n) for n in rights.get("tools", ())])
         return rights
@@ -237,7 +258,7 @@ def register_tools(server, access, backend, *, consult=None, draft_access=None):
             kind: Literal["fact", "preference", "experience", "decision", "event", "entity"] = "fact",
             event_id: str = "",
         ) -> dict:
-            """Only on explicit user request, submit one private draft for review. Keep its id for status checks. Never submit transcripts or credentials."""
+            """Only on explicit user request, submit one private draft for review. Use a stable event_id for retries and keep the returned id for status checks. Never submit transcripts or credentials."""
             if len(event_id) > 256:
                 raise ValueError("event_id is too long")
             return await run_in_threadpool(

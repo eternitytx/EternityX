@@ -274,6 +274,18 @@ def permitted(db, who, grant, *, event=None):
     return True
 
 
+def candidate_authorized(db, who, row):
+    """A changed installation cannot block a new turn by retaining old work."""
+    if (row["project"], row["owner"]) != tuple(who):
+        return False
+    grant = active(db, who, row["client"])
+    pref = settings(db, who)
+    return bool(pref["enabled"] and grant and grant["channel"] == row["channel"]
+                and grant["device"] == row["device"] and row["occurred"] >= max(pref["since"], grant["since"])
+                and (pref["policy"] != "explicit" or row["op"] == "remember")
+                and permitted(db, who, grant, event=row["id"]))
+
+
 def status(store, actor, proof):
     """No memory content, identities of other clients, or invitation material."""
     import automation_hold

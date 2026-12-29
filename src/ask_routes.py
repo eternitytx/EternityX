@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 from hashlib import blake2b
 from secrets import token_bytes
 from heapq import nlargest
+from itertools import chain
 import json
 import math
 import re
@@ -116,7 +117,15 @@ class RevisionWindow:
 
 
 def requested_window(query):
-    dates_found = list(_RELATIVE.finditer(ranking.normalize(query)))
+    # Time mentioned *inside* a quotation or reported speech describes
+    # the subject matter. Only a time constraint on the request scopes revisions.
+    text = ranking.normalize(query)
+    text = re.sub(r'“[^”\n]*”|「[^」\n]*」|‘[^’\n]*’|"[^"\n]*"', " ", text)
+    # An unquoted statement needs a speaker and a clause boundary.
+    # Requests such as "请说说昨天提交的版本" keep their actual time filter.
+    text = re.sub(r"(?:(?<=\w)(?:表示|回复|写道|声称|承诺|(?<![请说])说(?!说))|原话|例如|比如)"
+                  r"[：:\s]*[^。！？,，；;\n]*(?=[,，。；;\n])", " ", text)
+    dates_found = list(_RELATIVE.finditer(text))
     if not dates_found:
         return None
     today = datetime.now(_ZONE).date()
@@ -448,30 +457,66 @@ class Passage:
         return max(self.similarity, self.title - .08)
 
 
-def semantic(db, store, allowed, vectors, policy, cap, *, minimum=.45):
-    """Score authorized current vectors in one pass, including zero-overlap notes."""
+def _shortlist(current, spans, values, policy, minimum, cap):
+    """Keep only the best IDs, scores and offsets across arbitrarily many batches."""
+    def passages():
+        offset = 0
+        for uid, size in spans:
+            start, offset = offset, offset + size
+            if size < 2 or not policy.weight(uid):
+                continue
+            body = values[start + 1:offset]
+            chunk = int(body.argmax()) if size > 2 else 0
+            passage = Passage(float(body[chunk]), float(values[start]), chunk)
+            if math.isfinite(passage.score) and passage.score >= minimum:
+                yield uid, passage
+
+    return dict(nlargest(cap, chain(current.items(), passages()), key=lambda pair: (pair[1].score, pair[0])))
+
+
+class _BatchScores:
+    """One short-lived scorer, shared only inside one authorized read snapshot."""
+
+    def __init__(self, vectors, policy, cap, minimum, extra=()):
+        self.probes = np.stack([*vectors, *extra])
+        self.count = len(vectors)
+        self.policy, self.cap, self.minimum = policy, cap, minimum
+        self.primary = {}
+        self.added = [{} for _ in extra]
+
+    def __call__(self, spans, matrix):
+        scores = np.einsum("ij,kj->ik", matrix, self.probes, optimize=False)
+        original = scores[:, 0]
+        # Keep the native similarity for hybrid ranking. Only the semantic
+        # shortlist may borrow support from a reformulation.
+        blend = original
+        if self.count > 1:
+            blend = original + .35 * np.maximum(0., scores[:, 1] - original)
+        self.primary = _shortlist(self.primary, spans, blend, self.policy, self.minimum, self.cap)
+        for i, current in enumerate(self.added):
+            self.added[i] = _shortlist(current, spans, scores[:, self.count + i], self.policy, .45, self.cap)
+        return original
+
+
+def semantic(db, store, allowed, vectors, policy, cap, *, minimum=.45, scored=None):
+    """Standalone semantic route or the results of the current hybrid scan."""
     if not vectors or not policy.semantic:
         return {}
-    probes = np.stack(vectors)
+    if scored is None:
+        scored = _BatchScores(vectors, policy, cap, minimum)
+        for spans, matrix in store.vectors.batches(db, allowed, store.encoder.key, scored.probes.shape[1],
+                                                  reader=policy.reader):
+            scored(spans, matrix)
+    return scored.primary
 
-    def stream():
-        for spans, matrix in store.vectors.batches(db, allowed, store.encoder.key, probes.shape[1], reader=policy.reader):
-            scores = np.einsum("ij,kj->ik", matrix, probes, optimize=False)
-            # A reformulation can strengthen but never replace the original query.
-            if len(vectors) > 1:
-                scores[:, 0] += .35 * np.maximum(0., scores[:, 1] - scores[:, 0])
-            offset = 0
-            for uid, size in spans:
-                start, offset = offset, offset + size
-                if size < 2 or not policy.weight(uid):
-                    continue
-                body = scores[start + 1:offset, 0]
-                chunk = int(body.argmax()) if size > 2 else 0
-                passage = Passage(float(body[chunk]), float(scores[start, 0]), chunk)
-                if math.isfinite(passage.score) and passage.score >= minimum:
-                    yield uid, passage
 
-    return dict(nlargest(cap, stream(), key=lambda pair: (pair[1].score, pair[0])))
+def combined(db, store, allowed, query, vectors, policy, cap, limit, *, minimum=.45, extra=(), alias=None):
+    if not vectors or not policy.semantic:
+        return {}, {}, []
+    scored = _BatchScores(vectors, policy, cap, minimum, extra)
+    hits = mixed(db, store, allowed, query, vectors, policy, limit, scorer=scored, alias=alias)
+    passages = semantic(db, store, allowed, vectors, policy, cap, minimum=minimum, scored=scored)
+    return passages, hits, scored.added
 
 
 @dataclass(frozen=True)
@@ -488,13 +533,16 @@ class Mixed:
         return .42 * 5 / (5 + self.position) + .14 * max(0., self.score)
 
 
-def mixed(db, store, allowed, query, vectors, policy, limit):
+def mixed(db, store, allowed, query, vectors, policy, limit, *, scorer=None, alias=None):
     """Run the native hybrid route before lexical truncation, not on its winners."""
     if not vectors or not policy.semantic:
         return {}
     # The public search feature cache must not retain text from unscreened
     # candidates. Only IDs, scores and chunk numbers cross this route.
-    overlap = probes(store, ranking.terms(query), ranking.terms)
+    words = ranking.terms(query)
+    if alias:
+        words.update(ranking.terms(alias.phrase))
+    overlap = probes(store, words, ranking.terms)
 
     def lexical(title, body):
         # The ranker uses set intersections with this query only. Exact substring
@@ -503,7 +551,7 @@ def mixed(db, store, allowed, query, vectors, policy, limit):
         return ranking.normalize(title), ranking.normalize(body), heading, heading | overlap(body)
 
     results = ranking.rank(db, allowed, query, vectors[0], limit, store.encoder.key,
-                           lexical, store.vectors, reader=policy.reader)
+                           lexical, store.vectors, reader=policy.reader, scorer=scorer, alias=alias)
     return {uid: Mixed(i, score, sim, chunk)
             for i, (score, uid, sim, _, chunk) in enumerate(results)}
 

@@ -1089,7 +1089,7 @@ def safe_branch(value):
             and not (_PRIVATE_PATH.search(value) or blocked(value) or _PRIVATE.search(value)))
 
 
-def _items(origin, text):
+def _items(origin, text, *, stats=None):
     rows, seen = [], set()
     # Only associate a completed assistant action with proof in the immediately
     # following clause. Never join turns, speakers, lines, or a user directive.
@@ -1114,6 +1114,8 @@ def _items(origin, text):
     # Explicit saves and corrections take precedence over weak observations.
     # Keep original order so a same-turn correction still follows its claim.
     retained = sorted(sorted(rows)[:3], key=lambda row: row[1])
+    if stats is not None and len(rows) > len(retained):
+        stats["truncated"] = stats.get("truncated", 0) + len(rows) - len(retained)
     return [dict(origin=origin, snippet=raw) for _, _, raw in retained]
 
 
@@ -1139,13 +1141,16 @@ def extract_assistant(assistant_text):
     return _items("assistant", assistant_text) if _permitted(assistant_text) else []
 
 
-def extract(user_text, assistant_text=""):
+def extract(user_text, assistant_text="", *, stats=None):
     if not _permitted(user_text):
         return []
-    rows = _items("user", user_text)
+    rows = _items("user", user_text, stats=stats)
     if len(rows) < 3 and (rows or _task_context(user_text)):
         known = {_norm(row["snippet"]).rstrip("。.!！;； ").casefold() for row in rows}
         additions = [row for row in extract_assistant(assistant_text)
                      if _norm(row["snippet"]).rstrip("。.!！;； ").casefold() not in known]
-        rows += additions[:3 - len(rows)]
+        room = 3 - len(rows)
+        if stats is not None and len(additions) > room:
+            stats["truncated"] = stats.get("truncated", 0) + len(additions) - room
+        rows += additions[:room]
     return rows
