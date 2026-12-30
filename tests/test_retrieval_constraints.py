@@ -68,8 +68,8 @@ class RetrievalConstraints(unittest.TestCase):
         seen = set()
         original = self.store.vectors.batches
 
-        def capture(*args):
-            for spans, matrix in original(*args):
+        def capture(*args, **kwargs):
+            for spans, matrix in original(*args, **kwargs):
                 seen.update(uid for uid, _ in spans)
                 yield spans, matrix
 

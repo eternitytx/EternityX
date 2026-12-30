@@ -1,6 +1,7 @@
 """Chinese/Latin tokenization and bounded rank fusion for the local BGE index."""
 
-from collections import OrderedDict
+from collections import Counter, OrderedDict
+from math import log
 import re
 import time
 import unicodedata
@@ -21,6 +22,91 @@ def terms(text):
     )
 
 
+_ASSIGNMENT = re.compile(
+    r"(?<![a-z0-9_])([a-z][a-z0-9_]{1,31})[ \t]*(?:=|:|为|是)[ \t]*"
+    r"(-?\d{1,12}(?:[.]\d{1,8})?|true|false)(?![a-z0-9_]|[.]\d)"
+)
+
+
+def assignments(text):
+    """Keep a literal field and its value together, even when a list contains many numbers."""
+    return set(_ASSIGNMENT.findall(normalize(text)))
+
+
+def _phrases(query, words):
+    """Adjacent overlapping query terms, without crossing punctuation."""
+    for match in re.finditer(r"(?=([\u3400-\u9fff]{3}))", query):
+        phrase = match[1]
+        if phrase[:2] in words and phrase[1:] in words:
+            yield phrase
+
+
+class _Details:
+    """Ephemeral query evidence, computed only from the current authorized lexical hits.
+
+    Preserve raw vector scores and eligibility. Common terms should not outrank
+    an uncommon, contiguous detail just because the title repeats the topic.
+    """
+    def __init__(self, query, words, alias):
+        self.bindings = assignments(query)
+        labels = terms(alias.name) | terms(alias.former) if alias else set()
+        self.words = {w for w in words - labels if len(w) >= 2 and not w.isdecimal()}
+        self.phrases = {}
+        for phrase in _phrases(query, self.words):
+            self.phrases.setdefault(phrase[:2], set()).add(phrase)
+        self.df = Counter()
+        self.matches = {}
+        self.bound = {}
+
+    def add(self, uid, heading, content, all_terms):
+        present = self.words & all_terms
+        if not present:
+            return
+        if self.bindings and all(k in present for k, _ in self.bindings):
+            # Prefer co-located evidence and remember only related field
+            # names, never their values or the underlying text.
+            for line in content.splitlines():
+                pairs = set(_ASSIGNMENT.findall(line))
+                if self.bindings <= pairs:
+                    self.bound.setdefault(uid, set()).update(k for k, _ in pairs)
+        phrases = [(w, p[1:]) for w in present for p in self.phrases.get(w, ())
+                   if p[1:] in present and (p in content or p in heading)]
+        self.df.update(present)
+        self.matches[uid] = present, phrases
+
+    def witnesses(self, scored):
+        """Keep the best direct hit. Offer one complementary source before
+        spending the remaining context on repetitions of the same fields.
+        """
+        if not self.bound:
+            return
+        hits = [hit for hit in scored if hit[1] in self.bound and hit[2] >= .52]
+        if not hits:
+            return
+        first = hits[0]
+        fields = self.bound[first[1]]
+        for index, hit in enumerate(hits):
+            if hit[2] >= first[2] - .08 and self.bound[hit[1]] - fields:
+                hits.insert(1, hits.pop(index))
+                break
+        yield from hits
+
+    def boosts(self):
+        total = len(self.matches)
+        if total < 8:
+            return dict.fromkeys(self.bound, .16)
+        scale = log(total + 1)
+        weights = {k: 1. - log(count + 1) / scale for k, count in self.df.items()}
+        result = {}
+        for uid, (present, phrases) in self.matches.items():
+            best = sorted((weights[w] for w in present), reverse=True)
+            phrase = max(((weights[a] + weights[b]) / 2 for a, b in phrases), default=0.)
+            result[uid] = .08 * best[0] + .04 * sum(best[1:3]) + .085 * phrase
+            if uid in self.bound:
+                result[uid] += .16
+        return result
+
+
 def fragments(title, body):
     """Retain the end of a long memory; avoid a silent single-context truncation."""
     yield title + " " + body[:340]
@@ -35,13 +121,15 @@ def excerpt_bounds(body, query, chunk, limit, *, supports=None):
     content_limit = limit - 2
     q = normalize(query)
     probes = terms(q)
+    phrases = set(_phrases(q, probes)) if len(probes) <= 64 else set()
 
     def score(start):
         piece = body[start : start + content_limit]
+        folded = normalize(piece)
         return (
             bool(supports and supports(piece)),
-            bool(q) and q in normalize(piece),
-            len(terms(piece) & probes),
+            bool(q) and q in folded,
+            len(terms(folded) & probes) + sum(p in folded for p in phrases),
             -abs(start - (chunk * 300 - 75)),
         )
 
@@ -250,6 +338,8 @@ def rank(db, candidates, query, embedding, limit, model, features, vectors, *, t
             admit.search_alias = alias
     boolean = " OR ".join('"' + term + '"' for term in sorted(keys))
     lexical = {}
+    watch = len(qset) <= 64 and (len(qset) >= 4 or assignments(normalized))
+    details = _Details(normalized, qset, alias) if watch else None
     if boolean:
         sql, args = candidates
         fields = "n.id,n.title,n.body" + (",n.owner,n.scope,n.project" if alias else "")
@@ -274,6 +364,8 @@ def rank(db, candidates, query, embedding, limit, model, features, vectors, *, t
             if alias and alias.matches(entry, heading + " " + content):
                 historical.add(uid)
                 wanted, phrase = alternate, normalize(alias.phrase)
+            if details:
+                details.add(uid, heading, content, all_terms)
             exact = phrase in heading
             literal = phrase in content
             coverage = len(wanted & all_terms) / max(len(wanted), 1)
@@ -281,6 +373,7 @@ def rank(db, candidates, query, embedding, limit, model, features, vectors, *, t
             lexical[uid] = (
                 0.12 + 0.18 * coverage + 0.14 * title_match + 0.34 * exact + 0.19 * literal
             )
+    boosts = details.boosts() if details else {}
     lex_done = time.perf_counter_ns()
     scanned = 0
     scored = []
@@ -327,18 +420,27 @@ def rank(db, candidates, query, embedding, limit, model, features, vectors, *, t
     # Preserve the best passage and interleave distinct title matches.
     # The original passage score still gates automatic context inclusion.
     scored_at = time.perf_counter_ns()
-    scored.sort(reverse=True)
-    topics.sort(reverse=True)
-    cutoff = scored[0][0] - 0.35 if scored else 0
-    # Only change the order. Keep the original passage scores and baseline
-    # cutoff for every evidence, identifier, stage and permission check.
-    if semantic_weight != 1.:
-        scored.sort(key=lambda hit: hit[0] + (semantic_weight - 1.) * hit[2], reverse=True)
+    # Keep the original cutoff and use raw tuples to break ties. Order
+    # each stream once, regardless of the number of active signals.
+    if semantic_weight != 1. or boosts:
+        def bonus(hit):
+            return boosts.get(hit[1], 0.) if hit[2] >= .42 else 0.
+
+        cutoff = max(scored)[0] - .35 if scored else 0
+        scored.sort(key=lambda hit: (hit[0] + (semantic_weight - 1.) * hit[2] + bonus(hit), hit), reverse=True)
+        topics.sort(key=lambda item: (item[0] + bonus(item[1]), item), reverse=True)
+    else:
+        scored.sort(reverse=True)
+        topics.sort(reverse=True)
+        cutoff = scored[0][0] - .35 if scored else 0
     # Automatic context checks the original record before spending a slot.
     # Continue the same streams after a rejection, without a new SQL/vector search.
     pool = scored if admit else scored[:limit]
     passages = (r for r in pool if r[3] or r[0] >= cutoff)
+    # An unqualified title must not take the place of a matching
+    # field/value pair. Still refill from both streams after a veto.
     headings = (r for _, r in topics)
+    exact_fields = details.witnesses(scored) if details else ()
     if trace is not None:
         # The admission budget can now reserve space for actual candidates
         # without clipping a sole match to accommodate nonexistent neighbors.
@@ -354,6 +456,13 @@ def rank(db, candidates, query, embedding, limit, model, features, vectors, *, t
             seen.add(uid)
             if admit(requested[uid]):
                 result.append(requested[uid])
+    for hit in exact_fields:
+        if len(result) == limit or getattr(admit, "exhausted", False):
+            break
+        if hit[1] not in seen:
+            seen.add(hit[1])
+            if admit is None or admit(hit):
+                result.append(hit)
     while len(result) < limit and not getattr(admit, "exhausted", False):
         before = len(result)
         for stream in (passages, headings):

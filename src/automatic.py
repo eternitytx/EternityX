@@ -10,7 +10,7 @@ import agent_tools
 import ask_routes
 import evolution
 from file_guard import local_context_tag
-from ranking import excerpt_at, excerpt_bounds, normalize
+from ranking import assignments, excerpt_at, excerpt_bounds, normalize
 
 EXCERPT_LIMIT = 500
 CHECKED_LIMIT = 2048
@@ -479,6 +479,21 @@ _TENTATIVE = re.compile(
 )
 
 
+_CONDITIONAL_RULE = re.compile(
+    r"(?:未验证|未证实|未确认|未经核实|尚未核实)的[\u3400-\u9fff]{1,12}(?:不得|禁止|不可|不能|必须先)"
+)
+
+
+def _uncertain(text):
+    # An attributive condition on a prohibition is not a speculative
+    # assertion. Check every marker, including subsequent independent claims.
+    for match in _TENTATIVE.finditer(text):
+        offset = match.start() + len(match[0]) - len(match[0].lstrip("。！;\n； \t\r"))
+        if not _CONDITIONAL_RULE.match(text, offset):
+            return True
+    return False
+
+
 def may_inject(row, record, *, checked=None):
     """One disclosure rule for automatic matches and explicitly pinned startup notes."""
     text = "\n".join((row["title"], row["body"], row["client"], *(record or {}).values()))
@@ -522,6 +537,15 @@ def slot_values(subject, body):
             if (value := single_value(subject, part.strip()))}
 
 
+def _qualified_subject(query):
+    """For weak semantic matches, an object alone cannot identify its owner."""
+    head = re.match(r"^([\u3400-\u9fff]{4,16})的(?=[\u3400-\u9fff]{3})", query)
+    if not head or re.match(r"(?:几|多|[一二三四五六七八九十两]+)[个份组套种版项次台条批名张]", head[1]):
+        return set()
+    words = ask_routes.signals(ask_routes.reformulate(head[1]))
+    return words if len(words) >= 3 else set()
+
+
 class ContextGate:
     """A single search snapshot. Only accepted rows are retained until assembly."""
 
@@ -558,9 +582,11 @@ class ContextGate:
         self.codes = set(ask_routes._CODE.findall(normalized))
         self.dates = ask_routes.dates(normalized)
         self.numbers = ask_routes.identifiers(normalized)
+        self.bindings = assignments(normalized)
         self.supports = ask_routes.constraints(normalized)
         self.words = ask_routes.signals(ask_routes.reformulate(normalized))
         self.normalized = normalized
+        self.qualifier = _qualified_subject(normalized)
         self.pairs = tuple(t for t in self.words if not t.isascii())
         self.latin = any(t.isascii() for t in self.words)
         self.extra_splits = 8
@@ -965,7 +991,40 @@ class ContextGate:
             return None
         return block
 
-    def _supported_entry(self, title, span):
+    def _policy_with_condition(self, anchor, span):
+        """A whole, short policy can describe a condition and the response
+        to it on separate lines. Both must name the same explicit subject.
+        Never borrow a value, an identifier or a positive permission.
+        """
+        if (not self.supports or self.bindings or self.numbers or self.codes or self.dates
+                or not (anchor & self.names) or len(span) > EXCERPT_LIMIT):
+            return False
+        split = re.search(r"(?:如果|假如|若)([^，,。！？\n]{3,40})[，,](.+)", self.normalized)
+        if not split or not ask_routes.negative_request(split[1]) or ask_routes.constraints(split[2]):
+            return False
+        subject = self.names & anchor
+        action = ask_routes.signals(split[2]) - anchor
+        premise = ask_routes.signals(split[1]) & anchor
+        if not premise or not agent_tools._supported(action):
+            return False
+        condition = refusal = False
+        for line in span.splitlines():
+            text = normalize(line)
+            present = self._section_words(text)
+            if not subject <= present or not premise <= present:
+                continue
+            if self.supports(text):
+                condition = True
+            if self.names <= present:
+                for clause in re.split(r"[，,。；;！？]", text):
+                    if not agent_tools._supported(action & self._section_words(clause)):
+                        continue
+                    if not re.search(r"不接受|不允许|禁止|不得|严禁|不可|不能", clause):
+                        return False
+                    refusal = True
+        return condition and refusal
+
+    def _supported_entry(self, title, span, *, complete=False):
         """Allow the title to supply the topic, never an unrelated value.
 
         Keep identifiers and requested attributes together. A heading may
@@ -997,7 +1056,7 @@ class ContextGate:
                 return True
             if anchor and (terms - anchor or not present):
                 return True
-        return False
+        return complete and self._policy_with_condition(anchor, span)
 
     def _ranked_source(self, row, record, receipt, match, original):
         """A fitting ordinary reference is not a resegmentation request.
@@ -1019,7 +1078,7 @@ class ContextGate:
             # A full source has not lost a premise. Only require a
             # separate proof when an attribute or ID could cross entries.
             if (constrained and ("\n" in body or bounds != (0, len(body)))
-                    and not self._supported_entry(row["title"], span)):
+                    and not self._supported_entry(row["title"], span, complete=span == body)):
                 if self.supports and self._entries(body):
                     return "restricted"
                 return None
@@ -1041,7 +1100,7 @@ class ContextGate:
         # historical catalogues containing multiple unrelated instructions.
         start, end = bounds
         if (_RETRACTION.search(body, 0, start) or _RETRACTION.search(body, end)
-                or _TENTATIVE.search(body)):
+                or _uncertain(body)):
             return None
         if self.normalized:
             focus = None
@@ -1515,7 +1574,7 @@ class ContextGate:
 
             if not compatible(self, row, record):
                 return "unrelated"
-        if record.get("stage") == "proposed" or _TENTATIVE.search(row["title"] + "\n" + row["body"]):
+        if record.get("stage") == "proposed" or _TENTATIVE.search(row["title"]) or _uncertain(body):
             return "restricted"
         bounds = card or original()
         span = excerpt_at(body, *bounds)
@@ -1542,6 +1601,8 @@ class ContextGate:
                     return "unrelated"
             if self.names - common:
                 return "unrelated"
+            if self.qualifier and similarity < .60 and not agent_tools._supported(common & self.qualifier):
+                return "unrelated"
             if not common and (self.named_resume or similarity < .64):
                 return "unrelated"
             if (len(self.words) >= 4 and not agent_tools._supported(common)
@@ -1549,6 +1610,10 @@ class ContextGate:
                 return "unrelated"
         if not card:
             bounds, span = self._compact(row, bounds, span)
+        # A title can repeat a question or an obsolete value. The excerpt
+        # itself must establish the association between each field and value.
+        if self.bindings and not self.bindings <= assignments(span):
+            return "unrelated"
         if (not card or receipt) and len(body) > EXCERPT_LIMIT:
             first, last = bounds
             # The sliding passage stands on its own. A layout or ranking

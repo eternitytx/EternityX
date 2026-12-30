@@ -302,6 +302,12 @@ _MATERIAL_VALUE = re.compile(
     r"(?:使用|采用|选用)[\u3400-\u9fff]{1,10}(?:板|石|胶|合金|织物)|"
     r"铜|铝|铁|钢|竹|木|纸|皮革|纱|(?<!发|宣|公|分|遍)布"
 )
+_SPELLING_QUERY = re.compile(r"哪(?:几|些)(?:个|位)?(?:英文)?字母")
+_SPELLING_VALUE = re.compile(
+    r"(?<![a-z0-9_])[a-z]{1,16}\s*[\(（]|^[a-z]{1,16}[。.]?$|"
+    r"(?:缩写|简称|简写|字母|缩略语|代号|缩称)(?:是|为|用|写作|叫|[:：])?\s*[「“'\" ]*[a-z]{1,16}(?![a-z0-9_])",
+    re.I
+)
 _QUANTITY_QUERY = re.compile(
     r"(?:数量|数目|总数|席位数|人数|名额|件数|份数|页数|容量)(?:是|为|有|[?？]|$)|多少(?!钱|元|度|摄氏|华氏)|"
     r"几(?:个|本|座|位|份|名|人|台|件|张|套|辆|席|把|箱|页|组|枚|支)|\bhow (?:many|much)\b"
@@ -319,15 +325,21 @@ _NEGATION = re.compile(
 )
 
 
+# Chinese A-not-A questions offer two choices, even when one half looks
+# like a prohibition. Preserve a separate negative predicate in the question.
+_POLAR = re.compile(r"(能|可|要|需|应|会|该|有|是|支持|允许)(?:不|没)\1")
+
+
 def negative_request(query):
-    # A neutral yes/no question can legitimately have a positive answer.
-    return bool(_NEGATION.search(query) and not re.search("是否|有没有|是不是|能不能", query))
+    return bool(_NEGATION.search(_POLAR.sub(" ", query))
+                and not re.search(r"是否|能否|是[^。！？?]{1,32}还是", query))
 
 
 def negative_evidence(query):
     """Bind a negated action to its own clause, not an unrelated prohibition."""
     if not negative_request(query):
         return None
+    query = _POLAR.sub(" ", query)
     action = re.search(r"(?:禁止|不得|不能|不应|不要|不允许|不再|无须|无需|不可|切勿)([\u3400-\u9fff]{1,8})", query)
     if not action:
         return _NEGATION
@@ -349,8 +361,13 @@ def constraints(query):
     degrees = bool(_DEGREE_QUERY.search(query))
     identifier = bool(_ID_QUERY.search(query))
     material = bool(_MATERIAL_QUERY.search(query)) and not re.search(r"提交|申请|办理|报名|送审|申报", query)
-    units = [re.compile(_COUNT + r"\s*" + unit) for unit in _UNIT.findall(query)]
-    quantity = not (cost or clock or degrees or identifier or time or units) and bool(_QUANTITY_QUERY.search(query))
+    # "哪几…" selects members of a set. Only a real quantity question
+    # demands a numeric answer. Keep any separate count or unit constraint.
+    spelling = bool(_SPELLING_QUERY.search(query))
+    counts = query.replace("哪几", "哪")
+    units = [re.compile(_COUNT + r"\s*" + unit) for unit in _UNIT.findall(counts)]
+    quantity = not (cost or clock or degrees or identifier or time or units) and bool(_QUANTITY_QUERY.search(counts))
+    bindings = ranking.assignments(query)
     roles = [(role or tail).removesuffix("人") for role, tail in _ROLE.findall(query)]
     details = [tools._signals(value) for value in _DETAIL.findall(query) + _OBJECT.findall(query)]
     # A roster editor is not a calendar; general settings are not shard settings.
@@ -373,6 +390,10 @@ def constraints(query):
         return False
 
     def supported(text):
+        if spelling and not _SPELLING_VALUE.search(text):
+            return False
+        if bindings and not bindings <= ranking.assignments(text):
+            return False
         if negative and not negative.search(ranking.normalize(text)):
             return False
         if cost and not priced(text):
@@ -401,7 +422,7 @@ def constraints(query):
             return False
         return all(not detail or detail & tools._signals(text) for detail in details)
 
-    if not (negative or cost or time or place or color or roles or units or details or actions
+    if not (spelling or bindings or negative or cost or time or place or color or roles or units or details or actions
             or clock or identifier or degrees or quantity or material):
         return None
     return supported
